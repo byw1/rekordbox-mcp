@@ -2,10 +2,10 @@
   "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
   "UUID": "com.byw1.rekordbox-companion",
   "Name": "Rekordbox Companion",
-  "Version": "0.1.0.0",
+  "Version": "0.2.0.0",
   "Author": "byw1",
   "URL": "https://github.com/byw1/rekordbox-mcp",
-  "Description": "See what you just played, what mixes next, and step through sets you planned with Claude. Reads your Rekordbox library; never changes it. Unofficial.",
+  "Description": "Your Rekordbox library on Stream Deck: what you just played, what to mix next (by energy or key), a Camelot key wheel, set timer, session stats and sets you planned with Claude. Stream Deck + dials scroll picks, step through sets and find tracks by BPM. Read-only: never changes your library. Unofficial.",
   "Category": "Rekordbox Companion",
   "CategoryIcon": "imgs/plugin/category-icon",
   "Icon": "imgs/plugin/icon",
@@ -39,7 +39,7 @@
       ],
       "States": [
         {
-          "Image": "imgs/actions/now/icon",
+          "Image": "imgs/actions/now/key",
           "ShowTitle": false
         }
       ]
@@ -55,7 +55,7 @@
       ],
       "States": [
         {
-          "Image": "imgs/actions/next/icon",
+          "Image": "imgs/actions/next/key",
           "ShowTitle": false
         }
       ]
@@ -71,7 +71,7 @@
       ],
       "States": [
         {
-          "Image": "imgs/actions/prev/icon",
+          "Image": "imgs/actions/prev/key",
           "ShowTitle": false
         }
       ]
@@ -80,17 +80,174 @@
       "Name": "Set Progress",
       "UUID": "com.byw1.rekordbox-companion.set",
       "Icon": "imgs/actions/set/icon",
-      "Tooltip": "Where you are in your active set. Press to restart it from the top.",
+      "Tooltip": "Where you are in your active set and minutes left. Hold to restart the set from the top.",
       "PropertyInspectorPath": "ui/settings.html",
       "Controllers": [
         "Keypad"
       ],
       "States": [
         {
-          "Image": "imgs/actions/set/icon",
+          "Image": "imgs/actions/set/key",
           "ShowTitle": false
         }
       ]
+    },
+    {
+      "Name": "Mix Pick",
+      "UUID": "com.byw1.rekordbox-companion.mix",
+      "Icon": "imgs/actions/mix/icon",
+      "Tooltip": "The best track to mix in next. Choose a mode (best, energy up/down, same key, key boost) and optionally a playlist. Tap for the next pick, hold to switch mode.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/mix/key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Key Wheel",
+      "UUID": "com.byw1.rekordbox-companion.wheel",
+      "Icon": "imgs/actions/wheel/icon",
+      "Tooltip": "Camelot wheel lit up around the key you last played, showing the keys that mix well.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/wheel/key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Set Timer",
+      "UUID": "com.byw1.rekordbox-companion.timer",
+      "Icon": "imgs/actions/timer/icon",
+      "Tooltip": "Stopwatch for your set. Tap to start or pause, hold to reset.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/timer/key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Session Stats",
+      "UUID": "com.byw1.rekordbox-companion.session",
+      "Icon": "imgs/actions/session/icon",
+      "Tooltip": "Tonight’s history: tracks played, BPM journey and how many mixes were in key. Tap to flip views.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/session/key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Set Picker",
+      "UUID": "com.byw1.rekordbox-companion.sets",
+      "Icon": "imgs/actions/sets/icon",
+      "Tooltip": "Browse the sets you saved from Claude. Tap for the next set, hold to load it.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/sets/key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Mix Dial",
+      "UUID": "com.byw1.rekordbox-companion.dial-mix",
+      "Icon": "imgs/actions/dial-mix/icon",
+      "Tooltip": "Stream Deck +: scroll through mix picks for the track you just played.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Encoder"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/dial-mix/key",
+          "ShowTitle": false
+        }
+      ],
+      "Encoder": {
+        "Icon": "imgs/actions/dial-mix/icon",
+        "layout": "layouts/strip.json",
+        "TriggerDescription": {
+          "Rotate": "Scroll picks",
+          "Push": "Change mode",
+          "Touch": "Back to top"
+        }
+      }
+    },
+    {
+      "Name": "Set Dial",
+      "UUID": "com.byw1.rekordbox-companion.dial-set",
+      "Icon": "imgs/actions/dial-set/icon",
+      "Tooltip": "Stream Deck +: step through your active set.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Encoder"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/dial-set/key",
+          "ShowTitle": false
+        }
+      ],
+      "Encoder": {
+        "Icon": "imgs/actions/dial-set/icon",
+        "layout": "layouts/strip.json",
+        "TriggerDescription": {
+          "Rotate": "Step through set",
+          "Push": "Sync to last played",
+          "Touch": "Sync",
+          "LongTouch": "Restart set"
+        }
+      }
+    },
+    {
+      "Name": "BPM Finder",
+      "UUID": "com.byw1.rekordbox-companion.dial-bpm",
+      "Icon": "imgs/actions/dial-bpm/icon",
+      "Tooltip": "Stream Deck +: dial in a BPM and see matching tracks, optionally in key with what you just played.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Encoder"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/dial-bpm/key",
+          "ShowTitle": false
+        }
+      ],
+      "Encoder": {
+        "Icon": "imgs/actions/dial-bpm/icon",
+        "layout": "layouts/strip.json",
+        "TriggerDescription": {
+          "Rotate": "Change BPM",
+          "Push": "Lock to key",
+          "Touch": "Next result",
+          "LongTouch": "Reset BPM"
+        }
+      }
     }
   ]
 }

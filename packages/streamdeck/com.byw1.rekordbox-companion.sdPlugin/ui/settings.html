@@ -12,13 +12,17 @@
   .status b { display: block; color: #fff; font-size: 13.5px; }
   .muted { color: #9a9a9a; font-size: 12px; }
   .row { margin-top: 12px; }
-  .row .k { color: #9a9a9a; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 3px; }
+  .k { color: #9a9a9a; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 4px; }
+  .help { margin-top: 12px; padding: 8px 10px; border-left: 3px solid #ff5a36; background: #262626; border-radius: 4px; line-height: 1.45; }
+  .help b { color: #fff; font-weight: 600; }
   details { margin-top: 16px; }
   summary { cursor: pointer; color: #9a9a9a; }
-  input { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 6px 8px; border-radius: 4px; border: 1px solid #3d3d3d; background: #3d3d3d; color: #fff; font: inherit; }
+  input[type=text], select { width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 4px; border: 1px solid #3d3d3d; background: #3d3d3d; color: #fff; font: inherit; }
+  label.check { display: flex; gap: 8px; align-items: center; cursor: pointer; }
   button { margin-top: 8px; padding: 5px 12px; border: 0; border-radius: 4px; background: #3d3d3d; color: #fff; font: inherit; cursor: pointer; }
   button:hover { background: #4a4a4a; }
   code { font-size: 11px; word-break: break-all; color: #bdbdbd; }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
@@ -26,46 +30,105 @@
     <span class="dot" id="dot"></span>
     <div><b id="headline">Looking for your Rekordbox library…</b><span class="muted" id="detail"></span></div>
   </div>
+
+  <div class="help" id="help"></div>
+
+  <div class="row" id="modeRow" hidden>
+    <div class="k">Mix mode</div>
+    <select id="mode"></select>
+  </div>
+  <div class="row" id="plRow" hidden>
+    <div class="k">Only pick from</div>
+    <select id="playlist"><option value="">Whole library</option></select>
+  </div>
+
   <div class="row"><div class="k">Last played</div><div id="last">–</div></div>
   <div class="row"><div class="k">Active set</div><div id="set">None yet. Ask Claude to build a set and save it.</div></div>
+  <div class="row">
+    <label class="check"><input type="checkbox" id="follow" checked> Follow my set automatically</label>
+    <div class="muted" style="margin-top:3px">When you play the next track of your set, the keys move along by themselves.</div>
+  </div>
   <div class="row muted">Read-only: this plugin never changes your Rekordbox library.</div>
+
   <details id="adv">
     <summary>Library location (advanced)</summary>
     <div class="muted" style="margin-top:6px">Leave empty to find it automatically. Otherwise paste the folder that contains <code>master.db</code>.</div>
-    <input id="path" placeholder="Automatic" spellcheck="false">
+    <input type="text" id="path" placeholder="Automatic" spellcheck="false" style="margin-top:6px">
     <button id="save">Save</button> <button id="refresh">Check again</button>
   </details>
 <script>
-  let ws, ctx, actionUUID;
+  const HELP = {
+    now: 'Shows the last track in your Rekordbox history. <b>Tap</b> to refresh.',
+    next: 'Shows the next track of your active set, or the best mix after your last track. <b>Tap</b> to move forward.',
+    prev: '<b>Tap</b> to go back one track in your active set.',
+    set: 'Where you are in your set and minutes left. <b>Hold</b> to restart the set from the top.',
+    mix: 'The best track to mix in next. <b>Tap</b> for the next pick, <b>hold</b> to switch mode.',
+    wheel: 'Camelot wheel around the key you just played. Bright = mixes well, dim = energy boost.',
+    timer: '<b>Tap</b> to start or pause, <b>hold</b> to reset.',
+    session: 'Tonight’s session from your history. <b>Tap</b> to flip between tracks played, BPM journey and in-key mixes.',
+    sets: 'Sets you saved from Claude. <b>Tap</b> for the next set, <b>hold</b> to load it.',
+    'dial-mix': '<b>Turn</b> to scroll picks, <b>push</b> to change mode, <b>tap</b> the screen to jump back to the top.',
+    'dial-set': '<b>Turn</b> to step through your set, <b>push</b> to sync to what you last played, <b>long-touch</b> to restart.',
+    'dial-bpm': '<b>Turn</b> to change BPM, <b>push</b> to only show tracks in key, <b>tap</b> for the next result, <b>long-touch</b> to reset.',
+  };
+  let ws, ctx, actionUUID, kind, settings = {}, lastStatus = {};
   const $ = (id) => document.getElementById(id);
-  const send = (payload) => ws && ws.readyState === 1 && ws.send(JSON.stringify({ event: 'sendToPlugin', action: actionUUID, context: ctx, payload }));
+  const sendRaw = (msg) => ws && ws.readyState === 1 && ws.send(JSON.stringify(msg));
+  const send = (payload) => sendRaw({ event: 'sendToPlugin', action: actionUUID, context: ctx, payload });
+  const saveSettings = () => sendRaw({ event: 'setSettings', context: ctx, payload: settings });
+
+  function fillSelect(sel, items, value) {
+    const keep = sel.querySelector('option[value=""]');
+    sel.innerHTML = '';
+    if (keep) sel.appendChild(keep);
+    for (const it of items) {
+      const o = document.createElement('option');
+      o.value = it.id; o.textContent = it.label;
+      sel.appendChild(o);
+    }
+    sel.value = value || '';
+  }
 
   function show(s) {
+    lastStatus = s;
     $('dot').className = 'dot' + (s.connected ? ' ok' : '');
     $('headline').textContent = s.connected ? `Library connected · ${Number(s.tracks).toLocaleString()} tracks` : (s.error || 'Looking for your Rekordbox library…');
     $('detail').textContent = s.connected ? '' : ' Open Rekordbox once, then press “Check again”.';
     $('last').textContent = s.lastPlayed || 'Nothing in your history yet';
     $('set').textContent = s.activeSet ? `${s.activeSet.name} · track ${s.activeSet.position} of ${s.activeSet.total}` : 'None yet. Ask Claude to build a set and save it.';
+    $('follow').checked = s.autoFollow !== false;
+    if (s.mixModes) fillSelect($('mode'), s.mixModes.map((m) => ({ id: m.id, label: m.label })), settings.mode || 'best');
+    if (s.playlists) fillSelect($('playlist'), s.playlists.map((p) => ({ id: p.id, label: `${p.name} (${p.trackCount})` })), settings.playlistId);
     if (!s.connected) $('adv').open = true;
   }
 
   window.connectElgatoStreamDeckSocket = (port, uuid, registerEvent, info, actionInfo) => {
     ctx = uuid;
-    actionUUID = JSON.parse(actionInfo).action;
+    const ai = JSON.parse(actionInfo);
+    actionUUID = ai.action;
+    kind = actionUUID.split('.').pop();
+    settings = (ai.payload && ai.payload.settings) || {};
+    $('help').innerHTML = HELP[kind] || '';
+    $('modeRow').hidden = !['mix', 'dial-mix'].includes(kind);
+    $('plRow').hidden = !['mix', 'dial-mix', 'dial-bpm'].includes(kind);
     ws = new WebSocket('ws://127.0.0.1:' + port);
     ws.onopen = () => {
-      ws.send(JSON.stringify({ event: registerEvent, uuid }));
-      ws.send(JSON.stringify({ event: 'getGlobalSettings', context: uuid }));
+      sendRaw({ event: registerEvent, uuid });
+      sendRaw({ event: 'getGlobalSettings', context: uuid });
       send({ type: 'status' });
     };
     ws.onmessage = (m) => {
       const msg = JSON.parse(m.data);
       if (msg.event === 'sendToPropertyInspector') show(msg.payload || {});
+      if (msg.event === 'didReceiveSettings') { settings = (msg.payload && msg.payload.settings) || {}; show(lastStatus); }
       if (msg.event === 'didReceiveGlobalSettings') $('path').value = (msg.payload && msg.payload.settings && msg.payload.settings.libraryPath) || '';
     };
   };
 
-  $('save').onclick = () => send({ type: 'setLibraryPath', path: $('path').value.trim() });
+  $('mode').onchange = () => { settings = { ...settings, mode: $('mode').value }; saveSettings(); };
+  $('playlist').onchange = () => { settings = { ...settings, playlistId: $('playlist').value || undefined }; saveSettings(); };
+  $('follow').onchange = () => send({ type: 'setGlobal', autoFollow: $('follow').checked });
+  $('save').onclick = () => send({ type: 'setGlobal', path: $('path').value.trim() });
   $('refresh').onclick = () => send({ type: 'refresh' });
 </script>
 </body>

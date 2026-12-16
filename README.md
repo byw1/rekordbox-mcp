@@ -18,14 +18,29 @@ Fast, read-only, and set up in about a minute. No terminal, no Python, no keys t
 - "Show me *Glue*." (you get the waveform, phrases like intro and chorus, and your hot cues)
 - "Find duplicates and tracks I never analysed."
 
-**On your Stream Deck**, four keys:
+**On your Stream Deck**, nine keys and three Stream Deck + dials:
 
-| Key | Shows | Press to |
-|---|---|---|
-| **Last Played** | The last track in your Rekordbox history, with BPM and key | Refresh |
-| **Next Up** | The next track of the set you saved in Claude, or the best harmonic mix after your last track | Move forward |
-| **Step Back** | Where you are in the set | Go back one |
-| **Set Progress** | Set name, track 3/12, minutes left | Restart the set |
+<p align="center"><img src="docs/streamdeck-keys.png" width="640" alt="Rekordbox Companion keys and touch strip"></p>
+
+| Key | Shows | Tap | Hold |
+|---|---|---|---|
+| **Last Played** | Last track in your Rekordbox history, BPM and key | Refresh | |
+| **Next Up** | Next track of the set you saved in Claude, or the best mix after your last track | Move forward | |
+| **Step Back** | The track you're on in the set | Go back one | |
+| **Set Progress** | Set name, track 3/12, minutes left | Refresh | Restart the set |
+| **Mix Pick** | Best next track by intent: best match, energy up, energy down, same key or key boost; optionally only from one playlist | Next pick | Switch mode |
+| **Key Wheel** | Camelot wheel lit up around the key you just played | Refresh | |
+| **Set Timer** | Stopwatch for your set, plus minutes of set left | Start / pause | Reset |
+| **Session Stats** | Tonight's tracks played, BPM journey and % of mixes in key | Flip view | |
+| **Set Picker** | Sets you saved from Claude | Next set | Load it |
+
+| Dial (Stream Deck +) | Turn | Push | Touch |
+|---|---|---|---|
+| **Mix Dial** | Scroll picks for the track you just played | Change mode | Back to top |
+| **Set Dial** | Step through your set | Sync to what you last played | Long-touch: restart |
+| **BPM Finder** | Change BPM, see matching tracks | Only tracks in key | Next result (long-touch: reset) |
+
+**Auto-follow:** when you play the next track of your set in Rekordbox, every key moves along by itself. Turn it off in any key's settings.
 
 Keys are coloured like the Camelot wheel, so compatible keys look alike at a glance.
 
@@ -86,7 +101,6 @@ Test fixtures are regenerated with `python3 scripts/make_fixtures.py <pyrekordbo
 
 - Smart playlist contents
 - Write support, done carefully: staged changes you approve in the chat panel, applied only while Rekordbox is closed, with an automatic backup and undo
-- Stream Deck + dials (scroll suggestions, nudge set position)
 - Listing in the Elgato Marketplace and Claude's plugin directory
 
 ## Credits
