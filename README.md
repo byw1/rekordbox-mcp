@@ -22,10 +22,13 @@ Fast, safe, and set up in about a minute. No terminal, no Python, no keys to dow
 - "Plan a 90-minute peak-time set that builds to 130 BPM. Skip anything I played at my last two gigs." (you get an energy curve you can drag to reorder)
 - "Make me a set shaped like my last gig, but with different tracks."
 - "How should I mix these two?" (exact mix-out point, where to cue, how many bars to blend, and a technique for the key change)
+"- "Someone asked for *Gypsy Woman*. How do I get there from what's playing in 3 tracks?" (the smoothest route that walks the key and tempo over)
+- "Teach me why these two mix." (the Camelot relationship, pitch change, energy and phrasing in plain words)
+- "Plan a 2-hour wedding set." (venue profiles for club, bar, wedding, festival, warm-up, afterhours, corporate, rooftop and radio shape the curve, tempo and how familiar the tracks are)
 - "What do my past gigs say about how I play?" (signature transitions, go-to tracks, favourites you've forgotten)
 - "Show me my crates." (fresh unplayed tracks, forgotten gems, peak-time weapons, warm-up selectors, genre × BPM clusters)
 
-Claude also gets ready-made workflows: **Plan a gig**, **What should I play next?**, **Review my last gig**, **Tidy my library** and **Dig through my crates**.
+Claude also gets ready-made workflows: **Plan a gig**, **What should I play next?**, **Someone asked for a track**, **Teach me this mix**, **Review my last gig**, **Tidy my library** and **Dig through my crates**.
 
 **How the smarts work:** every track gets an energy level from 1 to 10. If you tag energy yourself (a My Tag like "Peak time", or "Energy 7" in the comment, as Mixed In Key writes it), that wins; otherwise it's estimated from genre and BPM. Sets are planned with a beam search that follows an energy curve while keeping every mix harmonic and in tempo, and gives a bonus to transitions you've actually played before in your Rekordbox history.
 

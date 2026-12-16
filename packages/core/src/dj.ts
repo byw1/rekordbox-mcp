@@ -227,7 +227,7 @@ export interface ScoreOptions {
 }
 
 /** Fast numeric part of scoreTransition (no allocations); null when unmixable. */
-function transitionValue(brain: DjBrain, a: Track, b: Track, max: number, want: number, allowClash: boolean): number | null {
+export function transitionValue(brain: DjBrain, a: Track, b: Track, max: number, want: number, allowClash: boolean): number | null {
   const shift = tempoDistance(a.bpm, b.bpm);
   if (!(shift <= max)) return null;
   const h = harmonicScore(a._key, b._key);
@@ -320,6 +320,8 @@ export interface SetPlanOptions {
   excludeIds?: Set<string>;
   /** Wider search = better sets, slower. Default 8. */
   beamWidth?: number;
+  /** 0–1: favour crowd-pleasers (tracks the DJ plays often and rates highly). Default 0. */
+  familiarity?: number;
 }
 
 export interface PlannedStep {
@@ -390,13 +392,16 @@ export function planSet(brain: DjBrain, opts: SetPlanOptions): SetPlan {
     return b == null ? 1 : 1 - Math.min(1, tempoDistance(b, t.bpm) / 8);
   };
 
+  const fam = clamp(opts.familiarity ?? 0, 0, 1);
+  const popularity = (t: Track): number => clamp((brain.sessionsPlayed(t.id) * 2 + t.playCount / 5 + t.rating) / 10, 0, 1);
+
   // Starting points
   let beam: BeamState[];
   if (opts.seed) {
     beam = [{ seq: [opts.seed], used: new Set([opts.seed.id]), trans: [null], total: energyMatch(opts.seed, 0) }];
   } else {
     beam = pool
-      .map((t) => ({ t, s: energyMatch(t, 0) * 0.6 + bpmMatch(t, 0) * 0.3 + (t.rating / 5) * 0.1 }))
+      .map((t) => ({ t, s: energyMatch(t, 0) * 0.6 + bpmMatch(t, 0) * 0.3 + (t.rating / 5) * 0.1 + fam * 0.2 * popularity(t) }))
       .sort((a, b) => b.s - a.s)
       .slice(0, opts.beamWidth ?? 8)
       .map(({ t, s }) => ({ seq: [t], used: new Set([t.id]), trans: [null], total: s }));
@@ -442,6 +447,7 @@ export function planSet(brain: DjBrain, opts: SetPlanOptions): SetPlan {
         if (v === null) continue;
         let s = v * 0.55 + energyMatch(t, i) * 0.35 + bpmMatch(t, i) * 0.1;
         if (t.artist && recentArtists.has(t.artist)) s -= 0.15;
+        if (fam) s += fam * 0.15 * popularity(t);
         if (top.length < branch || s > top[top.length - 1]!.s) {
           top.push({ t, s });
           top.sort((a, b) => b.s - a.s);

@@ -157,9 +157,27 @@ describe.skipIf(!existsSync(SERVER))('built MCP server over stdio', () => {
     expect(crate.playlistFile).toMatch(/\.m3u8$/);
   });
 
+  it('routes to a requested track, teaches mixes, and plans by venue', async () => {
+    const r = await call('suggest_next_tracks', { track: '1', toward: '3', maxTempoShiftPct: 16 });
+    if (!r.isError) {
+      const routes = json(r).routes;
+      expect(routes[0].tracks[0].id).toBe('1');
+      expect(routes[0].tracks[routes[0].tracks.length - 1].id).toBe('3');
+      expect(r.structuredContent?.view).toBe('set');
+    } else {
+      expect(r.content[0]!.text).toMatch(/No route/);
+    }
+    const t = json(await call('plan_transitions', { from: '1', to: '3', explain: true }));
+    expect(t.transitions[0].whyItWorks.length).toBeGreaterThan(2);
+    const v = await call('build_set', { venue: 'wedding', length: 5 });
+    expect(v.isError).toBeFalsy();
+    expect(json(v).venue.name).toMatch(/Wedding/);
+    expect((await call('build_set', { venue: 'moon base' })).isError).toBe(true);
+  });
+
   it('serves workflow prompts', async () => {
     const { prompts } = await client.listPrompts();
-    expect(prompts.map((p) => p.name).sort()).toEqual(['dig-crates', 'next-track', 'plan-gig', 'review-last-gig', 'tidy-library']);
+    expect(prompts.map((p) => p.name).sort()).toEqual(['dig-crates', 'next-track', 'plan-gig', 'review-last-gig', 'teach-me', 'tidy-library', 'track-request']);
     const p = await client.getPrompt({ name: 'plan-gig', arguments: { slot: 'warm-up', minutes: '90' } });
     expect(JSON.stringify(p.messages)).toContain('build_set');
   });

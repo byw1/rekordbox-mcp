@@ -13,3 +13,5 @@ export * from './smartlist.js';
 export * from './dj.js';
 export * from './problems.js';
 export * from './diagnose.js';
+export * from './journey.js';
+export * from './venues.js';

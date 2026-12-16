@@ -10,18 +10,23 @@ import {
   cleanupSuggestions,
   describeSet,
   DjBrain,
+  explainMix,
   exportM3u8,
+  findPath,
+  findVenue,
   findDuplicates,
   gigInsights,
   gigTemplate,
   planSet,
   planTransition,
+  matchedBpm,
   scoreTransition,
   SHAPES,
   smartCrates,
   summariseGig,
   toPublic,
   toSetTrack,
+  VENUES,
   type PublicTrack,
   type RekordboxLibrary,
   type SetPlan,
@@ -115,10 +120,12 @@ export function registerDjTools(server: McpServer, ctx: DjToolContext): void {
       description:
         'Plans an ordered DJ set that follows an energy curve (warm-up, peak, full-night journey, closing...) with harmonic, in-tempo transitions, preferring mixes the DJ has played before. ' +
         'Give a length in minutes or tracks, and optionally a seed track, a playlist or genre to draw from, a BPM range, or a past gig to copy the shape of ("like"). ' +
+        'Give a venue (club, bar, wedding, festival, warmup, afterhours, corporate, rooftop, radio) for sensible defaults. ' +
         'Pass trackIds to score/re-order a set you curated yourself. save=true saves it for the Stream Deck and as a playlist file for Rekordbox (File → Import → Import Playlist). ' +
         'Follow up with plan_transitions for exact mix points.',
       inputSchema: z.object({
         name: z.string().optional().describe('Name for the set'),
+        venue: z.string().optional().describe(`Where you are playing; sets shape, energy, BPM range and how familiar the tracks should be. One of: ${Object.values(VENUES).map((v) => `${v.id} (${v.description})`).join('; ')}. Explicit shape/energy/BPM arguments override it.`),
         durationMin: z.number().min(5).max(600).optional().describe('Target set length in minutes'),
         length: z.number().min(2).max(80).optional().describe('Number of tracks (default 12 if no durationMin)'),
         shape: shapeEnum.optional().describe(Object.entries(SHAPES).map(([k, v]) => `${k}: ${v}`).join('; ')),
@@ -159,7 +166,23 @@ export function registerDjTools(server: McpServer, ctx: DjToolContext): void {
             const g = args.genre.toLowerCase();
             pool = pool.filter((t) => t.genre.toLowerCase().includes(g));
           }
-          if (args.minRating) pool = pool.filter((t) => t.rating >= args.minRating!);
+          const venue = args.venue ? findVenue(args.venue) : null;
+          if (args.venue && !venue) return fail(`Unknown venue "${args.venue}". Try: ${Object.keys(VENUES).join(', ')}.`);
+          const minRating = args.minRating ?? venue?.minRating;
+          if (minRating) {
+            const rated = pool.filter((t) => t.rating >= minRating);
+            if (rated.length >= 20 || args.minRating) pool = rated;
+          }
+          if (venue && !args.bpmStart && !args.bpmEnd && !args.like) {
+            const [lo, hi] = venue.bpm;
+            const mid = (lo + hi) / 2;
+            const inRange = pool.filter((t) => {
+              const b = matchedBpm(mid, t.bpm);
+              return b >= lo * 0.97 && b <= hi * 1.03;
+            });
+            if (inRange.length >= 20) pool = inRange;
+          }
+          if (venue) extra.venue = { name: venue.name, tips: venue.tips };
           const exclude = args.avoidRecentGigs ? brain.recentlyPlayed(args.avoidRecentGigs) : new Set<string>();
           let energyCurve: number[] | undefined;
           let bpmCurve: number[] | undefined;
@@ -186,9 +209,10 @@ export function registerDjTools(server: McpServer, ctx: DjToolContext): void {
             seed,
             length,
             durationMin: args.durationMin,
-            shape: args.shape,
-            energyStart: args.energyStart,
-            energyEnd: args.energyEnd,
+            shape: args.shape ?? venue?.shape,
+            energyStart: args.energyStart ?? (args.shape ? undefined : venue?.energyStart),
+            energyEnd: args.energyEnd ?? (args.shape ? undefined : venue?.energyEnd),
+            familiarity: venue?.familiarity,
             energyCurve,
             bpmCurve,
             bpmStart: args.bpmStart,
@@ -196,7 +220,7 @@ export function registerDjTools(server: McpServer, ctx: DjToolContext): void {
             maxTempoShiftPct: args.maxTempoShiftPct,
             excludeIds: exclude,
           });
-          extra.shape = args.like ? 'like past gig' : args.shape ?? 'journey';
+          extra.shape = args.like ? 'like past gig' : args.shape ?? venue?.shape ?? 'journey';
         }
         if (!plan.steps.length) return fail(plan.warnings.join(' ') || 'Could not build a set from those tracks.');
         const name = args.name ?? `Set ${new Date().toISOString().slice(0, 10)}`;
@@ -223,9 +247,13 @@ export function registerDjTools(server: McpServer, ctx: DjToolContext): void {
       title: 'What to play next',
       description:
         'Ranks tracks that mix well after a given track: harmonic key move, tempo (half/double aware), energy direction, and transitions the DJ has played before. ' +
-        'Use "last" as the track to start from the most recently played track in Rekordbox history.',
+        'Use "last" as the track to start from the most recently played track in Rekordbox history. ' +
+        'Requests and bridges: give "toward" (a track someone asked for, or where you want to end up) to get the smoothest routes from the current track to it, ' +
+        'e.g. "how do I get to X in 3 tracks?" (steps=3; default tries 1–4 tracks in between).',
       inputSchema: z.object({
         track: trackRef,
+        toward: trackRef.optional().describe('Destination track: returns routes from track to it instead of single suggestions'),
+        steps: z.number().int().min(0).max(8).optional().describe('With toward: exact number of tracks in between (0 = straight mix)'),
         limit: z.number().min(1).max(50).optional(),
         energy: z.enum(['up', 'down', 'same']).optional().describe('Where to take the floor next'),
         maxTempoShiftPct: z.number().min(0).max(16).optional().describe('Max pitch change in %, default 6'),
@@ -235,7 +263,7 @@ export function registerDjTools(server: McpServer, ctx: DjToolContext): void {
       annotations: readOnly,
       _meta: uiMeta,
     },
-    async ({ track, limit, energy, maxTempoShiftPct, playlist, avoidRecentGigs }) =>
+    async ({ track, toward, steps, limit, energy, maxTempoShiftPct, playlist, avoidRecentGigs }) =>
       withLibrary((lib) => {
         const brain = DjBrain.for(lib);
         const t = track === 'last' ? lib.lastPlayed()?.track : resolveTrack(lib, track);
@@ -247,6 +275,38 @@ export function registerDjTools(server: McpServer, ctx: DjToolContext): void {
           pool = lib.playlistTracks(p.id);
         }
         const exclude = avoidRecentGigs ? brain.recentlyPlayed(avoidRecentGigs) : new Set<string>();
+
+        if (toward) {
+          const dest = resolveTrack(lib, toward);
+          if (!dest) return fail(`No track matches "${toward}".`);
+          if (dest.id === t.id) return fail('That is the track you are already playing.');
+          const routes = findPath(brain, t, dest, { pool, steps, maxTempoShiftPct, excludeIds: exclude, limit: Math.min(limit ?? 3, 5) });
+          if (!routes.length) {
+            return fail(`No route from "${label(t)}" to "${label(dest)}"${steps !== undefined ? ` in exactly ${steps} track${steps === 1 ? '' : 's'}` : ''} with clean mixes. Try more steps, a higher maxTempoShiftPct, or drop the playlist filter.`);
+          }
+          const best = routes[0]!;
+          const plan = describeSet(brain, best.tracks);
+          const between = best.tracks.length - 2;
+          const name = `Route to ${dest.title}`;
+          const { ui } = setModel(ctx, name, plan, { saved: null });
+          return ok(
+            {
+              from: label(t),
+              to: label(dest),
+              routes: routes.map((r, i) => ({
+                route: i + 1,
+                tracksInBetween: r.tracks.length - 2,
+                smoothness: r.smoothness,
+                tracks: r.tracks.map((x) => ({ ...brief(toPublic(x)), energy: brain.energy(x).level })),
+                mixes: r.transitions.map((x, j) => `${label(r.tracks[j]!)} → ${label(r.tracks[j + 1]!)}: ${x.reasons.join(', ')}`),
+                warnings: r.warnings.length ? r.warnings : undefined,
+              })),
+              note: 'Route 1 is the smoothest. Follow up with plan_transitions (trackIds) for exact mix points.',
+            },
+            { ...ui, readOnly: true, subtitle: `${between === 0 ? 'Mix straight in' : `${between} track${between === 1 ? '' : 's'} in between`} · ${best.smoothness}% smooth${routes.length > 1 ? ` · ${routes.length - 1} other route${routes.length > 2 ? 's' : ''} in the chat` : ''}` },
+          );
+        }
+
         const want = energy === 'up' ? 1 : energy === 'down' ? -1 : 0;
         const scored = pool
           .filter((c) => c.id !== t.id && !c.isSample && !exclude.has(c.id))
@@ -277,17 +337,19 @@ export function registerDjTools(server: McpServer, ctx: DjToolContext): void {
       title: 'Plan the mixes',
       description:
         'Phrase-aware mix plan for each transition: when to start mixing out (outro phrase, memory cue), where to cue the next track, how many bars to blend, ' +
-        'pitch change, and a technique for the key move and energy change. Give a saved set id, a list of trackIds in order, or just from/to.',
+        'pitch change, and a technique for the key move and energy change. Give a saved set id, a list of trackIds in order, or just from/to. ' +
+        'explain=true adds a plain-language lesson for each mix (why the keys work, what the pitch change does, energy and phrasing): use it when the DJ wants to learn or asks "why".',
       inputSchema: z.object({
         setId: z.string().optional().describe('A saved set id (see saved_sets)'),
         trackIds: z.array(z.string()).optional().describe('Tracks in play order'),
         from: trackRef.optional(),
         to: trackRef.optional(),
+        explain: z.boolean().optional().describe('Teach me: explain why each mix works'),
       }),
       annotations: readOnly,
       _meta: uiMeta,
     },
-    async ({ setId, trackIds, from, to }) =>
+    async ({ setId, trackIds, from, to, explain }) =>
       withLibrary(async (lib) => {
         const brain = DjBrain.for(lib);
         let tracks: Track[] = [];
@@ -325,12 +387,13 @@ export function registerDjTools(server: McpServer, ctx: DjToolContext): void {
             technique: p.technique,
             tips: p.tips,
             difficulty: p.difficulty,
+            whyItWorks: explain ? explainMix(brain, a, b).map((l) => l.text) : undefined,
           };
         });
         const hard = plans.filter((p) => p.difficulty === 'hard').length;
         return ok(
           { set: name, transitions: plans, summary: `${plans.length} transitions: ${plans.length - hard} straightforward, ${hard} tricky.` },
-          { view: 'transitions', title: name, transitions: plans, tracks: tracks.map(toPublic) },
+          { view: 'transitions', title: name, transitions: plans, tracks: tracks.map(toPublic), teach: !!explain },
         );
       }),
   );
@@ -489,14 +552,14 @@ export function registerDjTools(server: McpServer, ctx: DjToolContext): void {
       argsSchema: z.object({
         slot: z.string().optional().describe('warm-up, peak time, closing or full night'),
         minutes: z.string().optional().describe('Set length in minutes'),
-        vibe: z.string().optional().describe('Venue, crowd or style, e.g. "rooftop, deep and groovy"'),
+        vibe: z.string().optional().describe('Venue, crowd or style, e.g. "wedding", "rooftop, deep and groovy"'),
       }),
     },
     ({ slot, minutes, vibe }) =>
       prompt(
         `Help me plan my ${slot ?? ''} set${minutes ? ` of ${minutes} minutes` : ''}${vibe ? ` (vibe: ${vibe})` : ''} using my Rekordbox library.\n` +
           '1. Call library_overview and gig_insights to understand my library and how I usually play.\n' +
-          '2. Pick the right shape and BPM range, then call build_set (avoid tracks from my last 2 gigs unless I say otherwise).\n' +
+          '2. Pick the right venue profile (club, bar, wedding, festival, warmup, afterhours, corporate, rooftop, radio) or shape and BPM range, then call build_set (avoid tracks from my last 2 gigs unless I say otherwise).\n' +
           '3. Call plan_transitions on the result and point out the 2–3 trickiest mixes.\n' +
           '4. Ask if I want to tweak anything, then save it with build_set save=true.',
       ),
@@ -513,6 +576,34 @@ export function registerDjTools(server: McpServer, ctx: DjToolContext): void {
       prompt(
         `I'm playing ${track ? `"${track}"` : 'the last track in my Rekordbox history'}. Call suggest_next_tracks${track ? '' : ' with track "last"'}${energy ? ` with energy "${energy}"` : ''} and give me your top 3 with a one-line reason each. ` +
           'Then call plan_transitions from my track to your #1 pick and tell me exactly where to mix.',
+      ),
+  );
+
+  server.registerPrompt(
+    'track-request',
+    {
+      title: 'Someone asked for a track',
+      description: 'Find the smoothest way from what is playing to a request',
+      argsSchema: z.object({ request: z.string().describe('The requested track, e.g. "Artist - Title"'), tracks: z.string().optional().describe('How many tracks you can take to get there') }),
+    },
+    ({ request, tracks }) =>
+      prompt(
+        `Someone just asked for "${request}". Call suggest_next_tracks with track "last" and toward "${request}"${tracks ? ` and steps ${tracks}` : ''}. ` +
+          'Give me the best route as a numbered list with one line per mix, mention the alternative if it is close, and warn me if any mix is tricky. If the track is not in my library, say so and suggest the closest thing I do have with search_tracks.',
+      ),
+  );
+
+  server.registerPrompt(
+    'teach-me',
+    {
+      title: 'Teach me this mix',
+      description: 'Why two tracks work together, explained simply',
+      argsSchema: z.object({ from: z.string().describe('Outgoing track'), to: z.string().describe('Incoming track') }),
+    },
+    ({ from, to }) =>
+      prompt(
+        `Call plan_transitions from "${from}" to "${to}" with explain=true. Teach me like a patient mentor: what the Camelot keys mean here, what pitch change to make and why, ` +
+          'where to start the mix and why that phrase, and one thing to practise. Keep it under 200 words and skip jargon unless you explain it.',
       ),
   );
 

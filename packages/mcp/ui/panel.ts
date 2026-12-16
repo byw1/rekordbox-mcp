@@ -212,6 +212,7 @@ function viewSet(d: Any): string {
     <header><h1>${esc(d.name)} ${fitBadge(d.fit)}</h1><p class="sub">${esc(d.subtitle ?? `${tracks.length} tracks · ${d.playTime ?? d.summary?.duration ?? ''}${d.shape ? ` · ${esc(d.shape)}` : ''}${d.basedOn ? ` · shaped like ${esc(d.basedOn.session)}` : ''}`)}</p></header>
     ${energyChart(d)}
     ${(d.warnings as string[] | undefined)?.length ? `<div class="hint">${(d.warnings as string[]).map(esc).join('<br>')}</div>` : ''}
+    ${d.venue ? `<div class="hint venue"><b>${esc(d.venue.name)}</b><ul>${(d.venue.tips as string[]).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
     ${editable ? '<p class="sub tip">Drag tracks to reorder. Flow and transitions update as you go.</p>' : ''}
     <ol class="set${editable ? ' editable' : ''}">${tracks
       .map((t, i) => {
@@ -254,6 +255,7 @@ function viewTransitions(d: Any): string {
         </div>
         <p>${esc(t.technique)}</p>
         ${(t.tips as string[]).length ? `<ul>${(t.tips as string[]).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+        ${(t.whyItWorks as string[] | undefined)?.length ? `<details class="teach"${list.length === 1 ? ' open' : ''}><summary>Why this mix works</summary><ul>${(t.whyItWorks as string[]).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
       </div>`,
       )
       .join('')}`;
