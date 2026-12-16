@@ -36,6 +36,8 @@
     { "name": "gig_insights", "description": "What your past gigs say: set shapes, signature transitions, go-to tracks, forgotten favourites" },
     { "name": "smart_crates", "description": "Auto crates: fresh, forgotten gems, peak-time, warm-up, genre x BPM; export to Rekordbox" },
     { "name": "saved_sets", "description": "List, show or activate saved sets" },
+    { "name": "gig_prep", "description": "Get a set gig-ready: checks every track and the USB stick, writes a printable set sheet" },
+    { "name": "usb_library", "description": "Read the library on a USB stick or SD card and compare it with your laptop" },
     { "name": "library_health", "description": "Duplicates, versions, spelling variants, wrong BPM octave, low bitrate, missing keys and files" },
     { "name": "query_library", "description": "Advanced read-only SQL over Rekordbox tables" },
     { "name": "edit_library", "description": "Preview changes to playlists, ratings, colours, comments and My Tags" },

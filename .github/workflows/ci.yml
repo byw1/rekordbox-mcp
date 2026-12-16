@@ -58,6 +58,52 @@ jobs:
           name: bench-results
           path: bench/results.json
 
+  e2e-installers:
+    # Installs the packed .mcpb and .streamDeckPlugin the way Claude Desktop and
+    # the Stream Deck app do, on each OS, and drives them through every tool,
+    # key and dial (scripts/e2e-installers.mjs). The Claude server runs on the
+    # oldest Node the manifest promises (18) and on current LTS; the Stream Deck
+    # plugin on Node 24, the runtime the Stream Deck app bundles.
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+        server-node: [18, 22]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.server-node }}
+      - name: Remember the server runtime
+        shell: bash
+        run: echo "RBC_E2E_SERVER_NODE=$(node -p process.execPath)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Remember the plugin runtime
+        shell: bash
+        run: echo "RBC_E2E_PLUGIN_NODE=$(node -p process.execPath)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: installers
+          path: out
+      - name: Headless Chromium for the settings pages
+        shell: bash
+        run: npm install --no-save --no-package-lock playwright && npx playwright install chromium
+      - run: node scripts/e2e-installers.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-installers-${{ matrix.os }}-node${{ matrix.server-node }}
+          path: out/e2e-installers-*.json
+
   smoke-mac-windows:
     # The installers are platform-independent, but make sure the server and
     # plugin start and read a library on the platforms users actually run.
