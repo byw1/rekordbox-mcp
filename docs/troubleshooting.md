@@ -42,7 +42,7 @@ If you moved your library to an external drive in Rekordbox's preferences, it's 
 
 - **Double-clicking the `.mcpb` file does nothing.** Update the Claude desktop app, then Claude → Settings → Extensions → Advanced settings → *Install Extension…* and pick the file.
 - **Stream Deck says the plugin needs a newer version.** Update the Stream Deck app (7.1 or later).
-- **Windows warns about the download.** The files are not code-signed yet; choose *Keep*. They're built in public by GitHub Actions from this repository.
+- **Your browser warns about the download.** Browsers flag file types they rarely see. Choose *Keep*. Every release lists SHA-256 checksums and GitHub build provenance, so you can check the file came from this repository ([how](signing.md)).
 
 ## Reporting a problem
 

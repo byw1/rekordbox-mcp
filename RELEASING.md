@@ -30,4 +30,4 @@ After 1.0, a breaking change to tool arguments, saved-set files or Stream Deck s
 ## Checks
 
 - `npm run version:check` fails if any manifest disagrees with `package.json`.
-- Installers are not code-signed yet (see the roadmap).
+- CI signs the Claude extension on release tags once the certificate secrets exist, attaches `SHA256SUMS.txt` and records build provenance. See [docs/signing.md](docs/signing.md).
