@@ -26,6 +26,8 @@ Or use the **Plan a gig** prompt from Claude's prompt menu.
 
 ## During the gig
 
+Say *"booth mode"* first: a dark, big-button panel and one-line answers you can read at a glance or hear (`companion_settings`).
+
 Claude isn't needed on stage. Put **Next Up**, **Mix Pick**, **Set Progress** and **Set Timer** on your Stream Deck ([keys](streamdeck.md)). With auto-follow on, the keys move along as you play.
 
 Stuck mid-set? *"What should I play after this?"* (`suggest_next_tracks`), or turn the **Mix Dial**.

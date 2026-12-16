@@ -100,7 +100,7 @@ ul.checks .fail .mark { background: #e5484d; }
 .setup-head.bad .big { background: #e5484d; }
 .foot { margin-top: 12px; }
 ol.set { list-style: none; padding: 0; margin: 8px 0 0; counter-reset: n; }
-ol.set li { counter-increment: n; display: grid; grid-template-columns: 22px 1fr auto 52px; align-items: center; gap: 8px; padding: 6px 0; cursor: pointer; }
+ol.set li { counter-increment: n; display: grid; grid-template-columns: 22px 1fr auto auto 52px auto; align-items: center; gap: 8px; padding: 6px 0; cursor: pointer; }
 ol.set li::before { content: counter(n); color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
 ol.set .trans { grid-column: 2 / -1; font-size: 11.5px; margin-top: -2px; }
 ol.set .chip { margin: 0; }
@@ -136,7 +136,7 @@ figcaption { display: flex; gap: 14px; font-size: 11.5px; color: var(--muted); m
 .sw { display: inline-block; width: 14px; height: 0; border-top: 2px solid var(--accent); vertical-align: 3px; margin-right: 4px; }
 .sw.target { border-top: 2px dashed var(--muted); }
 .tip { margin: 8px 0 0; }
-ol.set.editable li { grid-template-columns: 22px 14px 1fr auto auto 52px auto; }
+ol.set.editable li { grid-template-columns: 22px 14px 1fr auto auto 52px auto auto; }
 ol.set li .grip { color: var(--muted); cursor: grab; font-size: 11px; letter-spacing: -2px; }
 ol.set li.dragging { opacity: .4; }
 ol.set li.over { box-shadow: inset 0 2px 0 var(--accent); }
@@ -168,9 +168,69 @@ button:disabled { opacity: .35; cursor: default; }
 .crate .ebar { width: 100%; }
 .small { font-size: 11.5px; }
 @media (max-width: 520px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+/* ---- ease of use: welcome tour, library picker, undo timeline, one-click fixes */
+#booth-toggle { position: absolute; top: 10px; right: 12px; font-size: 12px; padding: 4px 10px; border-radius: 999px; z-index: 2; }
+#root { position: relative; }
+header { padding-right: 120px; }
+button.big-btn { min-height: 44px; padding: 10px 16px; font-weight: 600; }
+.step { display: flex; align-items: center; gap: 5px; margin: 4px 0 8px; }
+.step .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.step .dot.on { background: var(--accent); }
+.card { display: flex; gap: 12px; align-items: center; border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; margin: 8px 0; }
+.card p { margin: 2px 0; }
+.card.good { border-color: color-mix(in srgb, var(--good) 45%, transparent); }
+.card.bad { display: block; border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
+.big-check { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #2fbf71; color: #fff; font-weight: 700; font-size: 18px; }
+.looks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.look { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; min-height: 64px; padding: 12px 14px; }
+.look[aria-checked="true"], .look.booth-preview[aria-checked="true"] { border: 2px solid var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.look.booth-preview { background: #0c0d10; color: #f5f5f5; border-color: #30333b; }
+.look.booth-preview .sub { color: #b9bdc6; }
+.tour { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin-top: 6px; }
+.tourcard { display: flex; gap: 10px; align-items: flex-start; text-align: left; min-height: 64px; padding: 12px; }
+.tourcard .ico { font-size: 20px; line-height: 1; }
+.tourcard b, .look b { display: block; }
+.tourcard.sent { border-color: var(--good); }
+ul.tips { padding-left: 18px; margin: 10px 0; } ul.tips li { margin: 6px 0; }
+ul.libs { list-style: none; padding: 0; margin: 8px 0; }
+.lib { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.lib .ico { font-size: 22px; flex: none; }
+.lib .what { flex: 1; min-width: 0; }
+.lib .what .sub, .timeline .what .sub { display: block; }
+.lib.active b { color: var(--accent-text); }
+ol.timeline { list-style: none; padding: 0 0 0 14px; margin: 10px 0; border-left: 2px solid var(--line); }
+ol.timeline li { position: relative; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 10px 0 10px 10px; }
+ol.timeline li::before { content: ""; position: absolute; left: -21px; top: 18px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); }
+ol.timeline li.undone { opacity: .55; } ol.timeline li.undone::before { background: var(--line); } ol.timeline li.undone b { text-decoration: line-through; }
+ol.timeline .when { width: 110px; color: var(--muted); font-size: 12px; flex: none; }
+ol.timeline .what { flex: 1; min-width: 160px; }
+ol.timeline button .sub { display: block; font-weight: 400; }
+
+/* ---- Booth theme: dark, high contrast, big touch targets for dark DJ booths */
+html.booth { color-scheme: dark; --bg: #0b0c0f; --fg: #f7f7f8; --muted: #c2c6cf; --line: #3a3e48; --accent: #ff6a45; --accent-text: #ff8a6b; --good: #4be08f; --warn: #ffc266; --bad: #ff7a7f; --radius: 14px; }
+html.booth body { background: #0b0c0f; color: #f7f7f8; font-size: 16px; }
+html.booth #root { padding: 18px 18px 22px; }
+html.booth header h1 { font-size: 22px; }
+html.booth h2 { font-size: 13px; color: #c2c6cf; }
+html.booth .sub { font-size: 14px; }
+html.booth button { min-height: 48px; padding: 12px 18px; font-size: 16px; border-width: 2px; }
+html.booth button.pv { min-width: 48px; min-height: 48px; font-size: 18px; padding: 0; }
+html.booth button.mv { min-width: 40px; min-height: 40px; padding: 0; font-size: 15px; border-width: 1px; opacity: 1; }
+html.booth ol.set.editable li { row-gap: 6px; }
+html.booth button.primary { background: #ff5a36; color: #000; }
+html.booth #booth-toggle { min-height: 36px; padding: 6px 14px; font-size: 13px; }
+html.booth td, html.booth .line, html.booth ol.set li, html.booth .lib, html.booth .chg { padding-top: 12px; padding-bottom: 12px; }
+html.booth tr[data-id]:hover, html.booth tr[data-id]:focus-visible { background: #1b1d23; }
+html.booth .tile dd { font-size: 26px; }
+html.booth .chip { font-size: 14px; padding: 4px 10px; }
+html.booth .hint { background: rgba(255,106,69,.16); }
+html.booth :focus-visible { outline: 3px solid #ffd166; outline-offset: 3px; }
+html.booth .wave i, html.booth .miniwave i { opacity: .8; }
+@media (max-width: 520px) { .looks { grid-template-columns: 1fr; } header { padding-right: 0; padding-top: 30px; } }
 </style>
 </head>
 <body>
+<button id="booth-toggle" type="button" aria-pressed="false">◐ Booth mode</button>
 <main id="root" aria-live="off"><p class="sub">Loading…</p></main>
 <div id="announce" class="sr" role="status" aria-live="polite"></div>
 <script type="module">/*__PANEL_JS__*/</script>

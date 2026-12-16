@@ -1,0 +1,50 @@
+{
+  "_about": "Key layouts for the ready-made Stream Deck profiles. scripts/make-sd-profile.mjs turns these into .streamDeckProfile files. Positions are \"column,row\" from the top left. Actions are the part after com.byw1.rekordbox-companion.",
+  "profiles": [
+    {
+      "file": "Rekordbox Companion (Stream Deck)",
+      "device": "Stream Deck",
+      "deviceType": 0,
+      "model": "20GBA9901",
+      "keys": {
+        "0,0": { "action": "now" },
+        "1,0": { "action": "clock" },
+        "2,0": { "action": "next" },
+        "3,0": { "action": "mix", "settings": { "mode": "best" } },
+        "4,0": { "action": "mix", "settings": { "mode": "up" } },
+        "0,1": { "action": "wheel" },
+        "1,1": { "action": "set" },
+        "2,1": { "action": "prev" },
+        "3,1": { "action": "mix", "settings": { "mode": "same" } },
+        "4,1": { "action": "mix", "settings": { "mode": "down" } },
+        "0,2": { "action": "timer" },
+        "1,2": { "action": "session" },
+        "2,2": { "action": "sets" },
+        "3,2": { "action": "ask", "settings": { "preset": "next3" } },
+        "4,2": { "action": "ask", "settings": { "preset": "lift" } }
+      }
+    },
+    {
+      "file": "Rekordbox Companion (Stream Deck +)",
+      "device": "Stream Deck +",
+      "deviceType": 7,
+      "model": "20GBD9901",
+      "keys": {
+        "0,0": { "action": "now" },
+        "1,0": { "action": "clock" },
+        "2,0": { "action": "next" },
+        "3,0": { "action": "ask", "settings": { "preset": "next3" } },
+        "0,1": { "action": "mix", "settings": { "mode": "best" } },
+        "1,1": { "action": "wheel" },
+        "2,1": { "action": "set" },
+        "3,1": { "action": "session" }
+      },
+      "dials": {
+        "0,0": { "action": "dial-mix" },
+        "1,0": { "action": "dial-timeline" },
+        "2,0": { "action": "dial-set" },
+        "3,0": { "action": "dial-bpm" }
+      }
+    }
+  ]
+}

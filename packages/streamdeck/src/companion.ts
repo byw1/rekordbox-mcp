@@ -5,7 +5,7 @@
  */
 import { watch, type FSWatcher } from 'node:fs';
 import { basename, dirname } from 'node:path';
-import { explainError, harmonicMove, parseKey, RekordboxLibrary, SharedStore, type PublicTrack, type SavedSet, type SetTrack, type Suggestion, toPublic, type UpdateInfo } from '@rekordbox-companion/core';
+import { effectiveLibraryPath, explainError, harmonicMove, parseKey, RekordboxLibrary, SharedStore, type PublicTrack, type SavedSet, type SetTrack, type Suggestion, toPublic, type UpdateInfo } from '@rekordbox-companion/core';
 import { ASK_PRESETS } from './ask.js';
 import { k } from './i18n.js';
 import { cueSettings, DEFAULT_CUES, NowPlaying, trackClock, type ClockPhase, type CueSettings, type TrackClock } from './live.js';
@@ -350,12 +350,19 @@ export class Companion {
 
 
   private async ensureLibrary(): Promise<void> {
+    // A library picked in Claude ("switch library") wins over the key setting, so both apps agree.
+    const want = effectiveLibraryPath(this.libraryPath);
+    if (this.lib && want.chosen && want.path !== this.lib.location.dbPath) {
+      this.lib.close();
+      this.lib = null;
+      this.unwatch();
+    }
     if (this.lib) {
       await this.lib.refresh();
       return;
     }
     if (!this.opening) {
-      this.opening = RekordboxLibrary.open({ path: this.libraryPath })
+      this.opening = RekordboxLibrary.open({ path: want.path })
         .then((lib) => {
           this.lib = lib;
           this.error = null;
