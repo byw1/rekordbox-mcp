@@ -7,3 +7,6 @@ dist/
 /out/
 packages/streamdeck/*.sdPlugin/bin/
 packages/streamdeck/*.sdPlugin/logs/
+/sample-library/
+scripts/__pycache__/
+/_site/

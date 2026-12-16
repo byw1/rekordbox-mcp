@@ -1,0 +1,38 @@
+name: Feature idea
+description: Suggest something that would make your DJ life easier.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: Check the [roadmap](https://github.com/byw1/rekordbox-mcp/blob/main/ROADMAP.md) first; if your idea is there, add a 👍 to its issue instead.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the moment in your prep or gig where this would help.
+      placeholder: Before a wedding gig I always have to...
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to happen?
+      placeholder: I'd ask Claude "..." and get...
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - Claude extension
+        - Stream Deck
+        - Set planning / DJ brain
+        - Library editing
+        - Setup and install
+        - Docs / website
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Would you like to help build it?
+      options:
+        - label: I'd like to work on this

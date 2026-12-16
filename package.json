@@ -18,11 +18,17 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "icons": "python3 scripts/make_icons.py",
-    "fixtures": "python3 scripts/make_fixtures.py"
+    "fixtures": "python3 scripts/make_fixtures.py",
+    "sample-library": "node scripts/sample-library.mjs",
+    "docs:tools": "node scripts/gen-tool-docs.mjs",
+    "version:bump": "node scripts/version.mjs",
+    "version:check": "node scripts/version.mjs --check",
+    "docs:build": "node scripts/build-docs.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
     "esbuild": "^0.28.2",
+    "marked": "^18.4.2",
     "typescript": "^5.9.0",
     "vitest": "^5.1.2"
   }

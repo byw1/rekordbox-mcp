@@ -1,12 +1,13 @@
 name: Website
 
-# Publishes docs/ (the download page) to GitHub Pages.
+# Publishes the website to GitHub Pages: docs/index.html (the download page)
+# plus the guides and project docs rendered by scripts/build-docs.mjs.
 # Turn it on once: Settings → Pages → Source: "GitHub Actions", then set the
 # repository variable PAGES_ENABLED=true (Settings → Secrets and variables → Actions → Variables).
 on:
   push:
     branches: [main]
-    paths: ['docs/**', '.github/workflows/pages.yml']
+    paths: ['docs/**', '*.md', 'scripts/build-docs.mjs', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -27,9 +28,15 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run docs:build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: docs
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4

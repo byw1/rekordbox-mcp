@@ -1,0 +1,26 @@
+{
+  "name": "Rekordbox Companion",
+  "image": "mcr.microsoft.com/devcontainers/typescript-node:1-22-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/python:1": { "version": "3.12" }
+  },
+  "postCreateCommand": "npm ci && npm run build && npm run sample-library",
+  "customizations": {
+    "vscode": {
+      "extensions": ["vitest.explorer", "dbaeumer.vscode-eslint", "esbenp.prettier-vscode", "redhat.vscode-yaml"],
+      "settings": {
+        "typescript.tsdk": "node_modules/typescript/lib"
+      }
+    },
+    "codespaces": {
+      "openFiles": ["CONTRIBUTING.md"]
+    }
+  },
+  "containerEnv": {
+    "RBC_LIBRARY_PATH": "${containerWorkspaceFolder}/sample-library"
+  },
+  "forwardPorts": [6274],
+  "portsAttributes": {
+    "6274": { "label": "MCP Inspector" }
+  }
+}

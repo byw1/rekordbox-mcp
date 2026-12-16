@@ -1,0 +1,5 @@
+# Maintainer review for everything; library-writing code especially.
+*                         @byw1
+/packages/core/src/editor.ts    @byw1
+/packages/core/src/edits.ts     @byw1
+/packages/core/src/sqlcipher.ts @byw1

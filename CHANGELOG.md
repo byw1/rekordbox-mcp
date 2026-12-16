@@ -1,0 +1,23 @@
+# Changelog
+
+All notable changes for DJs and contributors. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/): until 1.0, minor versions may change tool arguments; patch versions never do.
+
+Add a line under **Unreleased** in every user-facing PR. `npm run version:bump` moves it under the new version when we release (see [RELEASING.md](RELEASING.md)).
+
+## [Unreleased]
+
+### Added
+- Smart DJ features: `build_set` plans sets along an energy curve with harmonic, in-tempo transitions; `plan_transitions` gives phrase-aware mix points; `gig_insights`, `smart_crates` and `library_health`; five ready-made prompts ([#6](https://github.com/byw1/rekordbox-mcp/pull/6)).
+- Safe library editing: previewed, backed-up and undoable changes to playlists, ratings, colours, comments and My Tags, plus Rekordbox XML export and import ([#5](https://github.com/byw1/rekordbox-mcp/pull/5)).
+- Stream Deck: five new keys (Step Back, Mix Pick, Key Wheel, Set Timer, Session Stats, Set Picker), three Stream Deck + dials, auto-follow and a new settings panel ([#4](https://github.com/byw1/rekordbox-mcp/pull/4)).
+- `check_setup` checklist with plain-language fixes, a download page and store listing kit ([#3](https://github.com/byw1/rekordbox-mcp/pull/3)).
+- Smart playlist contents, Windows and `file://` paths, streaming tracks and Rekordbox 7.x columns ([#2](https://github.com/byw1/rekordbox-mcp/pull/2)).
+- Contributor docs, roadmap, docs site, dev container, sample library generator (`npm run sample-library`), generated tool reference and release tooling.
+
+## [0.1.0] - 2026-12-16
+
+### Added
+- First version: read-only core that decrypts Rekordbox 6/7 libraries in memory (pure JS SQLCipher + SQLite WebAssembly), the Claude desktop extension with an in-chat panel, and the Stream Deck plugin ([#1](https://github.com/byw1/rekordbox-mcp/pull/1)).
+
+[Unreleased]: https://github.com/byw1/rekordbox-mcp/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/byw1/rekordbox-mcp/commits/v0.1.0

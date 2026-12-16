@@ -1,0 +1,18 @@
+# Rekordbox Companion docs
+
+**For DJs**
+- [Get started](../../README.md#set-up-about-a-minute): install in about a minute
+- [Recipes](recipes.md): things to ask Claude and keys to put on your deck, by situation
+- [Troubleshooting](../troubleshooting.md)
+- [Privacy](../privacy.md)
+
+**Reference**
+- [Claude tools and prompts](../reference/tools.md) (generated from the code)
+- [Stream Deck keys and dials](streamdeck.md)
+
+**For contributors**
+- [Contributing guide](../../CONTRIBUTING.md): set up in two minutes, no Rekordbox needed
+- [Architecture tour](architecture.md)
+- [Roadmap](../../ROADMAP.md)
+- [RFC 0001: Plugin API](../rfcs/0001-plugin-api.md)
+- [Releasing](../../RELEASING.md)

@@ -1,0 +1,44 @@
+name: Prepare release
+
+# Opens a "Release vX.Y.Z" pull request that bumps every version and moves the
+# Unreleased changelog notes. Nothing is tagged or published here: a maintainer
+# merges the PR and pushes the tag (see RELEASING.md).
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: patch, minor, major, or an exact version like 1.2.0
+        required: true
+        default: minor
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-pr:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: bump
+        run: |
+          node scripts/version.mjs "${{ inputs.bump }}"
+          echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: peter-evans/create-pull-request@v7
+        with:
+          branch: release/v${{ steps.bump.outputs.version }}
+          title: "chore: release v${{ steps.bump.outputs.version }}"
+          commit-message: "chore: release v${{ steps.bump.outputs.version }}"
+          labels: release, skip changelog
+          body: |
+            Bumps every package, both app manifests and the changelog to **v${{ steps.bump.outputs.version }}**.
+
+            After merging, a maintainer publishes it:
+            ```bash
+            git switch main && git pull
+            git tag v${{ steps.bump.outputs.version }} && git push origin v${{ steps.bump.outputs.version }}
+            ```
+            CI then builds both installers and attaches them to the GitHub release.
