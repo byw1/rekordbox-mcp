@@ -11,9 +11,13 @@ import { registerDjTools } from './dj-tools.js';
 import { registerReliabilityTools } from './reliability-tools.js';
 import { registerGigTools } from './gig-tools.js';
 import { registerPowerTools } from './power-tools.js';
+import { registerEaseTools } from './ease-tools.js';
+import { SHORT_REPLY_RULES, sayLine, trimModel } from './voice.js';
 import {
   diagnoseSetup,
-  explainError,
+  friendlyError,
+  readPrefs,
+  withFix,
   type LibraryEditor,
   problemText,
   reportText,
@@ -50,6 +54,10 @@ export interface ServerDeps {
   errors?: ErrorLog;
   /** Optional "is there a newer version?" check (off when not given). */
   checkUpdate?: () => Promise<UpdateInfo | null>;
+  /** Re-opens the library after the DJ picks another one in the panel (library switching is offered when given). */
+  switchLibrary?: (dbPath: string | null) => Promise<void>;
+  /** Where to look for external drives and USB sticks (tests). */
+  volumeRoots?: string[];
 }
 
 type ToolResult = {
@@ -113,6 +121,9 @@ export function createServer(deps: ServerDeps): McpServer {
       capabilities: { tools: {}, resources: {}, prompts: {} },
       instructions:
         "Access to the user's Rekordbox DJ library (tracks, playlists, play history, cues, phrases). " +
+        'The user is usually a DJ, not a technical person: use plain words, never file paths or error codes unless asked. ' +
+        'On first use, or when the user asks how to get started, call welcome. To use a different library, a library on an external drive, or a USB stick, call switch_library. ' +
+        'If the user says "booth mode", "I\'m mixing" or "keep it short", call companion_settings (shortReplies and/or theme "booth"). When a tool result starts with "Say:", reply with that line in your own words and nothing more. ' +
         'Reading tools never change the library. To change it (playlists, ratings, colours, comments, My Tags), call edit_library to preview, show the user the changes, ' +
         'and only after they agree call apply_library_edit; Rekordbox must be closed, every write is backed up, and undo_library_edit reverts it. ' +
         'Track ids returned by one tool can be passed to others. ' +
@@ -125,15 +136,16 @@ export function createServer(deps: ServerDeps): McpServer {
   );
 
   instrument(server, deps);
+  shortReplies(server, deps);
 
   async function withLibrary(fn: (lib: RekordboxLibrary) => Promise<ToolResult> | ToolResult): Promise<ToolResult> {
     try {
       const lib = await deps.getLibrary();
       return await fn(lib);
     } catch (e) {
-      const problem = explainError(e);
+      const problem = friendlyError(e);
       if (problem.code === 'unexpected') deps.log?.(`tool error: ${(e as Error).stack ?? e}`);
-      return fail(`${problemText(problem)} (Call check_setup to show the user a setup checklist.)`);
+      return { ...fail(`${problemText(problem)} (Call check_setup to show the user a setup checklist.)`), structuredContent: { view: 'problem', problem } };
     }
   }
 
@@ -403,6 +415,8 @@ export function createServer(deps: ServerDeps): McpServer {
             : { id: 'update', label: 'Updates', status: 'ok', detail: `Up to date (${update.current})` },
         );
       }
+      if (report.problem) report.problem = withFix(report.problem);
+      if (report.problem?.action?.tool === 'check_setup') report.problem.action = undefined; // the checklist has its own "Check again"
       return ok(reportText(report), { view: 'setup', ...report, update });
     },
   );
@@ -412,6 +426,9 @@ export function createServer(deps: ServerDeps): McpServer {
   registerGigTools(server, djCtx);
   registerPowerTools(server, djCtx, deps.getLibrary);
   if (deps.getEditor) registerEditTools(server, { getLibrary: deps.getLibrary, getEditor: deps.getEditor, exportDir: deps.exportDir, log: deps.log }, PANEL_URI);
+  if (deps.switchLibrary) {
+    registerEaseTools(server, { getLibrary: deps.getLibrary, dir: deps.store.dir, libraryPath: deps.libraryPath ?? null, switchLibrary: deps.switchLibrary, volumeRoots: deps.volumeRoots }, PANEL_URI);
+  }
   registerReliabilityTools(server, { getLibrary: deps.getLibrary, getEditor: deps.getEditor, log: deps.log, telemetry: deps.telemetry, errors: deps.errors, libraryPath: deps.libraryPath, version: VERSION });
 
   return server;
@@ -443,6 +460,42 @@ function instrument(server: McpServer, deps: ServerDeps): void {
         void deps.errors?.add(String(name), (e as Error).message);
         throw e;
       }
+    };
+    return original(name, config, wrapped);
+  };
+}
+
+/** Problems a plain retry can fix: the panel button re-runs the same tool. */
+const RETRYABLE = new Set(['busy-saving', 'file-locked', 'out-of-memory']);
+
+/**
+ * Wraps every tool handler for two ease-of-use features:
+ * - a "Try again" button that re-runs the same tool for passing problems;
+ * - short replies: when the DJ turned them on, results start with one
+ *   voice-friendly line ("Say: …") and long lists are cut to the top few.
+ * The panel still gets the full data.
+ */
+function shortReplies(server: McpServer, deps: ServerDeps): void {
+  const dir = deps.store.dir;
+  const original = server.registerTool.bind(server) as (...a: unknown[]) => unknown;
+  (server as unknown as { registerTool: (...a: unknown[]) => unknown }).registerTool = (name: unknown, config: unknown, handler: unknown) => {
+    const fn = handler as (...a: unknown[]) => Promise<ToolResult>;
+    const wrapped = async (...args: unknown[]): Promise<ToolResult> => {
+      const res = await fn(...args);
+      const sc = res?.structuredContent as Record<string, any> | undefined; // eslint-disable-line @typescript-eslint/no-explicit-any
+      if (res?.isError && sc?.view === 'problem' && sc.problem && RETRYABLE.has(sc.problem.code)) {
+        sc.problem = { ...sc.problem, action: { label: 'Try again', tool: String(name), args: (args[0] as Record<string, unknown>) ?? {} } };
+      }
+      if (!res || name === 'companion_settings' || name === 'track_preview' || !readPrefs(dir).shortReplies) return res;
+      const line = sayLine(sc);
+      const text = res.content?.[0]?.type === 'text' ? res.content[0].text : '';
+      let body = text;
+      try {
+        body = JSON.stringify(trimModel(JSON.parse(text)));
+      } catch {
+        // plain text result: keep it
+      }
+      return { ...res, content: [{ type: 'text', text: `${line ? `Say: ${line}\n` : ''}${SHORT_REPLY_RULES}\n${body}` }, ...(res.content ?? []).slice(1)] };
     };
     return original(name, config, wrapped);
   };

@@ -38,9 +38,14 @@ The 15-key layout in the top three rows, plus a fourth row of extra Mix Pick key
 
 ## Ready-made profiles
 
-Stream Deck plugins can bundle a profile so every key lands in place with one click. Elgato's docs only describe one way to make that file: lay out the keys in the Stream Deck app, then export the profile. The file format itself is not published, so the project does not generate it by script, because a broken profile could stop the plugin installing.
+Stream Deck plugins can bundle a profile so every key lands in place with one click. Elgato does not publish the profile file format, so a profile made by script can't be trusted until it has been imported once on a real Stream Deck: a broken bundled profile could stop the plugin installing.
 
-To add one (any contributor with a Stream Deck can do this):
+The layouts above live in `packages/streamdeck/profiles/layouts.json`. `npm run sd-profiles` turns them into `out/profiles/Rekordbox Companion (Stream Deck).streamDeckProfile` and `… (Stream Deck +).streamDeckProfile`, following the layout the Stream Deck app (6.x) uses for its own exports (a zip of `<UUID>.sdProfile/manifest.json` plus one `Profiles/<page>/manifest.json`). Tests check every key is a real action with valid settings. They are **not bundled yet**.
+
+To ship them (needs someone with a Stream Deck, about five minutes):
+
+1. Run `npm run sd-profiles` and double-click each file. If Stream Deck imports it with every key in place, copy it into the plugin's `profiles/` folder and register it (step 4 below).
+2. If it doesn't import, lay the keys out by hand instead and export the profile:
 
 1. Install the plugin and lay out one of the suggested layouts above on a fresh profile named `Rekordbox Companion`.
 2. In Stream Deck preferences, open **Profiles**, right-click the profile, choose **Export** and save it.
