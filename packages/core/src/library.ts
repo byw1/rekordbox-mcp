@@ -7,7 +7,7 @@
  *   when nothing changed).
  */
 import { promises as fsp, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { parseAnlz, type AnlzData } from './anlz.js';
 import { camelotCode, harmonicMove, harmonicScore, keyName, parseKey, tempoDistance, type CamelotKey, type HarmonicMove } from './keys.js';
 import { locateLibrary, toLocalPath, type LibraryLocation } from './locate.js';
@@ -147,6 +147,9 @@ export interface LibraryStats {
 
 const HOT_CUE_SLOTS: Record<number, string> = { 1: 'A', 2: 'B', 3: 'C', 5: 'D', 6: 'E', 7: 'F', 8: 'G', 9: 'H' };
 
+/** One shared collator: String#localeCompare with options builds a new one per call (slow). */
+const BASE_COLLATOR = new Intl.Collator(undefined, { sensitivity: 'base' });
+
 export function normalise(s: string): string {
   return s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
@@ -257,8 +260,21 @@ export class RekordboxLibrary {
     const db = await MemoryDatabase.fromBytes(dec.bytes);
     const old = this.db;
     this.db = db;
+    this.schemaCache = null;
+    try {
+      this.index();
+    } catch (e) {
+      // Put the previous snapshot back exactly as it was, so a failed reload
+      // never leaves half-new, half-old data behind.
+      db.close();
+      if (old) {
+        this.db = old;
+        this.schemaCache = null;
+        this.index();
+      }
+      throw e;
+    }
     this.walPages = dec.walPages;
-    this.index();
     old?.close();
     this.stampCache = before;
     this.loadedAt = new Date();
@@ -290,24 +306,51 @@ export class RekordboxLibrary {
   }
 
   private cols(table: string, wanted: string[]): string[] {
-    const have = new Set(this.db.columns(table));
+    const have = new Set(this.columnsOf(table));
     return wanted.filter((c) => have.has(c));
   }
 
+  private schemaCache: { tables: Set<string>; columns: Map<string, string[]> } | null = null;
+
+  private columnsOf(table: string): string[] {
+    const cache = (this.schemaCache ??= { tables: new Set(this.db.tables()), columns: new Map() });
+    let cols = cache.columns.get(table);
+    if (!cols) {
+      cols = cache.tables.has(table) ? this.db.columns(table) : [];
+      cache.columns.set(table, cols);
+    }
+    return cols;
+  }
+
   private hasTable(name: string): boolean {
-    return this.db.tables().includes(name);
+    this.columnsOf(name);
+    return this.schemaCache!.tables.has(name);
+  }
+
+  /** The column itself if the table has it, otherwise a SQL fallback (NULL). */
+  private col(table: string, name: string, fallback = 'NULL'): string {
+    return this.columnsOf(table).includes(name) ? `"${name}"` : fallback;
+  }
+
+  /** True when the table exists and has every listed column (the ones we can't do without). */
+  private hasColumns(table: string, ...names: string[]): boolean {
+    if (!this.hasTable(table)) return false;
+    const have = this.columnsOf(table);
+    return names.every((n) => have.includes(n));
   }
 
   private notDeleted(alias: string, table: string): string {
-    return this.db.columns(table).includes('rb_local_deleted') ? `COALESCE(${alias}.rb_local_deleted,0)=0` : '1=1';
+    return this.columnsOf(table).includes('rb_local_deleted') ? `COALESCE(${alias}.rb_local_deleted,0)=0` : '1=1';
   }
 
   private index(): void {
     const db = this.db;
     const lookup = (table: string): Map<string, string> => {
       const m = new Map<string, string>();
-      if (!this.hasTable(table)) return m;
-      const nameCol = this.db.columns(table).includes('Name') ? 'Name' : this.db.columns(table).includes('ScaleName') ? 'ScaleName' : 'Commnt';
+      if (!this.hasColumns(table, 'ID')) return m;
+      const have = this.columnsOf(table);
+      const nameCol = ['Name', 'ScaleName', 'Commnt'].find((c) => have.includes(c));
+      if (!nameCol) return m;
       for (const r of db.all<{ ID: unknown; N: unknown }>(`SELECT ID, ${nameCol} AS N FROM ${table}`)) m.set(str(r.ID), str(r.N));
       return m;
     };
@@ -318,14 +361,14 @@ export class RekordboxLibrary {
     const keys = lookup('djmdKey');
     const colors = lookup('djmdColor');
     const albumArtist = new Map<string, string>();
-    if (this.hasTable('djmdAlbum') && this.db.columns('djmdAlbum').includes('AlbumArtistID')) {
+    if (this.hasColumns('djmdAlbum', 'ID', 'AlbumArtistID')) {
       for (const r of db.all<{ ID: unknown; A: unknown }>('SELECT ID, AlbumArtistID AS A FROM djmdAlbum')) albumArtist.set(str(r.ID), artists.get(str(r.A)) ?? '');
     }
 
     const myTagNames = lookup('djmdMyTag');
     const tagsByTrack = new Map<string, string[]>();
     const tagIdsByTrack = new Map<string, string[]>();
-    if (this.hasTable('djmdSongMyTag')) {
+    if (this.hasColumns('djmdSongMyTag', 'ContentID', 'MyTagID')) {
       for (const r of db.all<{ C: unknown; T: unknown }>(`SELECT ContentID AS C, MyTagID AS T FROM djmdSongMyTag s WHERE ${this.notDeleted('s', 'djmdSongMyTag')}`)) {
         const ids = tagIdsByTrack.get(str(r.C)) ?? [];
         ids.push(str(r.T));
@@ -340,6 +383,7 @@ export class RekordboxLibrary {
 
     const wanted = ['ID', 'Title', 'ArtistID', 'AlbumID', 'GenreID', 'LabelID', 'RemixerID', 'KeyID', 'BPM', 'Length', 'Rating', 'ColorID', 'Commnt', 'ReleaseYear', 'DateCreated', 'StockDate', 'created_at', 'DJPlayCount', 'FolderPath', 'FileType', 'BitRate', 'Analysed', 'AnalysisDataPath', 'OrgArtistID', 'ComposerID', 'FileNameL', 'ReleaseDate', 'ServiceID'];
     const c = this.cols('djmdContent', wanted);
+    if (!c.includes('ID')) throw new Error('This library has no track table Rekordbox Companion can read (djmdContent.ID is missing).');
     const rows = db.all(`SELECT ${c.join(',')} FROM djmdContent t WHERE ${this.notDeleted('t', 'djmdContent')}`);
     const tracks: Track[] = [];
     for (const r of rows) {
@@ -413,8 +457,8 @@ export class RekordboxLibrary {
 
     // Playlists
     this.playlistMembers = new Map();
-    if (this.hasTable('djmdSongPlaylist')) {
-      for (const r of db.all<{ P: unknown; C: unknown }>(`SELECT PlaylistID AS P, ContentID AS C FROM djmdSongPlaylist s WHERE ${this.notDeleted('s', 'djmdSongPlaylist')} ORDER BY PlaylistID, TrackNo`)) {
+    if (this.hasColumns('djmdSongPlaylist', 'PlaylistID', 'ContentID')) {
+      for (const r of db.all<{ P: unknown; C: unknown }>(`SELECT PlaylistID AS P, ContentID AS C FROM djmdSongPlaylist s WHERE ${this.notDeleted('s', 'djmdSongPlaylist')} ORDER BY PlaylistID, ${this.col('djmdSongPlaylist', 'TrackNo', 'rowid')}`)) {
         const list = this.playlistMembers.get(str(r.P)) ?? [];
         list.push(str(r.C));
         this.playlistMembers.set(str(r.P), list);
@@ -422,9 +466,9 @@ export class RekordboxLibrary {
     }
     this.playlistsFlat = [];
     this.smartDefs = new Map();
-    if (this.hasTable('djmdPlaylist')) {
-      const smartCol = this.db.columns('djmdPlaylist').includes('SmartList') ? 'SmartList' : 'NULL';
-      for (const r of db.all(`SELECT ID, Name, Attribute, ParentID, Seq, ${smartCol} AS SmartList FROM djmdPlaylist p WHERE ${this.notDeleted('p', 'djmdPlaylist')} ORDER BY Seq`)) {
+    if (this.hasColumns('djmdPlaylist', 'ID')) {
+      const pc = (n: string, fb = 'NULL') => this.col('djmdPlaylist', n, fb);
+      for (const r of db.all(`SELECT ID, ${pc('Name')} AS Name, ${pc('Attribute', '0')} AS Attribute, ${pc('ParentID')} AS ParentID, ${pc('SmartList')} AS SmartList FROM djmdPlaylist p WHERE ${this.notDeleted('p', 'djmdPlaylist')} ORDER BY ${pc('Seq', 'rowid')}`)) {
         const attr = num(r.Attribute);
         if (attr !== 0 && attr !== 1 && attr !== 4) continue; // skip system/hidden lists
         const id = str(r.ID);
@@ -446,14 +490,20 @@ export class RekordboxLibrary {
       }
     }
 
+    // A playlist whose parent folder is gone shows at the top level.
+    const folderIds = new Set(this.playlistsFlat.filter((p) => p.kind === 'folder').map((p) => p.id));
+    for (const p of this.playlistsFlat) if (p.parentId && !folderIds.has(p.parentId)) p.parentId = null;
+
     // History
     this.historyList = [];
-    if (this.hasTable('djmdHistory') && this.hasTable('djmdSongHistory')) {
+    if (this.hasColumns('djmdHistory', 'ID') && this.hasColumns('djmdSongHistory', 'HistoryID', 'ContentID')) {
       const counts = new Map<string, number>();
-      for (const r of db.all<{ H: unknown; N: unknown }>(`SELECT HistoryID AS H, COUNT(*) AS N FROM djmdSongHistory s WHERE ${this.notDeleted('s', 'djmdSongHistory')} GROUP BY HistoryID`)) {
-        counts.set(str(r.H), num(r.N));
+      // Count only plays of tracks that still exist, so counts match historyTracks().
+      for (const r of db.all<{ H: unknown; C: unknown }>(`SELECT HistoryID AS H, ContentID AS C FROM djmdSongHistory s WHERE ${this.notDeleted('s', 'djmdSongHistory')}`)) {
+        if (this.byId.has(str(r.C))) counts.set(str(r.H), (counts.get(str(r.H)) ?? 0) + 1);
       }
-      for (const r of db.all(`SELECT ID, Name, Attribute, DateCreated FROM djmdHistory h WHERE ${this.notDeleted('h', 'djmdHistory')}`)) {
+      const hc = (n: string, fb = 'NULL') => this.col('djmdHistory', n, fb);
+      for (const r of db.all(`SELECT ID, ${hc('Name')} AS Name, ${hc('Attribute', '0')} AS Attribute, ${hc('DateCreated')} AS DateCreated FROM djmdHistory h WHERE ${this.notDeleted('h', 'djmdHistory')}`)) {
         if (num(r.Attribute) === 1) continue; // folder
         const id = str(r.ID);
         this.historyList.push({ id, name: str(r.Name), date: dateOnly(r.DateCreated) ?? dateOnly(/(\d{4}-\d{2}-\d{2})/.exec(str(r.Name))?.[1]), trackCount: counts.get(id) ?? 0 });
@@ -461,7 +511,7 @@ export class RekordboxLibrary {
       this.historyList.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
     }
 
-    this.dbVersion = this.hasTable('djmdProperty') ? str(db.get<{ V: unknown }>('SELECT DBVersion AS V FROM djmdProperty LIMIT 1')?.V) || null : null;
+    this.dbVersion = this.hasColumns('djmdProperty', 'DBVersion') ? str(db.get<{ V: unknown }>('SELECT DBVersion AS V FROM djmdProperty LIMIT 1')?.V) || null : null;
   }
 
   // ---------------------------------------------------------------- queries
@@ -548,7 +598,7 @@ export class RekordboxLibrary {
 
     const dir = q.descending ? -1 : 1;
     const sort = q.sort ?? (tokens.length ? 'relevance' : 'title');
-    const cmpStr = (a: string, b: string): number => a.localeCompare(b, undefined, { sensitivity: 'base' });
+    const cmpStr = BASE_COLLATOR.compare;
     switch (sort) {
       case 'relevance': scored.sort((a, b) => b.s - a.s || b.t.playCount - a.t.playCount || cmpStr(a.t.title, b.t.title)); break;
       case 'title': scored.sort((a, b) => dir * cmpStr(a.t.title, b.t.title)); break;
@@ -606,9 +656,9 @@ export class RekordboxLibrary {
   }
 
   historyTracks(id: string): Track[] {
-    if (!this.hasTable('djmdSongHistory')) return [];
+    if (!this.hasColumns('djmdSongHistory', 'HistoryID', 'ContentID')) return [];
     return this.db
-      .all<{ C: unknown }>(`SELECT ContentID AS C FROM djmdSongHistory s WHERE HistoryID = ? AND ${this.notDeleted('s', 'djmdSongHistory')} ORDER BY TrackNo`, [id])
+      .all<{ C: unknown }>(`SELECT ContentID AS C FROM djmdSongHistory s WHERE HistoryID = ? AND ${this.notDeleted('s', 'djmdSongHistory')} ORDER BY ${this.col('djmdSongHistory', 'TrackNo', 'rowid')}`, [id])
       .map((r) => this.byId.get(str(r.C)))
       .filter((t): t is Track => !!t);
   }
@@ -623,8 +673,9 @@ export class RekordboxLibrary {
   }
 
   cues(trackId: string): Cue[] {
-    if (!this.hasTable('djmdCue')) return [];
-    const rows = this.db.all(`SELECT InMsec, OutMsec, Kind, Comment, ColorTableIndex FROM djmdCue c WHERE ContentID = ? AND ${this.notDeleted('c', 'djmdCue')} ORDER BY InMsec`, [trackId]);
+    if (!this.hasColumns('djmdCue', 'ContentID', 'InMsec')) return [];
+    const c = this.cols('djmdCue', ['InMsec', 'OutMsec', 'Kind', 'Comment']);
+    const rows = this.db.all(`SELECT ${c.join(',')} FROM djmdCue c WHERE ContentID = ? AND ${this.notDeleted('c', 'djmdCue')} ORDER BY InMsec`, [trackId]);
     return rows.map((r) => {
       const kind = num(r.Kind);
       const out = num(r.OutMsec);
@@ -644,7 +695,10 @@ export class RekordboxLibrary {
     const t = this.byId.get(trackId);
     if (!t?.anlzPath) return null;
     const rel = t.anlzPath.replace(/^[\\/]+/, '');
-    const dat = join(this.location.dataDir, 'share', rel);
+    const share = resolve(this.location.dataDir, 'share');
+    const dat = resolve(share, rel);
+    // Never follow a stored path outside the analysis folder.
+    if (!dat.startsWith(share + sep)) return null;
     const ext = dat.replace(/\.DAT$/i, '.EXT');
     const [d, e] = await Promise.all([fsp.readFile(dat).catch(() => null), fsp.readFile(ext).catch(() => null)]);
     if (!d && !e) return null;
@@ -784,7 +838,7 @@ export class RekordboxLibrary {
   }
 
   schema(): Array<{ table: string; columns: string[] }> {
-    return this.db.tables().map((table) => ({ table, columns: this.db.columns(table) }));
+    return this.db.tables().map((table) => ({ table, columns: this.columnsOf(table) }));
   }
 
   close(): void {

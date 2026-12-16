@@ -90,11 +90,12 @@ const DATE_PROPS: Record<string, keyof SmartFields> = {
   stockDate: 'stockDate', dateCreated: 'createdAt', dateReleased: 'releaseDate',
 };
 
-function daysAgo(n: number, unit: string): string {
+function daysAgo(n: number, unit: string): string | null {
+  if (!Number.isFinite(n) || Math.abs(n) > 1_000_000) return null;
   const d = new Date();
   if (unit === 'month') d.setMonth(d.getMonth() - n);
   else d.setDate(d.getDate() - n);
-  return d.toISOString().slice(0, 10);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
 }
 
 function testCondition(c: SmartCondition, t: SmartFields): boolean {
@@ -135,8 +136,8 @@ function testCondition(c: SmartCondition, t: SmartFields): boolean {
       case 3: return d > c.left;
       case 4: return d < c.left;
       case 5: return d >= c.left && d <= c.right;
-      case 6: return d >= daysAgo(Number(c.left), c.unit);
-      case 7: return d < daysAgo(Number(c.left), c.unit);
+      case 6: { const since = daysAgo(Number(c.left), c.unit); return since !== null && d >= since; }
+      case 7: { const since = daysAgo(Number(c.left), c.unit); return since !== null && d < since; }
       default: return false;
     }
   }

@@ -104,4 +104,38 @@ describe.skipIf(!existsSync(SERVER))('write tools over stdio', () => {
     const restored = tree.find((p: { name: string }) => p.name === 'Restored');
     expect(restored.children.map((c: { name: string }) => c.name)).toEqual(['Friday Warmup']);
   });
+
+  it('checks library files and lists backups', async () => {
+    const r = json(await call('repair_library'));
+    expect(r.ok).toBe(true);
+    expect(r.checks.join('\n')).toMatch(/Interrupted change: None/);
+    const b = json(await call('repair_library', { action: 'list_backups' }));
+    expect(b.backups.length).toBeGreaterThan(0);
+    expect(json(await call('repair_library', { action: 'recover' })).outcome).toBe('clean');
+  });
+
+  it('creates a redacted diagnostics report', async () => {
+    const r = json(await call('create_diagnostics_report'));
+    expect(existsSync(r.file)).toBe(true);
+    const text = readFileSync(r.file, 'utf8');
+    expect(text).toContain('Rekordbox Companion diagnostics');
+    expect(text).not.toContain('Glue');
+    expect(r.newIssue).toMatch(/^https:\/\/github\.com\/byw1\/rekordbox-mcp\/issues\/new\?/);
+  });
+
+  it('keeps usage statistics off until asked, and shows what they contain', async () => {
+    let r = json(await call('usage_stats'));
+    expect(r.enabled).toBe(false);
+    expect(r.pending).toBeNull();
+    expect(r.whatItMeans.join(' ')).toMatch(/Never collected/);
+    r = json(await call('usage_stats', { action: 'enable' }));
+    expect(r.enabled).toBe(true);
+    await call('library_overview');
+    r = json(await call('usage_stats'));
+    expect(r.pending.days[0].tools.library_overview.ok).toBeGreaterThanOrEqual(1);
+    expect(JSON.stringify(r.pending)).not.toMatch(/Glue|Bicep/);
+    r = json(await call('usage_stats', { action: 'disable' }));
+    expect(r.enabled).toBe(false);
+    expect(r.pending).toBeNull();
+  });
 });

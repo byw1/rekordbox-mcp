@@ -76,7 +76,7 @@ type Confirmation = 'yes' | 'no' | 'unsupported' | { pending: ToolResult };
  * ones. Clients without elicitation fall back to their own tool approval
  * (these tools are marked destructive, so hosts ask before running them).
  */
-async function confirm(server: McpServer, ctx: unknown, message: string): Promise<Confirmation> {
+export async function confirm(server: McpServer, ctx: unknown, message: string): Promise<Confirmation> {
   const req = (ctx as { mcpReq?: Record<string, unknown> } | undefined)?.mcpReq ?? {};
   const envelope = req.envelope as { clientCapabilities?: { elicitation?: unknown } } | undefined;
   try {

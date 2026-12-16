@@ -19,7 +19,7 @@
     "mcp_config": {
       "command": "node",
       "args": ["${__dirname}/server/index.mjs"],
-      "env": { "RBC_LIBRARY_PATH": "${user_config.library_path}", "RBC_UPDATE_CHECK": "${user_config.update_check}" }
+      "env": { "RBC_LIBRARY_PATH": "${user_config.library_path}", "RBC_UPDATE_CHECK": "${user_config.update_check}", "RBC_USAGE_STATS": "${user_config.share_usage_stats}" }
     }
   },
   "tools": [
@@ -43,7 +43,10 @@
     { "name": "undo_library_edit", "description": "Undo a change" },
     { "name": "edit_history", "description": "Changes made and backups kept" },
     { "name": "export_rekordbox_xml", "description": "Export playlists to a rekordbox.xml file" },
-    { "name": "import_rekordbox_xml", "description": "Import playlists from a rekordbox.xml file" }
+    { "name": "import_rekordbox_xml", "description": "Import playlists from a rekordbox.xml file" },
+    { "name": "create_diagnostics_report", "description": "Save a redacted diagnostics report to attach to a bug report" },
+    { "name": "usage_stats", "description": "See or change the opt-in anonymous usage statistics (off by default)" },
+    { "name": "repair_library", "description": "Check library files for damage or interrupted changes; recover, list or restore backups" }
   ],
   "prompts": [
     { "name": "plan-gig", "description": "Build a full set for an upcoming gig", "arguments": ["slot", "minutes", "vibe"], "text": "Help me plan my ${arguments.slot} set of ${arguments.minutes} minutes (vibe: ${arguments.vibe}) using my Rekordbox library. Use library_overview and gig_insights, then build_set, then plan_transitions." },
@@ -69,6 +72,13 @@
       "description": "Once a day, ask GitHub whether a newer version exists and tell you in the setup checklist. Sends nothing about you or your library.",
       "default": true,
       "required": false
+    },
+    "share_usage_stats": {
+      "type": "boolean",
+      "title": "Share anonymous usage statistics",
+      "description": "Off by default. Counts which features are used and whether they worked; never track, playlist or file names. Ask Claude what usage stats include for details.",
+      "required": false,
+      "default": false
     }
   }
 }

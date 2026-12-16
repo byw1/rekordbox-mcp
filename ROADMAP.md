@@ -31,12 +31,12 @@ Where Rekordbox Companion is going, and what's already done. Every open item lin
 
 | # | Idea | Status |
 |---|---|---|
-| 9 | Golden tests against several Rekordbox versions (6.x to 7.3) | 🚧 [#11](https://github.com/byw1/rekordbox-mcp/issues/11) |
-| 10 | Fuzz tests on the database and analysis-file parsers | 🚧 [#12](https://github.com/byw1/rekordbox-mcp/issues/12) |
-| 11 | Performance benchmarks in CI that fail if anything gets slower | 🚧 [#13](https://github.com/byw1/rekordbox-mcp/issues/13) |
-| 12 | Crash-safe write journal and a "repair my library" tool | 🚧 [#14](https://github.com/byw1/rekordbox-mcp/issues/14) |
-| 13 | Optional telemetry: off by default, fully transparent | 🙋 [#15](https://github.com/byw1/rekordbox-mcp/issues/15) |
-| 14 | One-click "send diagnostics" bug-report bundle | 🚧 [#16](https://github.com/byw1/rekordbox-mcp/issues/16) |
+| 9 | Golden tests against several Rekordbox versions (6.x to 7.3) | ✅ [#11](https://github.com/byw1/rekordbox-mcp/issues/11) |
+| 10 | Fuzz tests on the database and analysis-file parsers | ✅ [#12](https://github.com/byw1/rekordbox-mcp/issues/12) |
+| 11 | Performance benchmarks in CI that fail if anything gets slower | ✅ [#13](https://github.com/byw1/rekordbox-mcp/issues/13) |
+| 12 | Crash-safe write journal and a "repair my library" tool | ✅ [#14](https://github.com/byw1/rekordbox-mcp/issues/14) |
+| 13 | Optional telemetry: off by default, fully transparent | ✅ [#15](https://github.com/byw1/rekordbox-mcp/issues/15) |
+| 14 | One-click "send diagnostics" bug-report bundle | ✅ [#16](https://github.com/byw1/rekordbox-mcp/issues/16) |
 
 ## 3. DJ superpowers
 
