@@ -102,3 +102,21 @@ describe('with a library', () => {
     c.lib?.close();
   });
 });
+
+describe('update notice', () => {
+  it('shows a newer release only while the check is on', async () => {
+    const c = new Companion(quiet, new SharedStore(mkdtempSync(join(tmpdir(), 'rbc-upd-sd-'))));
+    const info = { current: '0.2.0.0', latest: '0.3.0', available: true, url: 'https://example.test/r', checkedAt: '' };
+    c.setUpdateChecker(async () => info);
+    await c.checkUpdate();
+    expect(c.status().update).toEqual({ latest: '0.3.0', current: '0.2.0.0', url: 'https://example.test/r' });
+    await c.applySettings({ libraryPath: FIXTURE, updateCheck: false });
+    expect(c.status().update).toBeNull();
+    expect(c.status().updateCheck).toBe(false);
+    c.setUpdateChecker(async () => ({ ...info, available: false }));
+    await c.applySettings({ libraryPath: FIXTURE, updateCheck: true });
+    await c.checkUpdate();
+    expect(c.status().update).toBeNull();
+    c.lib?.close();
+  });
+});

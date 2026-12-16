@@ -3,17 +3,21 @@
  * last played track, session stats and a set timer. Polls cheaply (the library
  * only reloads when Rekordbox saves) and tells actions when to redraw.
  */
-import { explainError, harmonicMove, parseKey, RekordboxLibrary, SharedStore, type PublicTrack, type SavedSet, type SetTrack, type Suggestion, toPublic } from '@rekordbox-companion/core';
+import { explainError, harmonicMove, parseKey, RekordboxLibrary, SharedStore, type PublicTrack, type SavedSet, type SetTrack, type Suggestion, toPublic, type UpdateInfo } from '@rekordbox-companion/core';
+import { k } from './i18n.js';
 
 export type MixMode = 'best' | 'up' | 'down' | 'same' | 'boost';
 
-export const MIX_MODES: Array<{ id: MixMode; label: string; short: string }> = [
-  { id: 'best', label: 'Best match', short: 'Best' },
-  { id: 'up', label: 'Energy up', short: 'Up ↑' },
-  { id: 'down', label: 'Energy down', short: 'Down ↓' },
-  { id: 'same', label: 'Same key', short: 'Same key' },
-  { id: 'boost', label: 'Key boost (+2 / +7)', short: 'Boost' },
-];
+/** Mix modes; labels are looked up in the Stream Deck app's language. */
+export const MIX_MODES: ReadonlyArray<{ readonly id: MixMode; readonly label: string; readonly short: string }> = (['best', 'up', 'down', 'same', 'boost'] as const).map((id) => ({
+  id,
+  get label() {
+    return k(`mode.${id}`);
+  },
+  get short() {
+    return k(`short.${id}`);
+  },
+}));
 
 export function mixModeLabel(m: MixMode, short = false): string {
   const x = MIX_MODES.find((y) => y.id === m) ?? MIX_MODES[0]!;
@@ -129,6 +133,8 @@ export type GlobalSettings = {
   libraryPath?: string;
   /** Move the active set forward automatically when you play its next track */
   autoFollow?: boolean;
+  /** Once a day, check GitHub for a newer release (default on) */
+  updateCheck?: boolean;
 };
 
 export type Logger = { info(m: string): void; warn(m: string): void; error(m: string): void };
@@ -148,6 +154,10 @@ export class Companion {
   sets: Array<{ id: string; name: string; createdAt: string; trackCount: number }> = [];
   timer = new SetTimer();
   autoFollow = true;
+  updateCheck = true;
+  /** Newer release, when the update check found one */
+  update: UpdateInfo | null = null;
+  private updateChecker: (() => Promise<UpdateInfo | null>) | null = null;
   /** Bumped every time something visible may have changed */
   version = 0;
   private libraryPath: string | null = null;
@@ -170,8 +180,31 @@ export class Companion {
     for (const fn of this.listeners) fn();
   }
 
+  /** Installs the update check; it runs now and whenever `checkUpdate()` is called. */
+  setUpdateChecker(fn: (() => Promise<UpdateInfo | null>) | null): void {
+    this.updateChecker = fn;
+    void this.checkUpdate();
+  }
+
+  async checkUpdate(): Promise<void> {
+    if (!this.updateCheck || !this.updateChecker) {
+      this.update = null;
+      return;
+    }
+    try {
+      const info = await this.updateChecker();
+      this.update = info?.available ? info : null;
+    } catch {
+      this.update = null;
+    }
+  }
+
   applySettings(s: GlobalSettings): Promise<void> {
     this.autoFollow = s.autoFollow !== false;
+    const wasChecking = this.updateCheck;
+    this.updateCheck = s.updateCheck !== false;
+    if (!this.updateCheck) this.update = null;
+    else if (!wasChecking) void this.checkUpdate();
     const path = (s.libraryPath ?? '').trim() || null;
     if (path === this.libraryPath && (this.lib || this.opening)) return this.tick();
     this.libraryPath = path;
@@ -292,12 +325,12 @@ export class Companion {
       const done = this.active.position >= this.active.tracks.length - 1;
       return {
         track: this.active.tracks[i]!,
-        label: done ? 'Set done' : `Next · ${i + 1}/${this.active.tracks.length}`,
+        label: done ? k('setDone') : k('nextPos', { pos: `${i + 1}/${this.active.tracks.length}` }),
         progress: (this.active.position + 1) / this.active.tracks.length,
       };
     }
     const s = this.suggestions[this.suggestionIndex];
-    return s ? { track: s, label: `Mix next ${this.suggestionIndex + 1}/${this.suggestions.length}` } : null;
+    return s ? { track: s, label: k('mixNext', { pos: `${this.suggestionIndex + 1}/${this.suggestions.length}` }) } : null;
   }
 
   /** Minutes left in the active set from the current track. */
@@ -319,11 +352,13 @@ export class Companion {
       error: this.error,
       fix: this.errorFix,
       autoFollow: this.autoFollow,
+      updateCheck: this.updateCheck,
+      update: this.update ? { latest: this.update.latest, current: this.update.current, url: this.update.url } : null,
       activeSet: this.active ? { name: this.active.name, position: this.active.position + 1, total: this.active.tracks.length } : null,
       lastPlayed: this.lastPlayed ? `${this.lastPlayed.artist} – ${this.lastPlayed.title}` : null,
       sets: this.sets,
       playlists: this.playlists(),
-      mixModes: MIX_MODES,
+      mixModes: MIX_MODES.map((m) => ({ id: m.id, label: m.label, short: m.short })),
     };
   }
 }

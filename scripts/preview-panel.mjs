@@ -24,7 +24,7 @@ const client = new Client({ name: 'preview', version: '1' });
 await client.connect(new StdioClientTransport({
   command: process.execPath,
   args: [join(root, 'packages/mcp/dist/bundle/server/index.mjs')],
-  env: { ...process.env, RBC_LIBRARY_PATH: lib, HOME: lib, APPDATA: lib },
+  env: { ...process.env, RBC_LIBRARY_PATH: lib, HOME: lib, APPDATA: lib, RBC_NO_UPDATE_CHECK: '1' },
 }));
 const call = (name, args = {}) => client.callTool({ name, arguments: args });
 const results = {
@@ -54,7 +54,7 @@ const harnessJs = (await build({
       const RESULT = window.__RESULT__;
       const iframe = document.querySelector('iframe');
       const bridge = new AppBridge(null, { name: 'preview', version: '1' }, { serverTools: {} }, {
-        hostContext: { theme: window.__THEME__, displayMode: 'inline' },
+        hostContext: { theme: window.__THEME__, displayMode: 'inline', locale: window.__LOCALE__ },
       });
       bridge.oninitialized = () => bridge.sendToolResult(RESULT);
       bridge.onsizechange = ({ height }) => { if (height) iframe.style.height = height + 'px'; };
@@ -72,7 +72,7 @@ for (const theme of ['light', 'dark']) {
   for (const [name, res] of Object.entries(results)) {
     const html = `<!doctype html><html><body style="margin:0;background:${theme === 'dark' ? '#262624' : '#faf9f5'};color-scheme:${theme}">
       <iframe style="width:640px;height:900px;border:0;display:block" srcdoc="${panel.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"></iframe>
-      <script>window.__RESULT__=${JSON.stringify(res)};window.__TRACK__=${JSON.stringify(results.track)};window.__THEME__=${JSON.stringify(theme)};</script>
+      <script>window.__RESULT__=${JSON.stringify(res)};window.__TRACK__=${JSON.stringify(results.track)};window.__THEME__=${JSON.stringify(theme)};window.__LOCALE__=${JSON.stringify(process.env.LOCALE ?? 'en-US')};</script>
       <script type="module">${harnessJs}</script></body></html>`;
     const file = join(out, `${name}-${theme}.html`);
     writeFileSync(file, html);
