@@ -30,6 +30,7 @@ cd rekordbox-mcp
 npm install
 npm run build            # core + out/Rekordbox-Companion.mcpb + out/*.streamDeckPlugin
 npm test                 # unit + end-to-end tests
+npm run e2e:installers   # install the packed .mcpb and .streamDeckPlugin like the real apps and drive them
 npm run sample-library   # writes ./sample-library/master.db (1,500 made-up tracks)
 ```
 
@@ -105,7 +106,7 @@ Types: `feat`, `fix`, `perf`, `docs`, `test`, `refactor`, `build`, `ci`, `chore`
 - Keep PRs focused: one feature or fix per PR.
 - Fill in the PR template, including **how you tested it**.
 - Screenshots or a short GIF for anything visual (panels, keys, website).
-- CI runs typecheck, build and tests on Linux, macOS and Windows. It must be green.
+- CI runs typecheck, build and tests on Linux, macOS and Windows, then installs the packed installers on each OS and drives every tool, key and dial (`npm run e2e:installers`). It must be green.
 - A maintainer will review, usually within a few days. Small follow-up commits are fine; we squash on merge.
 
 ## Ground rules for library safety
