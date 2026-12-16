@@ -43,7 +43,7 @@ describe.skipIf(!existsSync(SERVER))('built MCP server over stdio', () => {
   it('lists the tools with UI metadata and read-only hints', async () => {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name).sort();
-    expect(names).toEqual(expect.arrayContaining(['build_set', 'check_setup', 'get_playlist', 'get_track', 'gig_insights', 'library_health', 'library_overview', 'list_playlists', 'plan_transitions', 'play_history', 'query_library', 'saved_sets', 'search_tracks', 'smart_crates', 'suggest_next_tracks']));
+    expect(names).toEqual(expect.arrayContaining(['build_set', 'check_setup', 'get_playlist', 'gig_prep', 'get_track', 'gig_insights', 'library_health', 'library_overview', 'list_playlists', 'plan_transitions', 'play_history', 'query_library', 'saved_sets', 'search_tracks', 'smart_crates', 'suggest_next_tracks']));
     const get = tools.find((t) => t.name === 'get_track')!;
     expect((get._meta as any)?.ui?.resourceUri).toBe('ui://rekordbox-companion/panel.html'); // eslint-disable-line @typescript-eslint/no-explicit-any
     expect(get.annotations?.readOnlyHint).toBe(true);
@@ -157,9 +157,70 @@ describe.skipIf(!existsSync(SERVER))('built MCP server over stdio', () => {
     expect(crate.playlistFile).toMatch(/\.m3u8$/);
   });
 
+  it('routes to a requested track, teaches mixes, and plans by venue', async () => {
+    const r = await call('suggest_next_tracks', { track: '1', toward: '3', maxTempoShiftPct: 16 });
+    if (!r.isError) {
+      const routes = json(r).routes;
+      expect(routes[0].tracks[0].id).toBe('1');
+      expect(routes[0].tracks[routes[0].tracks.length - 1].id).toBe('3');
+      expect(r.structuredContent?.view).toBe('set');
+    } else {
+      expect(r.content[0]!.text).toMatch(/No route/);
+    }
+    const t = json(await call('plan_transitions', { from: '1', to: '3', explain: true }));
+    expect(t.transitions[0].whyItWorks.length).toBeGreaterThan(2);
+    const v = await call('build_set', { venue: 'wedding', length: 5 });
+    expect(v.isError).toBeFalsy();
+    expect(json(v).venue.name).toMatch(/Wedding/);
+    expect((await call('build_set', { venue: 'moon base' })).isError).toBe(true);
+  });
+
+  it('gig_prep checks a set and writes a printable sheet; usb_library reads a stick', async () => {
+    const usb = join(ROOT, 'packages', 'core', 'test', 'fixtures', 'usb');
+    const r = await call('gig_prep', { trackIds: ['1', '2', '3'], usb, venue: 'club', date: '2026-12-31' });
+    expect(r.isError).toBeFalsy();
+    const g = json(r);
+    expect(g.tracks).toBe(3);
+    expect(g.verdict).toBeTruthy();
+    expect(g.usb.missing).toBe(3);
+    expect(existsSync(g.sheetFile)).toBe(true);
+    expect(r.structuredContent?.view).toBe('prep');
+    const u = await call('usb_library', { drive: usb });
+    expect(json(u).tracks).toBe(2);
+    const c = json(await call('usb_library', { drive: usb, compare: 'all' }));
+    expect(c.onlyOnStick).toBe(2);
+    expect(json(await call('usb_library', { drive: usb, query: 'demo track 2' })).total).toBe(1);
+    expect((await call('usb_library', { drive: '/no/such/drive' })).isError).toBe(true);
+  });
+
+  it('recaps a gig with a card, digs crates, suggests merges and tags', async () => {
+    const r = await call('gig_insights', { session: 'last', card: true, title: 'Test Club' });
+    const g = json(r);
+    expect(g.highlights.length).toBeGreaterThan(1);
+    expect(existsSync(g.cardFile)).toBe(true);
+    expect(String((r.structuredContent?.recap as { card: string }).card)).toContain('<svg');
+    const dig = await call('smart_crates', { like: '1' });
+    expect(dig.isError).toBeFalsy();
+    expect(json(dig).crate).toMatch(/Dug up/);
+    const h = json(await call('library_health', { mergeDuplicates: true, suggestTags: true }));
+    expect(Array.isArray(h.mergeChanges)).toBe(true);
+    for (const c of h.mergeChanges) expect(c.op).toBe('mergeTracks');
+    expect(Array.isArray(h.tagChanges)).toBe(true);
+  });
+
+  it('track_preview is panel-only and explains a missing file', async () => {
+    const { tools } = await client.listTools();
+    const pv = tools.find((t) => t.name === 'track_preview')!;
+    expect((pv._meta as { ui: { visibility: string[] } }).ui.visibility).toEqual(['app']);
+    const r = await call('track_preview', { track: '1', at: 'drop' });
+    expect(r.isError).toBeFalsy();
+    expect(r.structuredContent?.audio).toBeNull();
+    expect(String(r.structuredContent?.note)).toMatch(/missing/);
+  });
+
   it('serves workflow prompts', async () => {
     const { prompts } = await client.listPrompts();
-    expect(prompts.map((p) => p.name).sort()).toEqual(['dig-crates', 'next-track', 'plan-gig', 'review-last-gig', 'tidy-library']);
+    expect(prompts.map((p) => p.name).sort()).toEqual(['dig-crates', 'next-track', 'plan-gig', 'review-last-gig', 'teach-me', 'tidy-library', 'track-request']);
     const p = await client.getPrompt({ name: 'plan-gig', arguments: { slot: 'warm-up', minutes: '90' } });
     expect(JSON.stringify(p.messages)).toContain('build_set');
   });

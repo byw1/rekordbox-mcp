@@ -9,6 +9,7 @@ import * as z from 'zod/v4';
 import { registerEditTools } from './edit-tools.js';
 import { registerDjTools } from './dj-tools.js';
 import { registerReliabilityTools } from './reliability-tools.js';
+import { registerGigTools } from './gig-tools.js';
 import {
   diagnoseSetup,
   explainError,
@@ -405,7 +406,9 @@ export function createServer(deps: ServerDeps): McpServer {
     },
   );
 
-  registerDjTools(server, { withLibrary, ok, fail, brief, resolveTrack, uiMeta, store: deps.store, exportDir: deps.exportDir });
+  const djCtx = { withLibrary, ok, fail, brief, resolveTrack, uiMeta, store: deps.store, exportDir: deps.exportDir };
+  registerDjTools(server, djCtx);
+  registerGigTools(server, djCtx);
   if (deps.getEditor) registerEditTools(server, { getLibrary: deps.getLibrary, getEditor: deps.getEditor, exportDir: deps.exportDir, log: deps.log }, PANEL_URI);
   registerReliabilityTools(server, { getLibrary: deps.getLibrary, getEditor: deps.getEditor, log: deps.log, telemetry: deps.telemetry, errors: deps.errors, libraryPath: deps.libraryPath, version: VERSION });
 
