@@ -121,6 +121,8 @@ const TOOL_ARGS = {
   gig_prep: { trackIds: ['1', '2', '3'] },
   repair_library: { action: 'check' },
   usb_library: {},
+  import_playlist: { text: 'Artist - Title\nSomeone - Something', save: false }, // pasted list: no network
+  export_to_usb: { drive: mkdtempSync(join(tmpdir(), 'rbc-stick-')), trackIds: ['1', '2'] }, // plan only: writes nothing without confirm
 };
 /** Tools that change things or need a preview id; covered by packages/mcp/test/edit.e2e.test.ts. */
 const SKIP_TOOLS = new Set(['apply_library_edit', 'undo_library_edit', 'import_rekordbox_xml']);
