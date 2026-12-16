@@ -2,6 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir, platform } from 'node:os';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export interface LibraryLocation {
   /** Path of `master.db` */
@@ -49,7 +50,7 @@ function dbPathFromOptions(): string | null {
  */
 export function locateLibrary(override?: string | null): LibraryLocation | null {
   if (override && override.trim()) {
-    const p = override.trim().replace(/^~(?=$|[\\/])/, homedir());
+    const p = cleanUserPath(override);
     const dbPath = p.toLowerCase().endsWith('.db') ? p : join(p, 'master.db');
     if (existsSync(dbPath)) return { dbPath, dataDir: dirname(dbPath), source: 'override' };
   }
@@ -71,4 +72,31 @@ export function companionDir(): string {
   if (platform() === 'darwin') return join(home, 'Library', 'Application Support', 'Rekordbox Companion');
   if (platform() === 'win32') return join(process.env.APPDATA || join(home, 'AppData', 'Roaming'), 'Rekordbox Companion');
   return join(process.env.XDG_DATA_HOME || join(home, '.local', 'share'), 'rekordbox-companion');
+}
+
+/**
+ * Tidies a path a person typed or pasted: strips quotes (Windows "Copy as path"),
+ * expands ~, and accepts file:// URLs (dragged from Finder/Explorer).
+ */
+export function cleanUserPath(input: string): string {
+  let p = input.trim().replace(/^["']|["']$/g, '').trim();
+  if (/^file:\/\//i.test(p)) {
+    try { p = fileURLToPath(p); } catch { p = decodeURIComponent(p.replace(/^file:\/\/(localhost)?/i, '')); }
+  }
+  return p.replace(/^~(?=$|[\\/])/, homedir());
+}
+
+/**
+ * Turns a track location as stored by Rekordbox into a path this OS can open.
+ * Handles file:// URLs (from XML imports) and forward slashes on Windows.
+ */
+export function toLocalPath(stored: string, os: string = platform()): string {
+  if (!stored) return stored;
+  let p = stored;
+  if (/^file:\/\//i.test(p)) {
+    p = decodeURIComponent(p.replace(/^file:\/\/(localhost)?/i, ''));
+    if (/^\/[A-Za-z]:[\\/]/.test(p)) p = p.slice(1);
+  }
+  if (os === 'win32' && /^[A-Za-z]:[\\/]/.test(p)) p = p.replace(/\//g, '\\');
+  return p;
 }

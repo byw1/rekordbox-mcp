@@ -30,3 +30,17 @@ describe('smartlist', () => {
     expect(matchesSmartList(parseSmartList(xml(2, c))!, base)).toBe(true);
   });
 });
+
+import { toLocalPath, cleanUserPath } from '../src/locate.js';
+describe('paths', () => {
+  it('normalises stored track paths', () => {
+    expect(toLocalPath('C:/Music/a b.mp3', 'win32')).toBe('C:\\Music\\a b.mp3');
+    expect(toLocalPath('/Users/x/a.mp3', 'darwin')).toBe('/Users/x/a.mp3');
+    expect(toLocalPath('file://localhost/C:/Music/a%20b.mp3', 'win32')).toBe('C:\\Music\\a b.mp3');
+    expect(toLocalPath('file:///Users/x/a%20b.mp3', 'darwin')).toBe('/Users/x/a b.mp3');
+  });
+  it('cleans pasted paths', () => {
+    expect(cleanUserPath('  "/tmp/rekordbox"  ')).toBe('/tmp/rekordbox');
+    expect(cleanUserPath('file:///tmp/my%20lib')).toBe('/tmp/my lib');
+  });
+});

@@ -10,7 +10,7 @@ import { promises as fsp, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseAnlz, type AnlzData } from './anlz.js';
 import { camelotCode, harmonicMove, harmonicScore, keyName, parseKey, tempoDistance, type CamelotKey, type HarmonicMove } from './keys.js';
-import { locateLibrary, type LibraryLocation } from './locate.js';
+import { locateLibrary, toLocalPath, type LibraryLocation } from './locate.js';
 import { decryptDatabase } from './sqlcipher.js';
 import { MemoryDatabase, type BindValue } from './sqlite.js';
 import { matchesSmartList, parseSmartList, type SmartFields, type SmartListDef } from './smartlist.js';
@@ -340,8 +340,9 @@ export class RekordboxLibrary {
       const id = str(r.ID);
       const keyRaw = keys.get(str(r.KeyID)) ?? '';
       const k = parseKey(keyRaw);
-      const path = str(r.FolderPath);
-      const streaming = num(r.ServiceID) > 0 || /^(soundcloud|beatport|tidal|spotify|applemusic|beatsource)[:/]/i.test(path);
+      const rawPath = str(r.FolderPath);
+      const streaming = num(r.ServiceID) > 0 || /^(soundcloud|beatport|tidal|spotify|applemusic|beatsource)[:/]/i.test(rawPath);
+      const path = streaming ? rawPath : toLocalPath(rawPath);
       // Rating is 0–5 in master.db; tolerate 0–255 (POPM-style) values from other sources.
       const rawRating = num(r.Rating);
       const rating = rawRating > 5 ? Math.round(rawRating / 51) : rawRating;
@@ -746,8 +747,13 @@ export class RekordboxLibrary {
     let missing: PublicTrack[] | null = null;
     if (opts.checkFiles) {
       missing = [];
-      const checks = await Promise.all(real.filter((t) => t.source !== 'streaming').map(async (t) => ({ t, ok: !!t.path && (await fsp.access(t.path).then(() => true, () => false)) })));
-      missing = checks.filter((c) => !c.ok).slice(0, limit).map((c) => toPublic(c.t));
+      const local = real.filter((t) => t.source !== 'streaming');
+      // Bounded concurrency: 30k simultaneous stats can exhaust handles on Windows/network drives.
+      for (let i = 0; i < local.length && missing.length < limit; i += 64) {
+        const batch = local.slice(i, i + 64);
+        const oks = await Promise.all(batch.map((t) => (t.path ? fsp.access(t.path).then(() => true, () => false) : Promise.resolve(false))));
+        batch.forEach((t, j) => { if (!oks[j] && missing!.length < limit) missing!.push(toPublic(t)); });
+      }
     }
     return {
       missingFiles: missing,
