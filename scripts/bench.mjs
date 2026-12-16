@@ -23,14 +23,14 @@
  * from the CI run and commit it as bench/baseline.json.
  */
 import { createHash } from 'node:crypto';
-import { appendFileSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, readFileSync, writeFileSync, rmSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const core = await import(join(ROOT, 'packages/core/dist/index.js'));
-const { decryptDatabase, encryptDatabase, MemoryDatabase, RekordboxLibrary, LibraryEditor, DjBrain, planSet, findDuplicates, smartCrates, exportRekordboxXml } = core;
+const { decryptDatabase, encryptDatabase, MemoryDatabase, RekordboxLibrary, readSnapshotCache, fileStamp, LibraryEditor, DjBrain, planSet, findDuplicates, smartCrates, exportRekordboxXml } = core;
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
@@ -144,6 +144,7 @@ const record = (name, ms, note) => {
   if (!prev || ms < prev.ms) metrics[name] = { ms: Math.round(ms * 100) / 100, note };
 };
 const ROUNDS = Number(opt('--rounds', 3));
+const cacheDir = join(dir, 'cache');
 
 decryptDatabase(raw, null); // derive and cache the key once (PBKDF2 is fixed cost)
 let lib;
@@ -160,8 +161,55 @@ for (let round = 0; round < ROUNDS; round++) {
   heapMb = Math.min(heapMb, (mem.heapUsed + mem.external) / 1e6);
 
   record('refresh_noop', best(await time(() => lib.refresh(), 20)), 'refresh when nothing changed');
+  record(
+    'refresh_saved',
+    median(
+      await time(async (i) => {
+        utimesSync(dbPath, new Date(), new Date(Date.now() + (round * 10 + i + 1) * 1000));
+        if (!(await lib.refresh())) throw new Error('refresh did not reload');
+      }, 3),
+    ),
+    'refresh after Rekordbox saves (unchanged tracks reused)',
+  );
+  {
+    // Build the cache for the current file (written in the background), then wait for it.
+    (await RekordboxLibrary.openFile(dbPath, undefined, { cacheDir })).close();
+    for (let i = 0; i < 100; i++) {
+      const s = await readSnapshotCache(cacheDir, dbPath, await fileStamp(dbPath));
+      if (s) break;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+  }
+  record('open_cached', median(await time(async () => {
+    const cached = await RekordboxLibrary.openFile(dbPath, undefined, { cacheDir });
+    if (cached.lastLoad?.mode !== 'cache') throw new Error(`expected a cache hit, got ${cached.lastLoad?.mode}`);
+    cached.close();
+  }, 5)), 'reopen an unchanged library from the snapshot cache');
+  {
+    // How long the caller's thread is blocked while a worker opens the library (best of 3).
+    const gaps = [];
+    for (let i = 0; i < 3; i++) {
+      global.gc?.();
+      let maxGap = 0;
+      let last = performance.now();
+      const tick = setInterval(() => {
+        const now = performance.now();
+        maxGap = Math.max(maxGap, now - last);
+        last = now;
+      }, 1);
+      const w = await RekordboxLibrary.openFile(dbPath, undefined, { worker: true });
+      clearInterval(tick);
+      if (!w.lastLoad?.inWorker) throw new Error('worker did not run');
+      w.close();
+      gaps.push(maxGap);
+    }
+    record('open_worker_block', best(gaps), 'longest stall of the main thread while a worker opens the library');
+  }
+
   const queries = ['glue', 'night shine', 'artist 42', 'deep house', 'velvet extended', 'acid', 'zzz nothing', 'echo - neon'];
   record('search_text_p95', p95(await time((i) => lib.search({ text: queries[i % queries.length], limit: 50 }), 80)), 'free-text search');
+  const typos = ['glu velvt', 'nigth', 'artsit 42', 'deep huose', 'velvett extendd', 'acdi', 'ehco - neno'];
+  record('search_typo_p95', p95(await time((i) => lib.search({ text: typos[i % typos.length], limit: 50 }), 70)), 'free-text search with typos');
   record('search_filters_p95', p95(await time((i) => lib.search({ bpmMin: 120 + (i % 5), bpmMax: 126, compatibleWithKey: '8A', minRating: 2, genre: 'house', limit: 50 }), 80)), 'BPM + key + rating + genre filter');
   const ids = lib.allTracks().filter((t) => !t.isSample).map((t) => t.id);
   record('suggest_next_p95', p95(await time((i) => lib.suggestNext(ids[(i * 7919) % ids.length], { limit: 20 }), 40)), 'what to play next');

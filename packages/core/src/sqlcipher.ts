@@ -198,6 +198,8 @@ export interface DecryptResult {
   salt: Buffer;
   /** Original header bytes 18/19 (file format write/read version; 2 = WAL mode). */
   fileFormat: [number, number];
+  /** The decrypted main file without WAL frames (only with `keepPlainMain`). */
+  plainMain?: { buf: Buffer; salt: Buffer };
 }
 
 /**
@@ -208,19 +210,55 @@ export function decryptDatabase(
   db: Buffer,
   wal?: Buffer | null,
   passphrase: string = rekordboxPassphrase(),
+  opts: {
+    /**
+     * The decrypted main file from an earlier call (`plainMain` of its result),
+     * when master.db itself hasn't changed since. Only WAL frames are then
+     * decrypted, which is what changes while Rekordbox is running. `db` may be
+     * null in that case.
+     */
+    plainMain?: { buf: Buffer; salt: Buffer };
+    /** Return the decrypted main file (before WAL frames) for reuse. */
+    keepPlainMain?: boolean;
+  } = {},
 ): DecryptResult {
-  if (db.length < DEFAULT_PAGE_SIZE) throw new DecryptError('Database file is too small to be a Rekordbox library.');
-  if (db.subarray(0, 16).equals(SQLITE_HEADER)) {
-    throw new DecryptError('This database is not encrypted; it does not look like a Rekordbox 6/7 library.');
-  }
   const pageSize = DEFAULT_PAGE_SIZE;
-  const salt = Buffer.from(db.subarray(0, SALT_LEN));
+  let salt: Buffer;
+  let filePages: number;
+  let plain: Buffer | null = null;
+  if (opts.plainMain) {
+    salt = opts.plainMain.salt;
+    plain = opts.plainMain.buf;
+    filePages = Math.floor(plain.length / pageSize);
+  } else {
+    if (db.length < DEFAULT_PAGE_SIZE) throw new DecryptError('Database file is too small to be a Rekordbox library.');
+    if (db.subarray(0, 16).equals(SQLITE_HEADER)) {
+      throw new DecryptError('This database is not encrypted; it does not look like a Rekordbox 6/7 library.');
+    }
+    salt = Buffer.from(db.subarray(0, SALT_LEN));
+    filePages = Math.floor(db.length / pageSize);
+  }
   const keys = deriveKeys(passphrase, salt);
 
-  const filePages = Math.floor(db.length / pageSize);
+  if (!plain && opts.keepPlainMain) {
+    // Decrypt the main file on its own first so it can be reused next time.
+    plain = Buffer.alloc(filePages * pageSize);
+    for (let pgno = 1; pgno <= filePages; pgno++) {
+      if (!decryptPage(db.subarray((pgno - 1) * pageSize, pgno * pageSize), pgno, pageSize, keys, plain, (pgno - 1) * pageSize)) {
+        if (pgno === 1) {
+          throw new DecryptError(
+            'Could not unlock the Rekordbox library. This Rekordbox version may use a new key; please report it.',
+          );
+        }
+        throw new DecryptError(`Library page ${pgno} failed its integrity check (file may be mid-write).`);
+      }
+    }
+  }
+
   const walInfo = wal && wal.length ? readWal(wal, pageSize, filePages) : null;
   const pageCount = walInfo ? walInfo.nPages : filePages;
   const out = Buffer.alloc(pageCount * pageSize);
+  if (plain) plain.copy(out, 0, 0, Math.min(plain.length, out.length));
 
   let walPages = 0;
   for (let pgno = 1; pgno <= pageCount; pgno++) {
@@ -229,6 +267,8 @@ export function decryptDatabase(
     if (frame && wal) {
       page = wal.subarray(frame.offset, frame.offset + pageSize);
       walPages++;
+    } else if (plain) {
+      continue; // already copied from the decrypted main file (or beyond its end: zeroed)
     } else if (pgno <= filePages) {
       page = db.subarray((pgno - 1) * pageSize, pgno * pageSize);
     } else {
@@ -253,7 +293,15 @@ export function decryptDatabase(
   out.writeUInt32BE(pageCount, 28);
   out.writeUInt32BE(out.readUInt32BE(24), 92);
 
-  return { bytes: new Uint8Array(out.buffer, out.byteOffset, out.length), pageSize, pageCount, walPages, salt, fileFormat };
+  return {
+    bytes: new Uint8Array(out.buffer, out.byteOffset, out.length),
+    pageSize,
+    pageCount,
+    walPages,
+    salt,
+    fileFormat,
+    ...(opts.keepPlainMain && plain ? { plainMain: { buf: plain, salt } } : {}),
+  };
 }
 
 /**

@@ -2,80 +2,99 @@
   "tracks": 20000,
   "node": "22.23.5",
   "platform": "linux-x64",
-  "calibrationMs": 13.18,
-  "buildMs": 2987,
-  "heapMb": 144,
+  "calibrationMs": 18.58,
+  "buildMs": 3157,
+  "heapMb": 161,
   "metrics": {
     "decrypt": {
-      "ms": 69.23,
+      "ms": 72.97,
       "note": "unlock 16.3 MB master.db (key cached)",
-      "units": 5.252
+      "units": 3.928
     },
     "open": {
-      "ms": 727.92,
+      "ms": 496.03,
       "note": "decrypt + load + index 20080 tracks",
-      "units": 55.222
+      "units": 26.701
     },
     "refresh_noop": {
-      "ms": 0.18,
+      "ms": 0.29,
       "note": "refresh when nothing changed",
-      "units": 0.012
+      "units": 0.016
+    },
+    "refresh_saved": {
+      "ms": 386.81,
+      "note": "refresh after Rekordbox saves (unchanged tracks reused)",
+      "units": 20.822
+    },
+    "open_cached": {
+      "ms": 83.53,
+      "note": "reopen an unchanged library from the snapshot cache",
+      "units": 4.496
+    },
+    "open_worker_block": {
+      "ms": 4.2,
+      "note": "longest stall of the main thread while a worker opens the library",
+      "units": 0.226
     },
     "search_text_p95": {
-      "ms": 6.27,
+      "ms": 5.78,
       "note": "free-text search",
-      "units": 0.476
+      "units": 0.311
+    },
+    "search_typo_p95": {
+      "ms": 3.94,
+      "note": "free-text search with typos",
+      "units": 0.212
     },
     "search_filters_p95": {
-      "ms": 2,
+      "ms": 4.4,
       "note": "BPM + key + rating + genre filter",
-      "units": 0.152
+      "units": 0.237
     },
     "suggest_next_p95": {
-      "ms": 14.11,
+      "ms": 10.94,
       "note": "what to play next",
-      "units": 0.924
+      "units": 0.589
     },
     "playlist_tracks": {
-      "ms": 0.04,
+      "ms": 0.08,
       "note": "open a 100-track playlist",
-      "units": 0.003
+      "units": 0.004
     },
     "history_tracks": {
-      "ms": 0.45,
+      "ms": 0.05,
       "note": "open a gig from history",
-      "units": 0.029
+      "units": 0.003
     },
     "dj_brain": {
-      "ms": 5.49,
+      "ms": 4.86,
       "note": "energy + gig model (built once per library load)",
-      "units": 0.359
+      "units": 0.262
     },
     "plan_set_60min": {
-      "ms": 312.41,
+      "ms": 480.71,
       "note": "beam-search a 60-minute set",
-      "units": 23.7
+      "units": 25.876
     },
     "find_duplicates": {
-      "ms": 62.69,
+      "ms": 58.25,
       "note": "duplicate scan",
-      "units": 4.104
+      "units": 3.136
     },
     "smart_crates": {
-      "ms": 33.6,
+      "ms": 38.65,
       "note": "auto crates",
-      "units": 2.2
+      "units": 2.08
     },
     "export_xml_all": {
-      "ms": 1157.71,
+      "ms": 143.82,
       "note": "Rekordbox XML export of everything",
-      "units": 75.788
+      "units": 7.742
     },
     "edit_preview": {
-      "ms": 449.26,
+      "ms": 395.84,
       "note": "preview rating 500 tracks",
-      "units": 29.41
+      "units": 21.308
     }
-  },
-  "source": "max of a local run and the CI bench-results artifact (ubuntu-latest)"
+  }
 }
