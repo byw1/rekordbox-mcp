@@ -25,6 +25,8 @@ Fast, safe, and set up in about a minute. No terminal, no Python, no keys to dow
 "- "Someone asked for *Gypsy Woman*. How do I get there from what's playing in 3 tracks?" (the smoothest route that walks the key and tempo over)
 - "Teach me why these two mix." (the Camelot relationship, pitch change, energy and phrasing in plain words)
 - "Plan a 2-hour wedding set." (venue profiles for club, bar, wedding, festival, warm-up, afterhours, corporate, rooftop and radio shape the curve, tempo and how familiar the tracks are)
+- "Get my Friday set ready." (checks every track: file there, analysed, cues set, CDJ-friendly format; checks the USB stick has everything with the current beat grid; writes a printable set sheet with start times, mix notes and a packing list)
+- "What's on my USB stick, and what's missing from it?" (reads the stick's Rekordbox export and compares it with your laptop)
 - "What do my past gigs say about how I play?" (signature transitions, go-to tracks, favourites you've forgotten)
 - "Show me my crates." (fresh unplayed tracks, forgotten gems, peak-time weapons, warm-up selectors, genre × BPM clusters)
 

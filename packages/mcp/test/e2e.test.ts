@@ -43,7 +43,7 @@ describe.skipIf(!existsSync(SERVER))('built MCP server over stdio', () => {
   it('lists the tools with UI metadata and read-only hints', async () => {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name).sort();
-    expect(names).toEqual(expect.arrayContaining(['build_set', 'check_setup', 'get_playlist', 'get_track', 'gig_insights', 'library_health', 'library_overview', 'list_playlists', 'plan_transitions', 'play_history', 'query_library', 'saved_sets', 'search_tracks', 'smart_crates', 'suggest_next_tracks']));
+    expect(names).toEqual(expect.arrayContaining(['build_set', 'check_setup', 'get_playlist', 'gig_prep', 'get_track', 'gig_insights', 'library_health', 'library_overview', 'list_playlists', 'plan_transitions', 'play_history', 'query_library', 'saved_sets', 'search_tracks', 'smart_crates', 'suggest_next_tracks']));
     const get = tools.find((t) => t.name === 'get_track')!;
     expect((get._meta as any)?.ui?.resourceUri).toBe('ui://rekordbox-companion/panel.html'); // eslint-disable-line @typescript-eslint/no-explicit-any
     expect(get.annotations?.readOnlyHint).toBe(true);
@@ -173,6 +173,24 @@ describe.skipIf(!existsSync(SERVER))('built MCP server over stdio', () => {
     expect(v.isError).toBeFalsy();
     expect(json(v).venue.name).toMatch(/Wedding/);
     expect((await call('build_set', { venue: 'moon base' })).isError).toBe(true);
+  });
+
+  it('gig_prep checks a set and writes a printable sheet; usb_library reads a stick', async () => {
+    const usb = join(ROOT, 'packages', 'core', 'test', 'fixtures', 'usb');
+    const r = await call('gig_prep', { trackIds: ['1', '2', '3'], usb, venue: 'club', date: '2026-12-31' });
+    expect(r.isError).toBeFalsy();
+    const g = json(r);
+    expect(g.tracks).toBe(3);
+    expect(g.verdict).toBeTruthy();
+    expect(g.usb.missing).toBe(3);
+    expect(existsSync(g.sheetFile)).toBe(true);
+    expect(r.structuredContent?.view).toBe('prep');
+    const u = await call('usb_library', { drive: usb });
+    expect(json(u).tracks).toBe(2);
+    const c = json(await call('usb_library', { drive: usb, compare: 'all' }));
+    expect(c.onlyOnStick).toBe(2);
+    expect(json(await call('usb_library', { drive: usb, query: 'demo track 2' })).total).toBe(1);
+    expect((await call('usb_library', { drive: '/no/such/drive' })).isError).toBe(true);
   });
 
   it('serves workflow prompts', async () => {

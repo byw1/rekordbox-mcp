@@ -36,6 +36,11 @@ header .sub { margin: 2px 0 10px; }
 .hint.venue ul, details.teach ul { margin: 4px 0 0; padding-left: 18px; }
 details.teach { margin-top: 6px; }
 details.teach summary { cursor: pointer; color: var(--accent, #ff5a36); font-weight: 600; }
+.verdict { font-weight: 600; padding: 6px 10px; border-radius: var(--radius); }
+.verdict.good { background: rgba(48,164,108,.12); } .verdict.meh { background: rgba(233,162,59,.14); } .verdict.bad { background: rgba(229,72,77,.14); }
+ol.prep { list-style: none; padding: 0; margin: 8px 0; } ol.prep > li { padding: 6px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+ol.prep .title { flex: 1; min-width: 160px; } ol.prep .mark { width: 14px; font-weight: 700; } ol.prep li.warn .mark { color: #b26b00; } ol.prep li.fail .mark { color: #e5484d; } ol.prep li.ok .mark { color: #30a46c; }
+ol.prep ul.issues { flex-basis: 100%; margin: 2px 0 0 20px; padding-left: 14px; font-size: 12px; } ol.prep .trans { flex-basis: 100%; margin-left: 20px; }
 table { width: 100%; border-collapse: collapse; }
 th { text-align: left; font-weight: 600; font-size: 11.5px; color: var(--muted); padding: 4px 6px; border-bottom: 1px solid var(--line); }
 td { padding: 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }

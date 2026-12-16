@@ -293,6 +293,41 @@ function viewCrates(d: Any): string {
       .join('')}</div>`;
 }
 
+const LEVEL_MARK: Record<string, string> = { ok: '✓', warn: '!', fail: '✕' };
+
+function viewPrep(d: Any): string {
+  const rows = d.rows as Any[];
+  return `
+    ${backButton()}
+    <header><h1>${esc(d.name)}</h1><p class="sub">${rows.length} tracks · ${esc(d.playTime)}${d.venue ? ` · ${esc(d.venue.name)}` : ''}</p></header>
+    <p class="verdict ${rows.some((r) => r.level === 'fail') ? 'bad' : rows.some((r) => r.level === 'warn') ? 'meh' : 'good'}">${esc(d.verdict)}</p>
+    ${d.usb ? `<p class="sub">USB “${esc(d.usb.drive)}”: ${d.usb.onUsb}/${rows.length} on it${d.usb.missing ? ` · <b>${d.usb.missing} missing</b>` : ''}${d.usb.outdated ? ` · ${d.usb.outdated} to re-export` : ''}</p>` : d.usbNote ? `<p class="hint">${esc(d.usbNote)}</p>` : ''}
+    <ol class="prep">${rows
+      .map(
+        (r) => `<li class="${esc(r.level)}" data-id="${esc(r.track.id)}"><span class="mark" aria-label="${esc(r.level)}">${LEVEL_MARK[r.level]}</span>
+          <span class="t sub">${esc(r.startsAt)}</span><span class="title"><b>${esc(r.track.title)}</b><span class="sub"> ${esc(r.track.artist)}</span></span>
+          ${keyChip(r.track)}<span class="num">${bpm(r.track.bpm)}</span><span class="sub">${r.hotCues}H ${r.memoryCues}M</span>
+          ${(r.issues as string[]).length ? `<ul class="issues">${(r.issues as string[]).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+          ${r.mixNote ? `<div class="trans sub">↓ ${esc(r.mixNote)}</div>` : ''}</li>`,
+      )
+      .join('')}</ol>
+    ${d.sheetFile ? `<p class="ok">Printable set sheet: <code>${esc(d.sheetFile)}</code></p>` : ''}`;
+}
+
+function viewUsb(d: Any): string {
+  const pls = (d.playlists as Any[]) ?? [];
+  return `
+    ${backButton()}
+    <header><h1>USB “${esc(d.drive)}”</h1><p class="sub">${d.tracks} tracks · ${d.hours} h${d.exportedAt ? ` · last export ${esc(String(d.exportedAt).slice(0, 10))}` : ''}</p></header>
+    ${d.compared ? `<div class="tiles">
+      <div class="tile"><b>${(d.missing as Any[]).length}</b><span>missing on stick</span></div>
+      <div class="tile"><b>${d.changed}</b><span>grid changed</span></div>
+      <div class="tile"><b>${d.onlyOnStick}</b><span>only on stick</span></div></div>
+      ${(d.missing as Any[]).length ? `<section><h2>Not on the stick</h2><table><tbody>${(d.missing as Any[]).map((t, i) => trackRow(t, i)).join('')}</tbody></table></section>` : '<p class="ok">Everything compared is on the stick.</p>'}` : ''}
+    <section><h2>Playlists on the stick</h2>${pls.map((p) => `<div class="line"><span>${esc(p.name)}</span><span class="sub">${p.tracks} tracks</span></div>`).join('') || '<p class="sub">No playlists.</p>'}</section>
+    ${d.unanalysed ? `<p class="hint">${d.unanalysed} tracks on the stick have no analysis (no waveform or beat grid on CDJs).</p>` : ''}`;
+}
+
 const AREA_ICON: Record<string, string> = { playlist: '♫', track: '●', tag: '#' };
 
 function changeLine(c: Any): string {
@@ -369,6 +404,8 @@ function render(d: Any, push: boolean): void {
     case 'transitions': html = viewTransitions(d); break;
     case 'gigs': html = viewGigs(d); break;
     case 'crates': html = viewCrates(d); break;
+    case 'prep': html = viewPrep(d); break;
+    case 'usb': html = viewUsb(d); break;
     case 'setup': html = viewSetup(d); break;
     default: html = '<p class="sub">Nothing to show.</p>';
   }
