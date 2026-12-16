@@ -9,6 +9,9 @@
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { BindValue, MemoryDatabase, Row } from './sqlite.js';
+import { KIND_TO_SLOT, SLOT_TO_KIND } from './anlzcues.js';
+
+const NAME_COLLATOR = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 
 export type EditOp =
   | { op: 'createPlaylist'; name: string; parent?: string | null; folder?: boolean; trackIds?: string[]; ref?: string }
@@ -24,7 +27,19 @@ export type EditOp =
   | { op: 'addMyTag'; trackIds: string[]; tag: string; group?: string }
   | { op: 'removeMyTag'; trackIds: string[]; tag: string }
   /** Folds duplicate copies into one track: playlists, play history, My Tags, play count, rating, comment and colour move to `keep`. The other copies stay in the collection, out of every playlist. */
-  | { op: 'mergeTracks'; keep: string; remove: string[] };
+  | { op: 'mergeTracks'; keep: string; remove: string[] }
+  /** Sets the genre of tracks (creating the genre if it is new); empty or null clears it. */
+  | { op: 'setGenre'; trackIds: string[]; genre: string | null }
+  /** Moves every track of one genre (and its spelling variants) to another, e.g. "Tech-House" → "Tech House". */
+  | { op: 'renameGenre'; from: string; to: string }
+  /** Makes sure a folder path like "Gigs/2026/December" exists, creating missing folders. */
+  | { op: 'ensureFolder'; path: string; ref?: string }
+  /** Sorts the playlists and folders inside a folder (or the top level) by name. */
+  | { op: 'sortFolder'; folder?: string | null; descending?: boolean; foldersFirst?: boolean }
+  /** Sets a hot cue (slot A–H, replacing what is there) or adds a memory cue ("memory"), optionally as a loop. */
+  | { op: 'setCue'; trackId: string; slot: string; timeMs: number; loopEndMs?: number | null; comment?: string }
+  /** Removes a hot cue by slot, a memory cue by time, or all hot/memory cues of a track. */
+  | { op: 'deleteCue'; trackId: string; slot?: string; timeMs?: number; all?: 'hot' | 'memory' | 'all' };
 
 export interface Change {
   area: 'playlist' | 'track' | 'tag';
@@ -74,6 +89,8 @@ export class EditRunner {
   readonly changes: Change[] = [];
   readonly xml: PlaylistXmlEdit[] = [];
   readonly warnings: string[] = [];
+  /** Tracks whose cues changed (their analysis files must be updated to match). */
+  readonly cueTracks = new Set<string>();
   private usn: number | null = null;
   private readonly now: Date;
   private readonly ts: string;
@@ -175,6 +192,7 @@ export class EditRunner {
 
   private parentId(ref: string | null | undefined): string {
     if (ref === null || ref === undefined || ref === '' || ref === 'root') return 'root';
+    if (!this.refs.has(ref) && /[\/]/.test(ref) && !this.db.get('SELECT 1 FROM djmdPlaylist WHERE ID=?', [ref])) return this.folderPath(ref, false);
     const p = this.playlist(ref);
     if (p.Attribute !== 1) throw new EditError(`"${p.Name}" is not a folder.`);
     return p.ID;
@@ -254,6 +272,12 @@ export class EditRunner {
       case 'addMyTag': return this.addMyTag(op.trackIds, op.tag, op.group);
       case 'removeMyTag': return this.removeMyTag(op.trackIds, op.tag);
       case 'mergeTracks': return this.mergeTracks(op.keep, op.remove);
+      case 'setGenre': return this.setGenre(op.trackIds, op.genre);
+      case 'renameGenre': return this.renameGenre(op.from, op.to);
+      case 'ensureFolder': return void this.ensureFolder(op.path, op.ref);
+      case 'sortFolder': return this.sortFolder(op.folder, op.descending, op.foldersFirst);
+      case 'setCue': return this.setCue(op);
+      case 'deleteCue': return this.deleteCue(op);
       default: throw new EditError(`Unknown change "${(op as { op: string }).op}".`);
     }
   }
@@ -566,6 +590,179 @@ export class EditRunner {
       this.changes.push({ area: 'track', action: 'merge details', target: keep.label, after: Object.entries({ rating: updates.Rating !== undefined ? `${rating}★` : '', plays: updates.DJPlayCount !== undefined ? `${plays} plays` : '', comment: updates.Commnt !== undefined ? 'comment' : '', colour: updates.ColorID !== undefined ? 'colour' : '' }).map(([, v]) => v).filter(Boolean).join(', ') });
     }
     this.warnings.push(`The merged cop${drop.length > 1 ? 'ies stay' : 'y stays'} in your collection but in no playlist. Delete ${drop.length > 1 ? 'them' : 'it'} in Rekordbox (right-click → Remove from Collection) when you're happy.`);
+  }
+
+  // ------------------------------------------------------------- genres
+
+  private genreRows(): Array<{ ID: string; Name: string }> {
+    if (!this.cols('djmdGenre').size) throw new EditError('This library has no genre table.');
+    return this.db.all(`SELECT ID, Name FROM djmdGenre g WHERE ${this.alive('g', 'djmdGenre')}`).map((r) => ({ ID: str(r.ID), Name: str(r.Name) }));
+  }
+
+  /** Finds a genre by name (ignoring case, accents, spaces and dashes) or creates it. */
+  private genreId(name: string): { id: string; name: string } {
+    const key = (x: string) => norm(x).replace(/[\s\-_/&.]+/g, '');
+    const want = name.trim();
+    const exact = this.genreRows().find((g) => g.Name === want) ?? this.genreRows().find((g) => key(g.Name) === key(want));
+    if (exact) return { id: exact.ID, name: exact.Name };
+    const id = this.newNumericId('djmdGenre');
+    this.insert('djmdGenre', { ID: id, Name: want, UUID: randomUUID(), rb_local_usn: this.bump() });
+    this.changes.push({ area: 'tag', action: 'new genre', target: want, after: want });
+    return { id, name: want };
+  }
+
+  private setGenre(ids: string[], genre: string | null): void {
+    const clear = genre === null || !genre.trim();
+    const g = clear ? null : this.genreId(genre!);
+    const names = new Map(this.genreRows().map((r) => [r.ID, r.Name]));
+    this.contentField(ids, 'GenreID', g ? g.id : null, (v) => names.get(str(v)) || 'no genre', 'genre');
+  }
+
+  private renameGenre(from: string, to: string): void {
+    if (!to.trim()) throw new EditError('Give the new genre name.');
+    const key = (x: string) => norm(x).replace(/[\s\-_/&.]+/g, '');
+    const src = this.genreRows().filter((g) => key(g.Name) === key(from) || norm(g.Name) === norm(from));
+    if (!src.length) throw new EditError(`No genre called "${from}".`);
+    const ids = src.map((g) => g.ID);
+    const tracks = this.db.all(`SELECT ID FROM djmdContent c WHERE ${this.alive('c', 'djmdContent')} AND GenreID IN (${ids.map(() => '?').join(',')})`, ids).map((r) => str(r.ID));
+    if (!tracks.length) {
+      this.warnings.push(`No tracks have the genre "${from}".`);
+      return;
+    }
+    const target = this.genreId(to);
+    const moving = tracks.filter((id) => !(src.length === 1 && src[0]!.ID === target.id && src[0]!.Name === target.name));
+    if (!moving.length) return;
+    this.touch('djmdContent', moving, { GenreID: target.id });
+    this.changes.push({ area: 'track', action: 'retag genre', target: `${moving.length} track${moving.length > 1 ? 's' : ''}`, before: [...new Set(src.map((g) => g.Name))].join(', '), after: target.name });
+  }
+
+  // ------------------------------------------------------------- folders
+
+  /** Resolves (and with create=true, builds) a folder path like "Gigs/2026". */
+  private folderPath(path: string, create: boolean): string {
+    const parts = path.split(/[\\/]+/).map((p) => p.trim()).filter(Boolean);
+    if (!parts.length) return 'root';
+    let parent = 'root';
+    for (const name of parts) {
+      const hit = this.siblings(parent).find((s) => s.Attribute === 1 && norm(s.Name) === norm(name));
+      if (hit) {
+        parent = hit.ID;
+        continue;
+      }
+      if (!create) throw new EditError(`No folder "${name}" in "${path}". Create it first with ensureFolder.`);
+      const ref = `__path_${parent}_${name}`;
+      this.createPlaylist({ op: 'createPlaylist', name, parent, folder: true, ref });
+      parent = this.refs.get(ref)!;
+    }
+    return parent;
+  }
+
+  private ensureFolder(path: string, ref?: string): string {
+    const id = this.folderPath(path, true);
+    if (id === 'root') throw new EditError('Give a folder path, like "Gigs/2026".');
+    if (ref) this.refs.set(ref, id);
+    return id;
+  }
+
+  private sortFolder(folder: string | null | undefined, descending = false, foldersFirst = true): void {
+    const parent = this.parentId(folder);
+    const sibs = this.siblings(parent);
+    const sorted = [...sibs].sort((a, b) => (foldersFirst ? Number(b.Attribute === 1) - Number(a.Attribute === 1) : 0) || NAME_COLLATOR.compare(a.Name, b.Name) * (descending ? -1 : 1));
+    if (sorted.every((r, i) => r.ID === sibs[i]!.ID)) return;
+    this.renumberPlaylists(sorted);
+    for (const r of sorted) this.xml.push({ kind: 'update', id: r.ID, ms: this.playlistMs() });
+    const where = parent === 'root' ? 'top level' : this.playlist(parent).Name;
+    this.changes.push({ area: 'playlist', action: 'sort', target: where, after: `${sorted.length} items A–Z${descending ? ' (reversed)' : ''}: ${sorted.slice(0, 6).map((r) => r.Name).join(', ')}${sorted.length > 6 ? ', …' : ''}` });
+  }
+
+  // ------------------------------------------------------------- cues
+
+  private cueRows(trackId: string): Array<{ ID: string; InMsec: number; OutMsec: number; Kind: number; Comment: string }> {
+    if (!this.cols('djmdCue').size) throw new EditError('This library has no cue table.');
+    return this.db
+      .all(`SELECT ID, InMsec, OutMsec, Kind, Comment FROM djmdCue c WHERE ContentID=? AND ${this.alive('c', 'djmdCue')} ORDER BY Kind, InMsec`, [trackId])
+      .map((r) => ({ ID: str(r.ID), InMsec: num(r.InMsec), OutMsec: num(r.OutMsec), Kind: num(r.Kind), Comment: str(r.Comment) }));
+  }
+
+  private cueLabel(kind: number, ms: number, out: number): string {
+    const t = (x: number) => `${Math.floor(x / 60000)}:${String(Math.floor((x % 60000) / 1000)).padStart(2, '0')}.${String(Math.floor((x % 1000) / 100))}`;
+    const slot = KIND_TO_SLOT[kind];
+    return `${slot ? `hot cue ${slot}` : 'memory cue'} at ${t(ms)}${out > ms ? ` (loop to ${t(out)})` : ''}`;
+  }
+
+  private setCue(op: Extract<EditOp, { op: 'setCue' }>): void {
+    const t = this.tracks([op.trackId])[0]!;
+    const slot = op.slot.trim().toUpperCase();
+    const memory = /^(MEMORY|MEM|M)$/.test(slot);
+    const kind = memory ? 0 : SLOT_TO_KIND[slot];
+    if (kind === undefined) throw new EditError(`Cue slot must be A–H or "memory", not "${op.slot}".`);
+    const lengthMs = num(this.db.get('SELECT Length AS L FROM djmdContent WHERE ID=?', [t.id])?.L) * 1000;
+    const ms = Math.round(op.timeMs);
+    if (!(ms >= 0) || (lengthMs > 0 && ms >= lengthMs)) throw new EditError(`Cue time ${ms} ms is outside "${t.label}" (0–${Math.round(lengthMs)} ms).`);
+    const out = op.loopEndMs === undefined || op.loopEndMs === null ? -1 : Math.round(op.loopEndMs);
+    if (out !== -1 && (out <= ms || (lengthMs > 0 && out > lengthMs))) throw new EditError('A loop must end after it starts and before the track ends.');
+    const rows = this.cueRows(t.id);
+    const existing = memory ? rows.find((r) => r.Kind === 0 && Math.abs(r.InMsec - ms) <= 50) : rows.find((r) => r.Kind === kind);
+    const comment = op.comment ?? existing?.Comment ?? '';
+    const usn = this.bump();
+    const frame = (x: number) => (x < 0 ? -1 : Math.round(x * 0.15));
+    if (existing) {
+      if (existing.InMsec === ms && existing.OutMsec === out && existing.Comment === comment) return;
+      this.touch('djmdCue', [existing.ID], { InMsec: ms, InFrame: frame(ms), OutMsec: out, OutFrame: frame(out), Comment: comment }, usn);
+    } else {
+      const content = this.db.get('SELECT UUID FROM djmdContent WHERE ID=?', [t.id]);
+      this.insert('djmdCue', {
+        ID: this.newNumericId('djmdCue'),
+        ContentID: t.id,
+        InMsec: ms,
+        InFrame: frame(ms),
+        InMpegFrame: 0,
+        InMpegAbs: 0,
+        OutMsec: out,
+        OutFrame: frame(out),
+        OutMpegFrame: 0,
+        OutMpegAbs: 0,
+        Kind: kind,
+        Color: -1,
+        ColorTableIndex: memory ? null : 0,
+        ActiveLoop: 0,
+        Comment: comment,
+        BeatLoopSize: 0,
+        ContentUUID: str(content?.UUID) || null,
+        UUID: randomUUID(),
+        rb_local_usn: usn,
+      });
+    }
+    this.cueTracks.add(t.id);
+    this.changes.push({
+      area: 'track',
+      action: existing ? 'move cue' : 'add cue',
+      target: t.label,
+      before: existing ? this.cueLabel(existing.Kind, existing.InMsec, existing.OutMsec) : undefined,
+      after: this.cueLabel(kind, ms, out) + (comment ? ` “${comment}”` : ''),
+    });
+  }
+
+  private deleteCue(op: Extract<EditOp, { op: 'deleteCue' }>): void {
+    const t = this.tracks([op.trackId])[0]!;
+    const rows = this.cueRows(t.id);
+    let gone: typeof rows;
+    if (op.all) gone = rows.filter((r) => op.all === 'all' || (op.all === 'hot' ? r.Kind > 0 : r.Kind === 0));
+    else if (op.slot && !/^(memory|mem|m)$/i.test(op.slot.trim())) {
+      const kind = SLOT_TO_KIND[op.slot.trim().toUpperCase()];
+      if (kind === undefined) throw new EditError(`Cue slot must be A–H, not "${op.slot}".`);
+      gone = rows.filter((r) => r.Kind === kind);
+    } else if (op.timeMs !== undefined) {
+      gone = rows.filter((r) => r.Kind === 0 && Math.abs(r.InMsec - op.timeMs!) <= 500).slice(0, 1);
+    } else throw new EditError('Say which cue to delete: a hot cue slot, a memory cue time, or all.');
+    if (!gone.length) {
+      this.warnings.push(`"${t.label}" has no such cue.`);
+      return;
+    }
+    for (const r of gone) this.db.run('DELETE FROM djmdCue WHERE ID=?', [r.ID]);
+    this.bump();
+    this.cueTracks.add(t.id);
+    for (const r of gone) this.changes.push({ area: 'track', action: 'delete cue', target: t.label, before: this.cueLabel(r.Kind, r.InMsec, r.OutMsec) + (r.Comment ? ` “${r.Comment}”` : '') });
   }
 
   private removeMyTag(ids: string[], tagName: string): void {

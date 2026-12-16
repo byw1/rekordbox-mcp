@@ -280,7 +280,9 @@ function viewTracks(d: Any): string {
   return `
     ${backButton()}
     <header><h1>${esc(d.title)}</h1><p class="sub">${d.subtitle ? `${esc(d.subtitle)} · ` : ''}${esc(tn('tracks', d.total))}${d.total > tracks.length ? ` · ${esc(t('showing', { n: tracks.length }))}` : ''}</p></header>
+    ${d.reorderable ? `<p class="sub tip">${esc(t('playlist.dragTip'))}</p>` : ''}
     ${trackTable(tracks.map((x, i) => trackRow(x, i, reasons[x.id])).join(''))}
+    ${d.reorderable && d.orderChanged ? `<div class="actions"><button id="saveorder">${esc(t('playlist.saveOrder'))}</button></div>` : ''}
     ${d.crateId ? `<div class="actions">${d.saved ? `<p class="ok">${esc(t('exported'))} <code>${esc(d.saved)}</code> · ${esc(t('importHow'))}</p>` : `<button id="savecrate">${esc(t('exportCrate'))}</button>`}</div>` : ''}`;
 }
 
@@ -600,6 +602,7 @@ function render(d: Any, push: boolean): void {
     void runAction(btn, t('applied.undoing'), 'undo_library_edit', { editId: btn.dataset.edit });
   });
   bindSet(d);
+  bindPlaylistOrder(d);
   bindEase(d, root, easeHost);
   root.querySelectorAll<HTMLElement>('[data-session]').forEach((el) => {
     const go = (): void => void callAndRender('gig_insights', { session: el.dataset.session! });
@@ -627,6 +630,52 @@ async function callAndRender(name: string, args: Any, push = true): Promise<void
 function announce(msg?: string): void {
   if (!announcer) return;
   announcer.textContent = msg ?? root.querySelector('h1')?.textContent ?? '';
+}
+
+/** Drag-and-drop (and Alt+arrow) reordering of a playlist; saving goes through the edit preview. */
+function bindPlaylistOrder(d: Any): void {
+  if (d.view !== 'tracks' || !d.reorderable) return;
+  const move = (from: number, to: number): void => {
+    const list = [...(d.tracks as Any[])];
+    if (to < 0 || to >= list.length || from === to) return;
+    const [x] = list.splice(from, 1);
+    list.splice(to, 0, x!);
+    render({ ...d, tracks: list, orderChanged: true }, false);
+    announce(t('set.moved', { title: x?.title ?? '', n: to + 1 }));
+    root.querySelectorAll<HTMLElement>('tr[data-id]')[to]?.focus();
+  };
+  root.querySelectorAll<HTMLTableRowElement>('tr[data-id]').forEach((row, i) => {
+    row.draggable = true;
+    row.addEventListener('keydown', (e) => {
+      if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        move(i, i + (e.key === 'ArrowUp' ? -1 : 1));
+      }
+    });
+    row.addEventListener('dragstart', (e) => {
+      dragIndex = i;
+      row.classList.add('dragging');
+      e.dataTransfer?.setData('text/plain', row.dataset.id!);
+    });
+    row.addEventListener('dragend', () => row.classList.remove('dragging'));
+    row.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      row.classList.add('over');
+    });
+    row.addEventListener('dragleave', () => row.classList.remove('over'));
+    row.addEventListener('drop', (e) => {
+      e.preventDefault();
+      row.classList.remove('over');
+      if (dragIndex !== null) move(dragIndex, i);
+      dragIndex = null;
+    });
+  });
+  document.getElementById('saveorder')?.addEventListener('click', (e) => {
+    void runAction(e.currentTarget as HTMLButtonElement, t('set.saving'), 'edit_library', {
+      changes: [{ op: 'reorderPlaylist', playlist: d.playlistId, trackIds: (d.tracks as Any[]).map((x) => x.id) }],
+    });
+  });
 }
 
 function bindSet(d: Any): void {

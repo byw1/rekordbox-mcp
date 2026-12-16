@@ -79,6 +79,38 @@ describe.skipIf(!existsSync(SERVER))('write tools over stdio', () => {
     expect((await call('get_playlist', { playlist: 'Claude Picks' })).isError).toBe(true);
   });
 
+  it('bulk retags by plain-English query and suggests genre spelling fixes', async () => {
+    const fixes = json(await call('retag_tracks', { suggestGenreFixes: true }));
+    expect(fixes).toHaveProperty('variants');
+    const prev = await call('retag_tracks', { query: 'garage', set: { genre: 'UK Garage', addMyTag: 'Retagged' } });
+    expect(prev.isError).toBeFalsy();
+    const plan = json(prev);
+    expect(plan.selected.tracks).toBeGreaterThan(0);
+    expect(plan.changes.some((c: string) => c.startsWith('genre:'))).toBe(true);
+    expect((await call('apply_library_edit', { planId: plan.planId })).isError).toBeFalsy();
+    const found = json(await call('find_tracks', { query: 'UK Garage' }));
+    expect(found.total).toBe(plan.selected.tracks);
+    await call('undo_library_edit');
+  });
+
+  it('edits cues and files playlists into folder paths', async () => {
+    const prev = await call('edit_cues', { track: '1', set: [{ slot: 'B', at: { ms: 45000 }, loopBeats: 8, comment: 'Build' }], remove: [{ slot: 'D' }] });
+    expect(prev.isError).toBeFalsy();
+    const plan = json(prev);
+    expect(plan.changes.join(' ')).toMatch(/hot cue B at 0:45.0 \(loop to 0:48.9\)/);
+    expect((await call('apply_library_edit', { planId: plan.planId })).isError).toBeFalsy();
+    const t = json(await call('get_track', { track: '1' }));
+    expect(JSON.stringify(t)).toContain('Build');
+
+    const folders = json(await call('edit_library', { changes: [{ op: 'ensureFolder', path: 'Gigs/2026' }, { op: 'createPlaylist', name: 'NYE', parent: 'Gigs/2026', trackIds: ['3'] }] }));
+    expect((await call('apply_library_edit', { planId: folders.planId })).isError).toBeFalsy();
+    const tree = JSON.parse((await client.readResource({ uri: 'rekordbox://playlists' })).contents[0]!.text as string);
+    const gigs = tree.find((p: { name: string }) => p.name === 'Gigs');
+    expect(gigs.children.find((c: { name: string }) => c.name === '2026').children[0].name).toBe('NYE');
+    const pl = await call('get_playlist', { playlist: 'Friday Warmup' });
+    expect(pl.structuredContent).toMatchObject({ reorderable: true });
+  });
+
   it('explains bad edits without changing anything', async () => {
     const r = await call('edit_library', { changes: [{ op: 'addTracks', playlist: 'No Such Playlist', trackIds: ['1'] }] });
     expect(r.isError).toBe(true);

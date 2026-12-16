@@ -16,6 +16,7 @@ import {
   exportRekordboxXml,
   parseRekordboxXml,
   planXmlImport,
+  runNaturalQuery,
   type EditOp,
   type EditPlan,
   type LibraryEditor,
@@ -65,6 +66,19 @@ export const editOpSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('addMyTag'), trackIds: ids, tag: z.string().min(1), group: z.string().optional().describe('My Tag group (column) for a new tag') }),
   z.object({ op: z.literal('removeMyTag'), trackIds: ids, tag: z.string().min(1) }),
   z.object({ op: z.literal('mergeTracks'), keep: z.string().describe('The copy to keep (library_health suggests one)'), remove: ids.describe('Duplicate copies to fold into it') }),
+  z.object({ op: z.literal('setGenre'), trackIds: ids, genre: z.string().nullable().describe('Genre name (created if new; matched ignoring case and dashes); null or "" clears') }),
+  z.object({ op: z.literal('renameGenre'), from: z.string().min(1).describe('Genre to retag (spelling variants included)'), to: z.string().min(1) }),
+  z.object({ op: z.literal('ensureFolder'), path: z.string().min(1).describe('Folder path like "Gigs/2026/December"; missing folders are created'), ref: z.string().optional() }),
+  z.object({ op: z.literal('sortFolder'), folder: z.string().nullable().optional().describe('Folder id, name or path; omit for the top level'), descending: z.boolean().optional(), foldersFirst: z.boolean().optional() }),
+  z.object({
+    op: z.literal('setCue'),
+    trackId: z.string(),
+    slot: z.string().describe('Hot cue A–H (replaces what is there) or "memory" (adds a memory cue)'),
+    timeMs: z.number().int().min(0),
+    loopEndMs: z.number().int().positive().nullable().optional().describe('Make it a loop ending here'),
+    comment: z.string().max(200).optional(),
+  }),
+  z.object({ op: z.literal('deleteCue'), trackId: z.string(), slot: z.string().optional().describe('Hot cue A–H'), timeMs: z.number().int().min(0).optional().describe('Memory cue near this time'), all: z.enum(['hot', 'memory', 'all']).optional() }),
 ]);
 
 const confirmSchema = z.object({ confirm: z.boolean().describe('Write these changes to the Rekordbox library') });
@@ -144,8 +158,9 @@ export function registerEditTools(server: McpServer, deps: EditToolDeps, panelUr
       description:
         'Stage changes to the Rekordbox library and show a preview of exactly what will change. Writes NOTHING: ' +
         'after the user agrees, call apply_library_edit with the returned planId. Changes: createPlaylist (or folder, optionally with tracks), ' +
-        'renamePlaylist, deletePlaylist, movePlaylist, addTracks, removeTracks, reorderPlaylist, setRating, setColor, setComment, addMyTag, removeMyTag. ' +
-        'Batch related changes into one call; use "ref" on a created folder and pass it as "parent" of later creates.',
+        'renamePlaylist, deletePlaylist, movePlaylist, addTracks, removeTracks, reorderPlaylist, setRating, setColor, setComment, addMyTag, removeMyTag, ' +
+        'setGenre, renameGenre (merge spelling variants), ensureFolder (folder path like "Gigs/2026", created as needed), sortFolder (A–Z), setCue and deleteCue (hot cues A–H, memory cues, loops; also updates the analysis files). ' +
+        'Batch related changes into one call; use "ref" on a created folder and pass it as "parent" of later creates; "parent" also takes a folder path. For cues at a bar or phrase, use edit_cues.',
       inputSchema: z.object({ changes: z.array(editOpSchema).min(1).max(200) }),
       annotations: previewOnly,
       _meta: uiMeta,
@@ -332,6 +347,177 @@ export function registerEditTools(server: McpServer, deps: EditToolDeps, panelUr
           { ...planModel(plan), playlists: imp.playlists, matchedTracks: imp.matched, notInLibrary: imp.unmatched.length, notInLibraryExamples: unmatched.length ? unmatched : undefined },
           { ...previewUi(plan, 'Import from Rekordbox XML'), unmatched: imp.unmatched.length },
         );
+      }),
+  );
+  // -------------------------------------------------------------- retag_tracks
+  registerAppTool(
+    server,
+    'retag_tracks',
+    {
+      title: 'Bulk retag tracks',
+      description:
+        'Bulk retagging in one previewed change: pick tracks by a plain-English query (same grammar as find_tracks), a playlist, a current genre, or ids, ' +
+        'then set the genre, add/remove a My Tag, set rating, colour or comment for all of them. Writes NOTHING: returns a preview and planId for apply_library_edit. ' +
+        'With suggestGenreFixes=true it instead lists genre spelling variants ("Tech-House", "tech house") and the renameGenre changes that would merge them.',
+      inputSchema: z.object({
+        query: z.string().optional().describe('e.g. "afro house 118-124 added this year"'),
+        playlist: z.string().optional(),
+        fromGenre: z.string().optional().describe('Every track with this genre (and its spelling variants)'),
+        trackIds: z.array(z.string()).max(5000).optional(),
+        set: z
+          .object({
+            genre: z.string().nullable().optional(),
+            addMyTag: z.string().optional(),
+            myTagGroup: z.string().optional(),
+            removeMyTag: z.string().optional(),
+            rating: z.number().int().min(0).max(5).optional(),
+            color: z.string().nullable().optional(),
+            comment: z.string().optional(),
+          })
+          .optional(),
+        suggestGenreFixes: z.boolean().optional(),
+      }),
+      annotations: previewOnly,
+      _meta: uiMeta,
+    },
+    async ({ query, playlist, fromGenre, trackIds, set, suggestGenreFixes }) =>
+      guard(async () => {
+        const lib = await deps.getLibrary();
+        if (suggestGenreFixes) {
+          const key = (x: string) => x.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[\s\-_/&.]+/g, '');
+          const counts = new Map<string, Map<string, number>>();
+          for (const t of lib.allTracks()) {
+            if (!t.genre || t.isSample) continue;
+            const m = counts.get(key(t.genre)) ?? counts.set(key(t.genre), new Map()).get(key(t.genre))!;
+            m.set(t.genre, (m.get(t.genre) ?? 0) + 1);
+          }
+          const groups = [...counts.values()].filter((m) => m.size > 1).map((m) => [...m.entries()].sort((a, b) => b[1] - a[1]));
+          return ok({
+            variants: groups.map((g) => ({ keep: g[0]![0], merge: g.slice(1).map(([name, n]) => `${name} (${n})`) })),
+            changes: groups.flatMap((g) => g.slice(1).map(([name]) => ({ op: 'renameGenre', from: name, to: g[0]![0] }))),
+            next: groups.length ? 'Show these to the user; pass the ones they accept to edit_library.' : 'No genre spelling variants found.',
+          });
+        }
+        if (!set || !Object.values(set).some((v) => v !== undefined)) return fail('Say what to change with "set" (genre, addMyTag, removeMyTag, rating, color or comment).');
+        let ids: string[] = [];
+        const why: string[] = [];
+        if (trackIds?.length) {
+          ids = trackIds;
+          why.push(`${trackIds.length} given tracks`);
+        } else if (playlist) {
+          const p = lib.findPlaylist(playlist);
+          if (!p) return fail(`No playlist matches "${playlist}".`);
+          ids = lib.playlistTracks(p.id).map((t) => t.id);
+          why.push(`playlist "${p.name}"`);
+        } else if (fromGenre) {
+          const key = (x: string) => x.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[\s\-_/&.]+/g, '');
+          ids = lib.allTracks().filter((t) => !t.isSample && t.genre && key(t.genre) === key(fromGenre)).map((t) => t.id);
+          why.push(`genre "${fromGenre}"`);
+        } else if (query) {
+          const r = runNaturalQuery(lib, query, { limit: 5000 });
+          ids = r.tracks.map((t) => t.id);
+          why.push(...r.understood);
+          if (r.total > ids.length) return fail(`That matches ${r.total} tracks; narrow it down (5000 at most per change).`);
+        } else return fail('Pick the tracks with query, playlist, fromGenre or trackIds.');
+        if (!ids.length) return fail(`No tracks matched (${why.join(', ') || 'nothing given'}).`);
+        const ops: EditOp[] = [];
+        if (set.genre !== undefined) ops.push({ op: 'setGenre', trackIds: ids, genre: set.genre });
+        if (set.addMyTag) ops.push({ op: 'addMyTag', trackIds: ids, tag: set.addMyTag, group: set.myTagGroup });
+        if (set.removeMyTag) ops.push({ op: 'removeMyTag', trackIds: ids, tag: set.removeMyTag });
+        if (set.rating !== undefined) ops.push({ op: 'setRating', trackIds: ids, rating: set.rating });
+        if (set.color !== undefined) ops.push({ op: 'setColor', trackIds: ids, color: set.color });
+        if (set.comment !== undefined) ops.push({ op: 'setComment', trackIds: ids, comment: set.comment });
+        const plan = await (await deps.getEditor()).preview(ops);
+        return ok({ ...planModel(plan), selected: { tracks: ids.length, by: why } }, previewUi(plan, 'Retag tracks'));
+      }),
+  );
+
+  // ----------------------------------------------------------------- edit_cues
+  const cueAt = z
+    .object({
+      ms: z.number().int().min(0).optional().describe('Time in milliseconds'),
+      bar: z.number().int().min(1).optional().describe('Bar number from the beat grid (1 = first downbeat)'),
+      beat: z.number().int().min(1).optional().describe('Beat number from the beat grid'),
+      phrase: z.string().optional().describe('Phrase label from Rekordbox phrase analysis, e.g. "Intro", "Chorus", "Down 2" (2nd Down)'),
+    })
+    .describe('Where: one of ms, bar, beat or phrase');
+  registerAppTool(
+    server,
+    'edit_cues',
+    {
+      title: 'Edit hot cues and memory cues',
+      description:
+        'Previews cue changes for a track: set hot cues A–H (replacing what is in the slot), add memory cues, make loops, delete cues. Positions can be bars, beats or phrases ' +
+        '(from the beat grid and phrase analysis) or milliseconds, and snap to the nearest beat. Writes NOTHING: returns a preview and planId for apply_library_edit. ' +
+        "When applied, the cues are written to the library and to the track's analysis files (.DAT/.EXT, which CDJs read), each backed up and verified; undo_library_edit restores both.",
+      inputSchema: z.object({
+        track: z.string().describe('Track id or "Artist - Title"'),
+        set: z
+          .array(z.object({ slot: z.string().describe('A–H or "memory"'), at: cueAt, loopBeats: z.number().positive().max(512).optional(), comment: z.string().max(200).optional() }))
+          .max(16)
+          .optional(),
+        remove: z.array(z.object({ slot: z.string().optional(), atMs: z.number().int().min(0).optional(), all: z.enum(['hot', 'memory', 'all']).optional() })).max(16).optional(),
+        snap: z.boolean().optional().describe('Snap ms positions to the nearest beat (default true)'),
+      }),
+      annotations: previewOnly,
+      _meta: uiMeta,
+    },
+    async ({ track, set, remove, snap }) =>
+      guard(async () => {
+        const lib = await deps.getLibrary();
+        const t = lib.track(track) ?? lib.findTrack(track);
+        if (!t) return fail(`No track matches "${track}".`);
+        if (!set?.length && !remove?.length) return fail('Give cues to set or remove.');
+        const a = await lib.analysis(t.id).catch(() => null);
+        const beats = a?.beats ?? [];
+        const beatMs = (i: number): number | null => {
+          if (!beats.length) return null;
+          if (i < beats.length) return beats[i]!.timeMs;
+          const last = beats[beats.length - 1]!;
+          return Math.round(last.timeMs + ((i - beats.length + 1) * 60000) / (last.bpm || t.bpm || 120));
+        };
+        const nearestBeat = (ms: number): number => {
+          let best = 0;
+          for (let i = 0; i < beats.length; i++) if (Math.abs(beats[i]!.timeMs - ms) < Math.abs(beats[best]!.timeMs - ms)) best = i;
+          return best;
+        };
+        const resolveAt = (at: z.infer<typeof cueAt>): { ms: number; beat: number | null } => {
+          if (at.phrase) {
+            const m = /^(.*?)(?:\s+(\d+))?$/.exec(at.phrase.trim())!;
+            const hits = (a?.phrases ?? []).filter((p) => p.label.toLowerCase() === m[1]!.toLowerCase() || p.label.toLowerCase().startsWith(m[1]!.toLowerCase()));
+            const p = hits[(Number(m[2] ?? 1) || 1) - 1];
+            if (!p || p.startMs === null) throw new EditError(`No phrase "${at.phrase}" in this track's analysis${a?.phrases.length ? ` (phrases: ${[...new Set(a.phrases.map((x) => x.label))].join(', ')})` : ''}.`);
+            return { ms: p.startMs, beat: p.startBeat - 1 };
+          }
+          if (at.bar !== undefined || at.beat !== undefined) {
+            if (!beats.length) throw new EditError('This track has no beat grid; give the position in ms.');
+            let idx: number;
+            if (at.bar !== undefined) {
+              const first = Math.max(0, beats.findIndex((b) => b.beat === 1));
+              idx = first + (at.bar - 1) * 4;
+            } else idx = at.beat! - 1;
+            return { ms: beatMs(idx)!, beat: idx };
+          }
+          if (at.ms === undefined) throw new EditError('Each cue needs a position: ms, bar, beat or phrase.');
+          if (snap !== false && beats.length) {
+            const i = nearestBeat(at.ms);
+            return { ms: beats[i]!.timeMs, beat: i };
+          }
+          return { ms: at.ms, beat: beats.length ? nearestBeat(at.ms) : null };
+        };
+        const ops: EditOp[] = [];
+        for (const r of remove ?? []) ops.push({ op: 'deleteCue', trackId: t.id, slot: r.slot, timeMs: r.atMs, all: r.all });
+        for (const c of set ?? []) {
+          const pos = resolveAt(c.at);
+          let loopEndMs: number | null = null;
+          if (c.loopBeats) {
+            const end = pos.beat !== null && Number.isInteger(c.loopBeats) ? beatMs(pos.beat + c.loopBeats) : null;
+            loopEndMs = end ?? Math.round(pos.ms + (c.loopBeats * 60000) / (t.bpm || 120));
+          }
+          ops.push({ op: 'setCue', trackId: t.id, slot: c.slot, timeMs: Math.round(pos.ms), loopEndMs, comment: c.comment });
+        }
+        const plan = await (await deps.getEditor()).preview(ops);
+        return ok({ ...planModel(plan), currentCues: lib.cues(t.id).map((c) => ({ slot: c.slot ?? 'memory', ms: c.timeMs, loopEndMs: c.loopEndMs ?? undefined, comment: c.comment || undefined })) }, previewUi(plan, `Cues: ${t.artist ? `${t.artist} – ` : ''}${t.title}`));
       }),
   );
 }
