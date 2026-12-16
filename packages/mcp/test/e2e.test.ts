@@ -193,6 +193,21 @@ describe.skipIf(!existsSync(SERVER))('built MCP server over stdio', () => {
     expect((await call('usb_library', { drive: '/no/such/drive' })).isError).toBe(true);
   });
 
+  it('recaps a gig with a card, digs crates, suggests merges and tags', async () => {
+    const r = await call('gig_insights', { session: 'last', card: true, title: 'Test Club' });
+    const g = json(r);
+    expect(g.highlights.length).toBeGreaterThan(1);
+    expect(existsSync(g.cardFile)).toBe(true);
+    expect(String((r.structuredContent?.recap as { card: string }).card)).toContain('<svg');
+    const dig = await call('smart_crates', { like: '1' });
+    expect(dig.isError).toBeFalsy();
+    expect(json(dig).crate).toMatch(/Dug up/);
+    const h = json(await call('library_health', { mergeDuplicates: true, suggestTags: true }));
+    expect(Array.isArray(h.mergeChanges)).toBe(true);
+    for (const c of h.mergeChanges) expect(c.op).toBe('mergeTracks');
+    expect(Array.isArray(h.tagChanges)).toBe(true);
+  });
+
   it('serves workflow prompts', async () => {
     const { prompts } = await client.listPrompts();
     expect(prompts.map((p) => p.name).sort()).toEqual(['dig-crates', 'next-track', 'plan-gig', 'review-last-gig', 'teach-me', 'tidy-library', 'track-request']);

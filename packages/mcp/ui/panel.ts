@@ -212,6 +212,7 @@ function viewSet(d: Any): string {
     <header><h1>${esc(d.name)} ${fitBadge(d.fit)}</h1><p class="sub">${esc(d.subtitle ?? `${tracks.length} tracks · ${d.playTime ?? d.summary?.duration ?? ''}${d.shape ? ` · ${esc(d.shape)}` : ''}${d.basedOn ? ` · shaped like ${esc(d.basedOn.session)}` : ''}`)}</p></header>
     ${energyChart(d)}
     ${(d.warnings as string[] | undefined)?.length ? `<div class="hint">${(d.warnings as string[]).map(esc).join('<br>')}</div>` : ''}
+    ${d.recap ? `<section class="recap"><h2>Recap</h2><ul class="habits">${(d.recap.highlights as string[]).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${d.recap.card ? `<div class="card">${d.recap.card}</div>` : ''}${d.recap.cardFile ? `<p class="ok">Recap card saved: <code>${esc(d.recap.cardFile)}</code></p>` : ''}</section>` : ''}
     ${d.venue ? `<div class="hint venue"><b>${esc(d.venue.name)}</b><ul>${(d.venue.tips as string[]).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
     ${editable ? '<p class="sub tip">Drag tracks to reorder. Flow and transitions update as you go.</p>' : ''}
     <ol class="set${editable ? ' editable' : ''}">${tracks

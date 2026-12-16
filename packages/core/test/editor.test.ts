@@ -88,6 +88,28 @@ describe('LibraryEditor', () => {
     lib.close();
   });
 
+  it('merges duplicates, keeping cues, playlists, history, tags and plays', async () => {
+    const { editor, open } = setup();
+    await expect(editor.preview([{ op: 'mergeTracks', keep: '2', remove: ['1'] }])).rejects.toThrow(/has cues/);
+    const plan = await editor.preview([
+      { op: 'addTracks', playlist: 'Bangers', trackIds: ['2'], position: 1 },
+      { op: 'mergeTracks', keep: '1', remove: ['2'] },
+    ]);
+    expect(plan.changes.map((c) => c.action)).toEqual(expect.arrayContaining(['merge duplicate', 'move play history', 'merge details']));
+    expect(plan.warnings.join(' ')).toMatch(/Remove from Collection/);
+    await editor.apply(plan.id);
+    const lib = await open();
+    const bangers = lib.playlistTracks(lib.findPlaylist('Bangers')!.id).map((t) => t.id);
+    expect(bangers.slice(0, 3)).toEqual(['1', '11', '12']);
+    expect(bangers).not.toContain('2');
+    expect(lib.historyTracks('h1').map((t) => t.id)).toEqual(['1', '1', '3']);
+    expect(lib.track('1')).toMatchObject({ rating: 4, playCount: 26 });
+    expect(lib.cues('1')).toHaveLength(3);
+    expect(lib.track('2')).toBeTruthy();
+    expect(lib.playlistsContaining('2')).toEqual([]);
+    lib.close();
+  });
+
   it('reorders, removes, moves and deletes playlists', async () => {
     const { editor, open } = setup();
     await editor.apply((await editor.preview([

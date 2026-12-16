@@ -3,12 +3,16 @@
  * phrase-aware transition plans, gig insights, smart crates, library cleanup,
  * plus MCP prompts for common workflows.
  */
+import { mkdir, writeFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { registerAppTool } from '@modelcontextprotocol/ext-apps/server';
 import * as z from 'zod/v4';
 import {
   cleanupSuggestions,
   describeSet,
+  digCrate,
   DjBrain,
   explainMix,
   exportM3u8,
@@ -16,6 +20,9 @@ import {
   findVenue,
   findDuplicates,
   gigInsights,
+  gigRecap,
+  recapCardSvg,
+  suggestTags,
   gigTemplate,
   planSet,
   planTransition,
@@ -106,6 +113,28 @@ function setModel(ctx: DjToolContext, name: string, plan: SetPlan, extra: Record
     ...extra,
   };
   return { model, ui };
+}
+
+function mergeChanges(groups: ReturnType<typeof findDuplicates>, limit: number) {
+  const ops = groups
+    .filter((g) => g.kind === 'exact' && g.keepId)
+    .slice(0, limit)
+    .map((g) => ({ op: 'mergeTracks' as const, keep: g.keepId!, remove: g.tracks.filter((t) => t.id !== g.keepId).map((t) => t.id), song: label(g), why: g.why }));
+  return {
+    mergeChanges: ops.map(({ op, keep, remove }) => ({ op, keep, remove })),
+    mergePlan: ops.map((o) => `${o.song}: keep ${o.keep}, fold in ${o.remove.join(', ')} (${o.why})`),
+  };
+}
+
+function tagChanges(brain: DjBrain, limit: number) {
+  const s = suggestTags(brain, { limit: limit * 8 });
+  const tagOps = new Map<string, string[]>();
+  for (const x of s.filter((x) => x.kind === 'myTag')) (tagOps.get(x.value) ?? tagOps.set(x.value, []).get(x.value)!).push(x.track.id);
+  return {
+    tagSuggestions: s.slice(0, limit * 2).map((x) => ({ id: x.track.id, track: label(x.track), [x.kind === 'myTag' ? 'myTag' : 'genre']: x.value, confidence: x.confidence, why: x.why })),
+    tagChanges: [...tagOps.entries()].map(([tag, trackIds]) => ({ op: 'addMyTag' as const, tag, trackIds })),
+    genreNote: s.some((x) => x.kind === 'genre') ? 'Genre suggestions are for you to set in Rekordbox (genre editing is not supported here yet).' : undefined,
+  };
 }
 
 export function registerDjTools(server: McpServer, ctx: DjToolContext): void {
@@ -406,17 +435,20 @@ export function registerDjTools(server: McpServer, ctx: DjToolContext): void {
       title: 'Insights from past gigs',
       description:
         "What the DJ's play history says: shape and smoothness of recent sets, signature transitions they repeat, go-to tracks, favourites they haven't played lately, and highly rated tracks they've never played out. " +
-        'Pass a session (id, date or "last") to review one gig in detail.',
+        'Pass a session (id, date or "last") for a post-gig recap: stats, peak moment, debuts and comebacks, smoothest and roughest mix, highlights. card=true also writes a shareable 1080×1350 recap image (SVG).',
       inputSchema: z.object({
         session: z.string().optional().describe('Review one gig: id, date (YYYY-MM-DD) or "last"'),
         sessions: z.number().min(1).max(50).optional().describe('How many recent gigs to analyse, default 10'),
         limit: z.number().min(1).max(50).optional(),
+        card: z.boolean().optional().describe('With session: write a shareable recap card image'),
+        title: z.string().optional().describe('Title for the recap card, e.g. the venue'),
+        djName: z.string().optional().describe('DJ name for the recap card'),
       }),
-      annotations: readOnly,
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       _meta: uiMeta,
     },
-    async ({ session, sessions, limit }) =>
-      withLibrary((lib) => {
+    async ({ session, sessions, limit, card, title, djName }) =>
+      withLibrary(async (lib) => {
         const brain = DjBrain.for(lib);
         if (!brain.sessions.length) return ok({ note: 'No play history in Rekordbox yet. Gig insights need at least one recorded session.' });
         if (session) {
@@ -430,8 +462,34 @@ export function registerDjTools(server: McpServer, ctx: DjToolContext): void {
             .sort((a, b) => a.score - b.score)
             .slice(0, 3)
             .map((w) => ({ from: label(w.from), to: label(w.to), why: w.why }));
+          const recap = gigRecap(brain, s);
+          let cardFile: string | undefined;
+          let cardSvg: string | undefined;
+          if (card) {
+            cardSvg = recapCardSvg(recap, { title, djName });
+            const dir = ctx.exportDir ?? join(homedir(), 'Music', 'Rekordbox Companion');
+            await mkdir(dir, { recursive: true });
+            cardFile = join(dir, `Recap ${(recap.date ?? recap.name).replace(/[\\/:*?"<>|]+/g, '-')}.svg`);
+            await writeFile(cardFile, cardSvg);
+          }
           const { ui } = setModel(ctx, sum.name, plan, { saved: null });
-          return ok({ ...sum, tracks: plan.steps.map((st) => ({ ...brief(toPublic(st.track)), energy: st.energy })), roughestMixes: weakest }, { ...ui, view: 'set', readOnly: true, subtitle: `${sum.date ?? ''} · ${sum.arc} · ${sum.smoothness}% smooth` });
+          return ok(
+            {
+              ...sum,
+              highlights: recap.highlights,
+              peak: recap.peak ? { track: label(recap.peak.track), energy: recap.peak.energy, position: recap.peak.position } : null,
+              debuts: recap.debuts.map(label),
+              comebacks: recap.comebacks.map(label),
+              smoothestMix: recap.smoothest ? `${label(recap.smoothest.from)} → ${label(recap.smoothest.to)} (${recap.smoothest.why})` : null,
+              longestSmoothRun: recap.longestFlow,
+              keysUsed: recap.keysUsed,
+              tracks: plan.steps.map((st) => ({ ...brief(toPublic(st.track)), energy: st.energy })),
+              roughestMixes: weakest,
+              cardFile,
+              note: cardFile ? 'The recap card is an SVG image: open it in a browser to view, screenshot or share it.' : undefined,
+            },
+            { ...ui, view: 'set', readOnly: true, subtitle: `${sum.date ?? ''} · ${sum.arc} · ${sum.smoothness}% smooth`, recap: { highlights: recap.highlights, card: cardSvg ?? null, cardFile: cardFile ?? null } },
+          );
         }
         const ins = gigInsights(brain, { sessions, limit });
         const tl = (t: Track) => ({ id: t.id, track: label(t), bpm: t.bpm, key: t.camelot });
@@ -466,25 +524,44 @@ export function registerDjTools(server: McpServer, ctx: DjToolContext): void {
       title: 'Smart crates',
       description:
         'Auto-generated crates from the library: fresh unplayed tracks, forgotten gems, peak-time weapons, warm-up selectors, and genre × BPM clusters, each in harmonic order. ' +
+        'Also "Deep cuts": the crate digger, finding tracks you have not played out for a year (or ever) that sound like your recent gigs and mix into them. ' +
+        'Pass like (a track or playlist) to dig for forgotten tracks that fit it instead. ' +
         'Without crate: lists them. With crate: returns its tracks. save=true exports the crate as a playlist file to import into Rekordbox.',
       inputSchema: z.object({
         crate: z.string().optional().describe('Crate id from the list'),
+        like: z.string().optional().describe('Dig for forgotten tracks that fit this track or playlist'),
         save: z.boolean().optional(),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       _meta: uiMeta,
     },
-    async ({ crate, save }) =>
+    async ({ crate, like, save }) =>
       withLibrary(async (lib) => {
         const brain = DjBrain.for(lib);
         const crates = smartCrates(brain);
+        const why: Record<string, string> = {};
+        if (like) {
+          const p = lib.findPlaylist(like);
+          const t = p ? null : resolveTrack(lib, like);
+          if (!p && !t) return fail(`No track or playlist matches "${like}".`);
+          const ref = p ? lib.playlistTracks(p.id) : [t!];
+          const dug = digCrate(brain, { like: ref, restingDays: 180 });
+          dug.tracks.forEach((d) => (why[d.track.id] = d.why.join(' · ')));
+          crates.unshift({ id: 'dig', name: `Dug up for ${p ? p.name : label(t!)}`, description: `Forgotten tracks that fit ${p ? `the playlist "${p.name}"` : label(t!)}.`, tracks: dug.tracks.map((d) => d.track) });
+          crate ??= 'dig';
+        } else {
+          const dug = digCrate(brain);
+          dug.tracks.forEach((d) => (why[d.track.id] = d.why.join(' · ')));
+          if (dug.tracks.length >= 3) crates.splice(Math.min(2, crates.length), 0, { id: 'deep-cuts', name: 'Deep cuts', description: `Not played out for a year or more, but fits ${dug.reference}.`, tracks: dug.tracks.map((d) => d.track) });
+        }
         if (!crate) {
           return ok(
             { crates: crates.map((c) => ({ id: c.id, name: c.name, description: c.description, tracks: c.tracks.length, sample: c.tracks.slice(0, 3).map(label) })) },
             { view: 'crates', crates: crates.map((c) => ({ id: c.id, name: c.name, description: c.description, count: c.tracks.length, energy: Math.round((c.tracks.reduce((a, t) => a + brain.energy(t).level, 0) / Math.max(1, c.tracks.length)) * 10) / 10, sample: c.tracks.slice(0, 3).map(toPublic) })) },
           );
         }
-        const c = crates.find((x) => x.id === crate || x.name.toLowerCase() === crate.toLowerCase());
+        const want = crate.toLowerCase();
+        const c = crates.find((x) => x.id === crate || x.name.toLowerCase() === want);
         if (!c) return fail(`No crate "${crate}". Call smart_crates without arguments to list them.`);
         let playlistFile: string | undefined;
         if (save) {
@@ -492,8 +569,8 @@ export function registerDjTools(server: McpServer, ctx: DjToolContext): void {
         }
         const pub = c.tracks.map(toPublic);
         return ok(
-          { crate: c.name, description: c.description, playlistFile, note: playlistFile ? 'Import in Rekordbox: File → Import → Import Playlist.' : undefined, tracks: c.tracks.map((t) => ({ ...brief(toPublic(t)), energy: brain.energy(t).level })) },
-          { view: 'tracks', title: c.name, subtitle: c.description, total: pub.length, tracks: pub, crateId: c.id, saved: playlistFile ?? null },
+          { crate: c.name, description: c.description, playlistFile, note: playlistFile ? 'Import in Rekordbox: File → Import → Import Playlist.' : undefined, tracks: c.tracks.map((t) => ({ ...brief(toPublic(t)), energy: brain.energy(t).level, why: why[t.id] })) },
+          { view: 'tracks', title: c.name, subtitle: c.description, total: pub.length, tracks: pub, crateId: c.id, saved: playlistFile ?? null, reasons: Object.fromEntries(c.tracks.filter((t) => why[t.id]).map((t) => [t.id, why[t.id]!])) },
         );
       }),
   );
@@ -505,16 +582,23 @@ export function registerDjTools(server: McpServer, ctx: DjToolContext): void {
       title: 'Library health check',
       description:
         'Housekeeping report with concrete fixes: duplicate files (with which copy to keep), multiple versions of a song, genre and artist spelling variants, BPMs detected at half/double time, low-bitrate files, ' +
-        'tracks untouched for a year, unanalysed tracks and tracks without key or genre. checkFiles=true also finds missing audio files (slower).',
-      inputSchema: z.object({ checkFiles: z.boolean().optional(), limit: z.number().min(1).max(200).optional() }),
+        'tracks untouched for a year, unanalysed tracks and tracks without key or genre. checkFiles=true also finds missing audio files (slower). ' +
+        'mergeDuplicates=true adds ready-made mergeTracks changes for edit_library that fold each duplicate into the best copy, keeping cues, playlists, play history, My Tags and play counts. ' +
+        'suggestTags=true learns what your My Tags mean (style, tempo, energy, artists) and suggests tags for untagged tracks, plus genres for tracks without one, as addMyTag changes for edit_library.',
+      inputSchema: z.object({
+        checkFiles: z.boolean().optional(),
+        limit: z.number().min(1).max(200).optional(),
+        mergeDuplicates: z.boolean().optional().describe('Include edit_library changes that merge duplicates'),
+        suggestTags: z.boolean().optional().describe('Suggest My Tags and genres for untagged tracks'),
+      }),
       annotations: readOnly,
     },
-    async ({ checkFiles, limit }) =>
+    async ({ checkFiles, limit, mergeDuplicates, suggestTags: wantTags }) =>
       withLibrary(async (lib) => {
         const lim = limit ?? 25;
         const h = await lib.health({ checkFiles, limit: lim });
         const plCount = (id: string): number => lib.playlistsContaining(id).length;
-        const dups = findDuplicates(lib.allTracks(), { playlistCount: plCount });
+        const dups = findDuplicates(lib.allTracks(), { playlistCount: plCount, cueCount: (id) => lib.cues(id).length });
         const exact = dups.filter((d) => d.kind === 'exact');
         const versions = dups.filter((d) => d.kind === 'versions');
         const cleanup = cleanupSuggestions(lib.allTracks(), { inAnyPlaylist: (id) => plCount(id) > 0 });
@@ -536,7 +620,9 @@ export function registerDjTools(server: McpServer, ctx: DjToolContext): void {
           fixes: cleanup.map((c) => ({ ...c, examples: c.examples.slice(0, Math.min(lim, 8)) })),
           missingFiles: h.missingFiles?.map(brief),
           unanalysed: h.unanalysed.map(brief),
-          note: 'Read-only: nothing was changed. Fix these in Rekordbox, or ask to export a playlist of the affected tracks.',
+          ...(mergeDuplicates ? mergeChanges(exact, lim) : {}),
+          ...(wantTags ? tagChanges(DjBrain.for(lib), lim) : {}),
+          note: 'Read-only: nothing was changed. Fix these in Rekordbox, or ask to export a playlist of the affected tracks.' + (mergeDuplicates || wantTags ? ' To apply suggested changes, show them to the user and pass the ones they accept to edit_library.' : ''),
         });
       }),
   );
@@ -632,7 +718,7 @@ export function registerDjTools(server: McpServer, ctx: DjToolContext): void {
     { title: 'Dig through my crates', description: 'Rediscover tracks you forgot about' },
     () =>
       prompt(
-        'Call smart_crates and gig_insights. Show me forgotten gems, favourites I have not played lately, and highly rated tracks I have never played out. ' +
+        'Call smart_crates and gig_insights. Show me deep cuts, forgotten gems, favourites I have not played lately, and highly rated tracks I have never played out. ' +
           'Pick 10 that work together and build a short set from them with build_set using trackIds.',
       ),
   );

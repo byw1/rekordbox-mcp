@@ -63,6 +63,7 @@ export const editOpSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('setComment'), trackIds: ids, comment: z.string() }),
   z.object({ op: z.literal('addMyTag'), trackIds: ids, tag: z.string().min(1), group: z.string().optional().describe('My Tag group (column) for a new tag') }),
   z.object({ op: z.literal('removeMyTag'), trackIds: ids, tag: z.string().min(1) }),
+  z.object({ op: z.literal('mergeTracks'), keep: z.string().describe('The copy to keep (library_health suggests one)'), remove: ids.describe('Duplicate copies to fold into it') }),
 ]);
 
 const confirmSchema = z.object({ confirm: z.boolean().describe('Write these changes to the Rekordbox library') });

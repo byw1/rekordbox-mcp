@@ -17,3 +17,4 @@ export * from './journey.js';
 export * from './venues.js';
 export * from './pdb.js';
 export * from './gigprep.js';
+export * from './curate.js';

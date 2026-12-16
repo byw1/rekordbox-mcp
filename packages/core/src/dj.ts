@@ -820,14 +820,16 @@ export function artistKey(artist: string): string {
     .join(' ');
 }
 
-function keepScore(t: Track, playlists: (id: string) => number): number {
+function keepScore(t: Track, playlists: (id: string) => number, cues: (id: string) => number = () => 0): number {
   const lossless = /wav|aiff|aif|flac|alac/i.test(t.path) ? 1 : 0;
-  return t.playCount * 2 + t.rating * 3 + playlists(t.id) * 4 + Math.min(t.bitrate, 1411) / 320 + lossless * 2 + (t.analysed ? 1 : 0);
+  // Cues can't be moved between copies, so the copy with cues wins by a wide margin.
+  return t.playCount * 2 + t.rating * 3 + playlists(t.id) * 4 + Math.min(t.bitrate, 1411) / 320 + lossless * 2 + (t.analysed ? 1 : 0) + (cues(t.id) > 0 ? 1000 + cues(t.id) : 0);
 }
 
 /** Finds the same song imported more than once, and multiple versions of one song. */
-export function findDuplicates(tracks: readonly Track[], opts: { playlistCount?: (id: string) => number } = {}): DuplicateGroup[] {
+export function findDuplicates(tracks: readonly Track[], opts: { playlistCount?: (id: string) => number; cueCount?: (id: string) => number } = {}): DuplicateGroup[] {
   const pc = opts.playlistCount ?? (() => 0);
+  const cc = opts.cueCount ?? (() => 0);
   const groups = new Map<string, Track[]>();
   for (const t of tracks) {
     if (t.isSample || !t.title) continue;
@@ -843,7 +845,7 @@ export function findDuplicates(tracks: readonly Track[], opts: { playlistCount?:
   const seen = new Set<string>();
   for (const g of byPath.values()) {
     if (g.length < 2) continue;
-    const keep = [...g].sort((a, b) => keepScore(b, pc) - keepScore(a, pc))[0]!;
+    const keep = [...g].sort((a, b) => keepScore(b, pc, cc) - keepScore(a, pc, cc))[0]!;
     g.forEach((t) => seen.add(t.id));
     out.push({ kind: 'exact', artist: g[0]!.artist, title: g[0]!.title, tracks: g, keepId: keep.id, why: 'Same file imported more than once.' });
   }
@@ -859,8 +861,8 @@ export function findDuplicates(tracks: readonly Track[], opts: { playlistCount?:
     }
     for (const c of clusters) {
       if (c.length < 2) continue;
-      const keep = [...c].sort((a, b) => keepScore(b, pc) - keepScore(a, pc))[0]!;
-      const why = [`Keep the copy with ${keep.playCount} plays`, keep.bitrate ? `${keep.bitrate} kbps` : '', pc(keep.id) ? `in ${pc(keep.id)} playlist(s)` : ''].filter(Boolean).join(', ');
+      const keep = [...c].sort((a, b) => keepScore(b, pc, cc) - keepScore(a, pc, cc))[0]!;
+      const why = [cc(keep.id) ? `Keep the copy with your cues (${cc(keep.id)})` : `Keep the copy with ${keep.playCount} plays`, keep.bitrate ? `${keep.bitrate} kbps` : '', pc(keep.id) ? `in ${pc(keep.id)} playlist(s)` : ''].filter(Boolean).join(', ');
       out.push({ kind: 'exact', artist: c[0]!.artist, title: c[0]!.title, tracks: c, keepId: keep.id, why: `Same length, same song. ${why}.` });
     }
     if (clusters.length > 1) {
