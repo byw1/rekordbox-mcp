@@ -15,7 +15,8 @@ Fast, safe, and set up in about a minute. No terminal, no Python, no keys to dow
 - "Find tracks around 124–128 BPM that mix with *Bicep – Glue*."
 - "What did I play at my last gig?"
 - "Build me a 12-track warm-up from my House playlist that ends around 126 BPM, and save it."
-- "Show me *Glue*." (you get the waveform, phrases like intro and chorus, and your hot cues)
+- "Show me *Glue*." (you get the waveform, phrases like intro and chorus, and your hot cues, plus ▶ buttons to hear it from your cue, the drop or the outro)
+- Every track list and set in the panel has a ▶ preview: a mini waveform with a moving playhead and a 15-second clip (MP3, WAV and AIFF)
 - "Find duplicates and tracks I never analysed."
 - "Make a playlist called *Sunday Sunset* from those, rate them 4 stars and tag them *Warm up*." (you see exactly what will change first, and can undo it)
 - "Export my Gigs folder as Rekordbox XML." / "Import the playlists from this rekordbox.xml."

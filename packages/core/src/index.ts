@@ -18,3 +18,4 @@ export * from './venues.js';
 export * from './pdb.js';
 export * from './gigprep.js';
 export * from './curate.js';
+export * from './audio.js';

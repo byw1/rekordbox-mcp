@@ -208,6 +208,16 @@ describe.skipIf(!existsSync(SERVER))('built MCP server over stdio', () => {
     expect(Array.isArray(h.tagChanges)).toBe(true);
   });
 
+  it('track_preview is panel-only and explains a missing file', async () => {
+    const { tools } = await client.listTools();
+    const pv = tools.find((t) => t.name === 'track_preview')!;
+    expect((pv._meta as { ui: { visibility: string[] } }).ui.visibility).toEqual(['app']);
+    const r = await call('track_preview', { track: '1', at: 'drop' });
+    expect(r.isError).toBeFalsy();
+    expect(r.structuredContent?.audio).toBeNull();
+    expect(String(r.structuredContent?.note)).toMatch(/missing/);
+  });
+
   it('serves workflow prompts', async () => {
     const { prompts } = await client.listPrompts();
     expect(prompts.map((p) => p.name).sort()).toEqual(['dig-crates', 'next-track', 'plan-gig', 'review-last-gig', 'teach-me', 'tidy-library', 'track-request']);

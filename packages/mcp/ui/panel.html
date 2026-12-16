@@ -61,6 +61,17 @@ td.stars { color: #e9a23b; font-size: 11px; white-space: nowrap; }
 .wave .phrase { position: absolute; top: 0; height: 10px; border-radius: 3px; opacity: .9; }
 .wave .cue { position: absolute; top: 12px; bottom: 0; width: 2px; background: #2fbf71; transform: translateX(-1px); font-size: 9px; font-weight: 700; color: #fff; }
 .wave .cue.hot::after { content: attr(title); display: none; }
+.miniwave { position: relative; display: flex; align-items: center; gap: 1px; height: 40px; padding: 8px 0 2px; }
+.miniwave i { flex: 1; background: var(--fg); opacity: .5; border-radius: 1px; min-width: 1px; }
+.miniwave .phrase { position: absolute; top: 0; height: 5px; border-radius: 2px; opacity: .9; }
+.miniwave .cue { position: absolute; top: 6px; bottom: 0; width: 1px; background: #2fbf71; }
+.miniwave .cue.hot { background: #e5484d; }
+.miniwave .head { position: absolute; top: 4px; bottom: 0; width: 2px; background: var(--accent, #ff5a36); transform: translateX(-1px); }
+button.pv { border: 0; background: transparent; color: var(--fg); cursor: pointer; padding: 2px 6px; border-radius: 6px; font-size: 12px; line-height: 1; }
+button.pv:hover, button.pv:focus-visible { background: rgba(127,127,127,.18); }
+button.pv.on { color: var(--accent, #ff5a36); }
+button.pv.wide { border: 1px solid rgba(127,127,127,.35); padding: 4px 10px; margin-right: 6px; }
+.pvbar { margin: 8px 0 2px; } td.play { width: 24px; } .small { font-size: 11px; }
 .wave .cue.memory { background: #e5484d; }
 .legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px; font-size: 12px; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }

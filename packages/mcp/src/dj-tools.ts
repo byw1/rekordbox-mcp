@@ -12,6 +12,7 @@ import * as z from 'zod/v4';
 import {
   cleanupSuggestions,
   describeSet,
+  audioSnippet,
   digCrate,
   DjBrain,
   explainMix,
@@ -29,7 +30,10 @@ import {
   matchedBpm,
   scoreTransition,
   SHAPES,
+  shrinkWaveform,
   smartCrates,
+  SnippetUnavailableError,
+  toLocalPath,
   summariseGig,
   toPublic,
   toSetTrack,
@@ -572,6 +576,85 @@ export function registerDjTools(server: McpServer, ctx: DjToolContext): void {
           { crate: c.name, description: c.description, playlistFile, note: playlistFile ? 'Import in Rekordbox: File → Import → Import Playlist.' : undefined, tracks: c.tracks.map((t) => ({ ...brief(toPublic(t)), energy: brain.energy(t).level, why: why[t.id] })) },
           { view: 'tracks', title: c.name, subtitle: c.description, total: pub.length, tracks: pub, crateId: c.id, saved: playlistFile ?? null, reasons: Object.fromEntries(c.tracks.filter((t) => why[t.id]).map((t) => [t.id, why[t.id]!])) },
         );
+      }),
+  );
+
+  // --------------------------------------------------------------- track_preview
+  registerAppTool(
+    server,
+    'track_preview',
+    {
+      title: 'Track preview',
+      description: 'Panel-only: a compact waveform and a short audio clip of a track (from its first cue, its first drop, its outro, or a time in seconds).',
+      inputSchema: z.object({
+        track: trackRef,
+        at: z.union([z.enum(['cue', 'drop', 'outro']), z.number().min(0)]).optional(),
+        seconds: z.number().min(2).max(30).optional(),
+        audio: z.boolean().optional().describe('Include the audio clip (default true)'),
+      }),
+      annotations: readOnly,
+      _meta: { ui: { ...(uiMeta.ui as Record<string, unknown>), visibility: ['app'] } },
+    },
+    async ({ track, at, seconds, audio }) =>
+      withLibrary(async (lib) => {
+        const t = resolveTrack(lib, track);
+        if (!t) return fail(`No track matches "${track}".`);
+        const a = await lib.analysis(t.id).catch(() => null);
+        const cues = lib.cues(t.id);
+        const phrases = (a?.phrases ?? []).filter((p) => p.startMs !== null);
+        let startMs = 0;
+        let from = 'start';
+        const want = at ?? 'cue';
+        if (typeof want === 'number') {
+          startMs = want * 1000;
+          from = `${mmss(startMs)}`;
+        } else if (want === 'drop') {
+          const drop = phrases.find((p) => /chorus|up/i.test(p.label));
+          if (drop) {
+            startMs = Math.max(0, drop.startMs! - 4000);
+            from = `just before the ${drop.label.toLowerCase()}`;
+          } else {
+            startMs = t.durationSec * 1000 * 0.35;
+            from = 'about a third in (no phrase data)';
+          }
+        } else if (want === 'outro') {
+          const outro = [...phrases].reverse().find((p) => /outro/i.test(p.label));
+          startMs = outro?.startMs ?? Math.max(0, t.durationSec * 1000 - 45_000);
+          from = outro ? 'the outro' : 'near the end';
+        } else {
+          const c = cues.find((x) => x.kind === 'memory') ?? cues.find((x) => x.kind === 'hot');
+          startMs = c?.timeMs ?? a?.beats?.[0]?.timeMs ?? 0;
+          from = c ? (c.slot ? `hot cue ${c.slot}` : 'your first memory cue') : 'the first beat';
+        }
+        let clip: { mime: string; base64: string; startSec: number; seconds: number } | null = null;
+        let note: string | undefined;
+        if (audio !== false) {
+          if (t.source === 'streaming' || !t.path) note = 'Streaming tracks cannot be previewed here.';
+          else {
+            try {
+              const sn = await audioSnippet(toLocalPath(t.path), { startSec: startMs / 1000, seconds: seconds ?? 15, durationSec: t.durationSec, bitrateKbps: t.bitrate });
+              clip = { mime: sn.mime, base64: sn.data.toString('base64'), startSec: Math.round(sn.startSec * 10) / 10, seconds: Math.round(sn.seconds * 10) / 10 };
+            } catch (e) {
+              if (e instanceof SnippetUnavailableError) note = e.message;
+              else throw e;
+            }
+          }
+        }
+        return {
+          content: [{ type: 'text' as const, text: `${label(t)}: preview from ${from}${clip ? ` (${clip.seconds}s)` : note ? ` (${note})` : ''}.` }],
+          structuredContent: {
+            view: 'preview',
+            trackId: t.id,
+            durationSec: t.durationSec,
+            waveform: shrinkWaveform(a?.waveform ?? [], 120),
+            phrases: phrases.map((p) => ({ label: p.label, startMs: p.startMs, endMs: p.endMs })),
+            cues: cues.map((c) => ({ kind: c.kind, slot: c.slot, timeMs: c.timeMs })),
+            from,
+            startMs: Math.round(startMs),
+            audio: clip,
+            note: note ?? null,
+          },
+        };
       }),
   );
 

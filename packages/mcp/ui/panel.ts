@@ -48,7 +48,129 @@ function trackRow(t: Any, i: number, reason?: string): string {
     <td>${keyChip(t)}</td>
     <td class="num">${dur(t.durationSec)}</td>
     <td class="stars">${stars(t.rating)}</td>
+    <td class="play">${playButton(t.id)}</td>
   </tr>`;
+}
+
+function playButton(id: string): string {
+  return `<button class="pv" data-play="${esc(id)}" title="Preview" aria-label="Play a preview">▶</button>`;
+}
+
+// ------------------------------------------------------------------ previews
+
+let audioCtx: AudioContext | null = null;
+let playing: { id: string; src: AudioBufferSourceNode; btn: HTMLElement; raf: number } | null = null;
+
+function stopPreview(): void {
+  if (!playing) return;
+  const p = playing;
+  playing = null;
+  cancelAnimationFrame(p.raf);
+  try {
+    p.src.stop();
+  } catch {
+    /* already stopped */
+  }
+  p.btn.textContent = p.btn.dataset.label ?? '▶';
+  p.btn.classList.remove('on');
+}
+
+function miniWave(d: Any): string {
+  const total = (d.durationSec as number) * 1000 || 1;
+  const pct = (ms: number): string => `${Math.max(0, Math.min(100, (ms / total) * 100))}%`;
+  const wf = (d.waveform as number[]) ?? [];
+  return `<div class="miniwave" data-start="${d.startMs}" data-total="${total}">
+    ${wf.map((h) => `<i style="height:${Math.max(6, h * 100)}%"></i>`).join('')}
+    ${(d.phrases as Any[]).map((p) => (p.endMs !== null ? `<span class="phrase" style="left:${pct(p.startMs)};width:calc(${pct(p.endMs)} - ${pct(p.startMs)});background:${phraseColor(p.label)}" title="${esc(p.label)}"></span>` : '')).join('')}
+    ${(d.cues as Any[]).map((c) => `<span class="cue ${c.kind}" style="left:${pct(c.timeMs)}"></span>`).join('')}
+    <span class="head" style="left:${pct(d.startMs)}"></span>
+  </div><p class="sub small">${d.audio ? `Playing ${d.audio.seconds}s from ${esc(d.from)}` : esc(d.note ?? 'No audio preview')}</p>`;
+}
+
+function previewSlot(btn: HTMLElement): HTMLElement {
+  const own = btn.closest('.pvbar')?.nextElementSibling as HTMLElement | null;
+  if (own?.classList.contains('pvslot')) return own;
+  const row = btn.closest('tr, li') as HTMLElement;
+  const next = row.nextElementSibling as HTMLElement | null;
+  if (next?.classList.contains('pvslot')) return row.tagName === 'TR' ? (next.firstElementChild as HTMLElement) : next;
+  if (row.tagName === 'TR') {
+    const tr = document.createElement('tr');
+    tr.className = 'pvslot';
+    tr.innerHTML = `<td colspan="${row.children.length}"></td>`;
+    row.after(tr);
+    return tr.firstElementChild as HTMLElement;
+  }
+  const div = document.createElement('div');
+  div.className = 'pvslot';
+  row.appendChild(div);
+  return div;
+}
+
+async function playPreview(id: string, btn: HTMLElement): Promise<void> {
+  const key = `${id}@${btn.dataset.at ?? 'cue'}`;
+  const same = playing?.id === key;
+  stopPreview();
+  if (same) return;
+  btn.textContent = '…';
+  try {
+    const res = await app.callServerTool({ name: 'track_preview', arguments: { track: id, ...(btn.dataset.at ? { at: btn.dataset.at } : {}) } });
+    const d = res.structuredContent as Any | undefined;
+    if (!d) throw new Error('no preview');
+    const slot = previewSlot(btn);
+    slot.innerHTML = miniWave(d);
+    if (!d.audio) {
+      btn.textContent = '▶';
+      return;
+    }
+    const bin = atob(d.audio.base64 as string);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    audioCtx ??= new AudioContext();
+    if (audioCtx.state === 'suspended') await audioCtx.resume();
+    const buffer = await audioCtx.decodeAudioData(bytes.buffer);
+    const src = audioCtx.createBufferSource();
+    const gain = audioCtx.createGain();
+    const now = audioCtx.currentTime;
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(0.9, now + 0.05);
+    gain.gain.setValueAtTime(0.9, now + Math.max(0.1, buffer.duration - 0.6));
+    gain.gain.linearRampToValueAtTime(0, now + buffer.duration);
+    src.buffer = buffer;
+    src.connect(gain).connect(audioCtx.destination);
+    src.start();
+    btn.dataset.label ??= btn.textContent ?? '▶';
+    btn.textContent = '■';
+    btn.classList.add('on');
+    const head = slot.querySelector<HTMLElement>('.head');
+    const wave = slot.querySelector<HTMLElement>('.miniwave');
+    const startMs = Number(wave?.dataset.start ?? 0);
+    const totalMs = Number(wave?.dataset.total ?? 1);
+    const t0 = audioCtx.currentTime;
+    const tick = (): void => {
+      if (!playing || playing.src !== src || !audioCtx) return;
+      const ms = startMs + (audioCtx.currentTime - t0) * 1000;
+      if (head) head.style.left = `${Math.min(100, (ms / totalMs) * 100)}%`;
+      playing.raf = requestAnimationFrame(tick);
+    };
+    playing = { id: key, src, btn, raf: requestAnimationFrame(tick) };
+    src.onended = () => {
+      if (playing?.src === src) stopPreview();
+    };
+  } catch {
+    btn.textContent = '▶';
+    const slot = previewSlot(btn);
+    slot.innerHTML = '<p class="sub small">Preview could not be played here.</p>';
+  }
+}
+
+function bindPreviews(): void {
+  root.querySelectorAll<HTMLElement>('[data-play]').forEach((b) => {
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      void playPreview(b.dataset.play!, b);
+    });
+    b.addEventListener('keydown', (e) => e.stopPropagation());
+  });
 }
 
 function bindRows(): void {
@@ -124,7 +246,7 @@ function viewTracks(d: Any): string {
   return `
     ${backButton()}
     <header><h1>${esc(d.title)}</h1><p class="sub">${d.subtitle ? `${esc(d.subtitle)} · ` : ''}${d.total.toLocaleString()} track${d.total === 1 ? '' : 's'}${d.total > tracks.length ? ` · showing ${tracks.length}` : ''}</p></header>
-    <table><thead><tr><th>#</th><th>Track</th><th>BPM</th><th>Key</th><th>Time</th><th></th></tr></thead>
+    <table><thead><tr><th>#</th><th>Track</th><th>BPM</th><th>Key</th><th>Time</th><th></th><th></th></tr></thead>
     <tbody>${tracks.map((t, i) => trackRow(t, i, reasons[t.id])).join('')}</tbody></table>
     ${d.crateId ? `<div class="actions">${d.saved ? `<p class="ok">Exported: <code>${esc(d.saved)}</code> · import it in Rekordbox (File → Import → Import Playlist)</p>` : '<button id="savecrate">Export as Rekordbox playlist</button>'}</div>` : ''}`;
 }
@@ -157,6 +279,7 @@ function viewTrack(d: Any): string {
       <span class="chip">${t.playCount} plays</span>${(t.myTags as string[]).map((x) => `<span class="chip tag">${esc(x)}</span>`).join('')}
     </div>
     ${bars}
+    <div class="pvbar">${[['cue', '▶ From cue'], ['drop', '▶ The drop'], ['outro', '▶ Outro']].map(([at, l]) => `<button class="pv wide" data-play="${esc(t.id)}" data-at="${at}">${l}</button>`).join('')}</div><div class="pvslot"></div>
     ${a?.phrases?.length ? `<div class="legend">${[...new Set((a.phrases as Any[]).map((p) => p.label.split(' ')[0]))].map((l) => `<span><i style="background:${phraseColor(l)}"></i>${esc(l)}</span>`).join('')}${a.mood ? `<span class="sub">mood: ${esc(a.mood)}</span>` : ''}</div>` : ''}
     <section><h2>Cues</h2>${cues.map((c) => `<div class="line"><span>${c.slot ? `<b class="slot">${c.slot}</b>` : '<b class="slot mem">M</b>'} ${dur(c.timeMs / 1000)}${c.loopEndMs ? ` → ${dur(c.loopEndMs / 1000)} loop` : ''}</span><span class="sub">${esc(c.comment)}</span></div>`).join('') || '<p class="sub">No cues set.</p>'}</section>
     ${(d.playlists as string[]).length ? `<section><h2>In playlists</h2><p>${(d.playlists as string[]).map(esc).join(' · ')}</p></section>` : ''}`;
@@ -222,7 +345,7 @@ function viewSet(d: Any): string {
         return `<li data-id="${esc(t.id)}" data-i="${i}"${editable ? ' draggable="true"' : ''}>
           ${editable ? '<span class="grip" aria-hidden="true">⋮⋮</span>' : ''}
           <span class="title"><b>${esc(t.title)}</b><span class="sub"> ${esc(t.artist)}</span></span>
-          ${st ? `<span class="en" title="energy ${st.energy}">${energyBar(st.energy)}</span>` : ''}${keyChip(t)}<span class="num">${bpm(t.bpm)}</span>
+          ${st ? `<span class="en" title="energy ${st.energy}">${energyBar(st.energy)}</span>` : ''}${keyChip(t)}<span class="num">${bpm(t.bpm)}</span>${playButton(t.id)}
           ${editable ? `<span class="moves"><button class="mv" data-dir="-1" data-i="${i}" title="Move up" aria-label="Move up">↑</button><button class="mv" data-dir="1" data-i="${i}" title="Move down" aria-label="Move down">↓</button></span>` : ''}
           ${i < tracks.length - 1 && tr ? `<div class="trans sub${steps[i + 1]?.move === 'clash' ? ' clash' : ''}">↓ ${esc(tr)}</div>` : ''}</li>`;
       })
@@ -410,8 +533,10 @@ function render(d: Any, push: boolean): void {
     case 'setup': html = viewSetup(d); break;
     default: html = '<p class="sub">Nothing to show.</p>';
   }
+  stopPreview();
   root.innerHTML = html;
   bindRows();
+  bindPreviews();
   bindBack();
   document.getElementById('apply')?.addEventListener('click', (e) => {
     const btn = e.currentTarget as HTMLButtonElement;
