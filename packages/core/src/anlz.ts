@@ -40,7 +40,8 @@ const PHRASE_LABELS: Record<Mood, Record<number, string>> = {
   low: { 1: 'Intro', 2: 'Verse 1', 3: 'Verse 1', 4: 'Verse 1', 5: 'Verse 2', 6: 'Verse 2', 7: 'Verse 2', 8: 'Bridge', 9: 'Chorus', 10: 'Outro' },
 };
 
-function tags(buf: Buffer): Array<{ type: string; start: number; lenHeader: number; lenTag: number }> {
+/** The tags of an ANLZ file, in order (type, offset, header and total length). */
+export function anlzTags(buf: Buffer): Array<{ type: string; start: number; lenHeader: number; lenTag: number }> {
   const out: Array<{ type: string; start: number; lenHeader: number; lenTag: number }> = [];
   if (buf.length < 28 || buf.toString('latin1', 0, 4) !== 'PMAI') return out;
   const lenHeader = buf.readUInt32BE(4);
@@ -113,7 +114,7 @@ export function parseAnlz(dat: Buffer | null, ext: Buffer | null): AnlzData {
   const result: AnlzData = { beats: [], mood: null, phrases: [], waveform: [] };
   for (const buf of [dat, ext]) {
     if (!buf) continue;
-    for (const t of tags(buf)) {
+    for (const t of anlzTags(buf)) {
       try {
         if (t.type === 'PQTZ' && !result.beats.length) result.beats = parsePQTZ(buf, t.start);
         else if (t.type === 'PWAV' && !result.waveform.length) result.waveform = parsePWAV(buf, t.start);
