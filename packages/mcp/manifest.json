@@ -23,6 +23,7 @@
     }
   },
   "tools": [
+    { "name": "check_setup", "description": "Checks the library can be found and read, with a plain-language fix if not" },
     { "name": "library_overview", "description": "Size and shape of your library" },
     { "name": "search_tracks", "description": "Search and filter tracks by text, BPM, key, genre, rating, tags and more" },
     { "name": "get_track", "description": "Full details for a track: cues, phrases, beat grid, playlists" },

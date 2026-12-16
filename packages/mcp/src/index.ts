@@ -12,10 +12,13 @@ const log = (msg: string): void => {
 
 let libraryPromise: Promise<RekordboxLibrary> | null = null;
 
+const rawOverride = process.env.RBC_LIBRARY_PATH?.trim() || null;
+// Claude leaves the placeholder in place when the optional setting is empty.
+const libraryPath = rawOverride && !rawOverride.startsWith('${') ? rawOverride : null;
+
 async function getLibrary(): Promise<RekordboxLibrary> {
   if (!libraryPromise) {
-    const override = process.env.RBC_LIBRARY_PATH?.trim() || null;
-    libraryPromise = RekordboxLibrary.open({ path: override && !override.startsWith('${') ? override : null }).then(
+    libraryPromise = RekordboxLibrary.open({ path: libraryPath }).then(
       (lib) => {
         const s = lib.stats();
         log(`loaded ${s.tracks} tracks from ${s.dbPath} in ${s.loadMs}ms`);
@@ -49,6 +52,7 @@ serveStdio(
       getLibrary,
       getEditor,
       store,
+      libraryPath,
       loadPanel: () => defaultPanelLoader(panelUrl),
       log,
     }),
