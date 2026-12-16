@@ -1,0 +1,10 @@
+title: "[Show] "
+labels: ["show-and-tell"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Show us your setup, a prompt that works great, or a set you built
+      description: Screenshots and Stream Deck layouts welcome. Please don't post full track lists you don't want public.
+    validations:
+      required: true

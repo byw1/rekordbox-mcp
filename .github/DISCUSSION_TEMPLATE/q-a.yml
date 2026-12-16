@@ -1,0 +1,25 @@
+title: "[Help] "
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before asking, try asking Claude **"Check my Rekordbox setup"** and look at the
+        [troubleshooting guide](https://github.com/byw1/rekordbox-mcp/blob/main/docs/troubleshooting.md).
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: What "Check my Rekordbox setup" shows
+      description: Paste it here. It contains file paths but no music or personal data.
+      render: text
+  - type: input
+    id: versions
+    attributes:
+      label: Mac or Windows, Rekordbox version, Stream Deck app version
+      placeholder: "macOS 15, Rekordbox 7.3.1, Stream Deck 7.1"

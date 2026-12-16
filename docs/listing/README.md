@@ -3,6 +3,8 @@
 Everything needed to list Rekordbox Companion in Claude's extension directory and the Elgato Marketplace.
 Submit only after a tagged release has been tested on a real Rekordbox library (Mac and Windows).
 
+**Step-by-step clicks and copy-paste form answers: [SUBMIT.md](SUBMIT.md).**
+
 ## Claude desktop extension directory
 
 Submit via the **desktop extension submission form** linked from Anthropic's desktop extensions page
@@ -10,7 +12,7 @@ Submit via the **desktop extension submission form** linked from Anthropic's des
 
 - [x] `.mcpb` with a valid manifest (`packages/mcp/manifest.json`, manifest_version 0.3), built by CI on every tag
 - [x] Icon 512×512 (`packages/mcp/assets/icon.png`)
-- [x] Every tool has a title, description and `readOnlyHint` annotation; nothing writes to the user's Rekordbox files
+- [x] Every tool has a title, description and annotations: reading tools are `readOnlyHint: true`; the one tool that writes to Rekordbox (`apply_library_edit`) is `destructiveHint: true`, runs only after a previewed plan, only while Rekordbox is closed, with a verified backup and undo
 - [x] Works with no configuration (library found automatically); one optional setting
 - [x] Clear failure messages and a `check_setup` tool for first run
 - [x] Privacy: all local, nothing uploaded (state in the form)
@@ -18,7 +20,7 @@ Submit via the **desktop extension submission form** linked from Anthropic's des
 - [ ] Tested in the current Claude desktop app on macOS and Windows with a real Rekordbox 7 library
 - [x] Privacy policy: [`docs/privacy.md`](../privacy.md)
 
-**Short description:** Let Claude search your Rekordbox library, dig through playlists and history, and plan sets that mix. Read-only.
+**Short description:** Let Claude search your Rekordbox library, plan sets that mix, and safely tidy playlists and tags with preview, backup and undo.
 
 **Example prompts:** "Check my Rekordbox setup." · "What mixes well after Bicep – Glue?" · "What did I play at my last gig?" · "Build me a 12-track warm-up from my House playlist that ends around 126 BPM, and save it."
 
