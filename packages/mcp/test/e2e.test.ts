@@ -25,7 +25,7 @@ describe.skipIf(!existsSync(SERVER))('built MCP server over stdio', () => {
     const transport = new StdioClientTransport({
       command: process.execPath,
       args: [SERVER],
-      env: { ...process.env, RBC_LIBRARY_PATH: LIB, HOME: home, USERPROFILE: home, APPDATA: home } as Record<string, string>,
+      env: { ...process.env, RBC_LIBRARY_PATH: LIB, HOME: home, USERPROFILE: home, APPDATA: home, RBC_NO_UPDATE_CHECK: '1' } as Record<string, string>,
       stderr: 'pipe',
     });
     transport.stderr?.on('data', (d) => stderr.push(String(d)));

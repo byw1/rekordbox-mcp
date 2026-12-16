@@ -22,6 +22,8 @@
   button { margin-top: 8px; padding: 5px 12px; border: 0; border-radius: 4px; background: #3d3d3d; color: #fff; font: inherit; cursor: pointer; }
   button:hover { background: #4a4a4a; }
   code { font-size: 11px; word-break: break-all; color: #bdbdbd; }
+  .update { margin-top: 10px; padding: 8px 10px; border-radius: 6px; background: rgba(47,191,113,.14); color: #fff; }
+  .update a { color: #7ee2a8; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -30,6 +32,8 @@
     <span class="dot" id="dot"></span>
     <div><b id="headline">Looking for your Rekordbox library…</b><span class="muted" id="detail"></span></div>
   </div>
+
+  <div class="update" id="update" hidden><span id="updateText"></span> <a href="#" id="updateLink">Download</a></div>
 
   <div class="help" id="help"></div>
 
@@ -47,6 +51,10 @@
   <div class="row">
     <label class="check"><input type="checkbox" id="follow" checked> Follow my set automatically</label>
     <div class="muted" style="margin-top:3px">When you play the next track of your set, the keys move along by themselves.</div>
+  </div>
+  <div class="row">
+    <label class="check"><input type="checkbox" id="updates" checked> Check for updates</label>
+    <div class="muted" style="margin-top:3px">Once a day, asks GitHub if there's a newer version. Sends nothing about you or your library.</div>
   </div>
   <div class="row muted">Read-only: this plugin never changes your Rekordbox library.</div>
 
@@ -97,6 +105,9 @@
     $('last').textContent = s.lastPlayed || 'Nothing in your history yet';
     $('set').textContent = s.activeSet ? `${s.activeSet.name} · track ${s.activeSet.position} of ${s.activeSet.total}` : 'None yet. Ask Claude to build a set and save it.';
     $('follow').checked = s.autoFollow !== false;
+    $('updates').checked = s.updateCheck !== false;
+    $('update').hidden = !s.update;
+    if (s.update) $('updateText').textContent = `Version ${s.update.latest} is available (you have ${s.update.current}).`;
     if (s.mixModes) fillSelect($('mode'), s.mixModes.map((m) => ({ id: m.id, label: m.label })), settings.mode || 'best');
     if (s.playlists) fillSelect($('playlist'), s.playlists.map((p) => ({ id: p.id, label: `${p.name} (${p.trackCount})` })), settings.playlistId);
     if (!s.connected) $('adv').open = true;
@@ -128,6 +139,8 @@
   $('mode').onchange = () => { settings = { ...settings, mode: $('mode').value }; saveSettings(); };
   $('playlist').onchange = () => { settings = { ...settings, playlistId: $('playlist').value || undefined }; saveSettings(); };
   $('follow').onchange = () => send({ type: 'setGlobal', autoFollow: $('follow').checked });
+  $('updates').onchange = () => send({ type: 'setGlobal', updateCheck: $('updates').checked });
+  $('updateLink').onclick = (e) => { e.preventDefault(); if (lastStatus.update) sendRaw({ event: 'openUrl', payload: { url: lastStatus.update.url } }); };
   $('save').onclick = () => send({ type: 'setGlobal', path: $('path').value.trim() });
   $('refresh').onclick = () => send({ type: 'refresh' });
 </script>

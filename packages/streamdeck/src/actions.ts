@@ -134,13 +134,14 @@ abstract class CompanionAction extends SingletonAction<ActionSettings> {
     this.redraw(ev.action.id);
   }
 
-  override async onSendToPlugin(ev: SendToPluginEvent<{ type?: string; path?: string; autoFollow?: boolean }, ActionSettings>): Promise<void> {
+  override async onSendToPlugin(ev: SendToPluginEvent<{ type?: string; path?: string; autoFollow?: boolean; updateCheck?: boolean }, ActionSettings>): Promise<void> {
     const p = ev.payload ?? {};
     if (p.type === 'setGlobal') {
       const cur = await streamDeck.settings.getGlobalSettings<GlobalSettings>();
       const next: GlobalSettings = { ...cur };
       if (p.path !== undefined) next.libraryPath = p.path;
       if (p.autoFollow !== undefined) next.autoFollow = p.autoFollow;
+      if (p.updateCheck !== undefined) next.updateCheck = p.updateCheck;
       await streamDeck.settings.setGlobalSettings<GlobalSettings>(next);
       await this.c.applySettings(next);
     } else if (p.type === 'refresh') {

@@ -24,7 +24,7 @@ const client = new Client({ name: 'preview', version: '1' });
 await client.connect(new StdioClientTransport({
   command: process.execPath,
   args: [join(root, 'packages/mcp/dist/bundle/server/index.mjs')],
-  env: { ...process.env, RBC_LIBRARY_PATH: lib, HOME: lib, APPDATA: lib },
+  env: { ...process.env, RBC_LIBRARY_PATH: lib, HOME: lib, APPDATA: lib, RBC_NO_UPDATE_CHECK: '1' },
 }));
 const call = (name, args = {}) => client.callTool({ name, arguments: args });
 const results = {
