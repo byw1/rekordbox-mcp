@@ -2,39 +2,39 @@
   "tracks": 20000,
   "node": "22.23.5",
   "platform": "linux-x64",
-  "calibrationMs": 16.84,
-  "buildMs": 2757,
-  "heapMb": 174,
+  "calibrationMs": 13.18,
+  "buildMs": 2987,
+  "heapMb": 144,
   "metrics": {
     "decrypt": {
-      "ms": 85.77,
+      "ms": 69.23,
       "note": "unlock 16.3 MB master.db (key cached)",
-      "units": 5.093
+      "units": 5.252
     },
     "open": {
-      "ms": 783.82,
+      "ms": 727.92,
       "note": "decrypt + load + index 20080 tracks",
-      "units": 46.54
+      "units": 55.222
     },
     "refresh_noop": {
-      "ms": 0.06,
+      "ms": 0.12,
       "note": "refresh when nothing changed",
-      "units": 0.004
+      "units": 0.009
     },
     "search_text_p95": {
-      "ms": 9.67,
+      "ms": 6.27,
       "note": "free-text search",
-      "units": 0.574
+      "units": 0.476
     },
     "search_filters_p95": {
-      "ms": 2.36,
+      "ms": 2,
       "note": "BPM + key + rating + genre filter",
-      "units": 0.14
+      "units": 0.152
     },
     "suggest_next_p95": {
-      "ms": 16.97,
+      "ms": 12.01,
       "note": "what to play next",
-      "units": 1.008
+      "units": 0.911
     },
     "playlist_tracks": {
       "ms": 0.03,
@@ -42,39 +42,39 @@
       "units": 0.002
     },
     "history_tracks": {
-      "ms": 0.14,
+      "ms": 0.26,
       "note": "open a gig from history",
-      "units": 0.008
+      "units": 0.02
     },
     "dj_brain": {
-      "ms": 4.43,
+      "ms": 3.5,
       "note": "energy + gig model (built once per library load)",
-      "units": 0.263
+      "units": 0.266
     },
     "plan_set_60min": {
-      "ms": 395.27,
+      "ms": 312.41,
       "note": "beam-search a 60-minute set",
-      "units": 23.469
+      "units": 23.7
     },
     "find_duplicates": {
-      "ms": 66.66,
+      "ms": 51.13,
       "note": "duplicate scan",
-      "units": 3.958
+      "units": 3.879
     },
     "smart_crates": {
-      "ms": 36.13,
+      "ms": 27.94,
       "note": "auto crates",
-      "units": 2.145
+      "units": 2.12
     },
     "export_xml_all": {
-      "ms": 681.94,
+      "ms": 602.83,
       "note": "Rekordbox XML export of everything",
-      "units": 40.49
+      "units": 45.732
     },
     "edit_preview": {
-      "ms": 452.71,
+      "ms": 381.05,
       "note": "preview rating 500 tracks",
-      "units": 26.88
+      "units": 28.907
     }
   }
 }

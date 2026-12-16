@@ -48,9 +48,14 @@ function p95(xs) {
   const s = [...xs].sort((a, b) => a - b);
   return s[Math.min(s.length - 1, Math.floor(s.length * 0.95))];
 }
+/** Fastest sample: noise (GC, other processes) only ever adds time. */
+function best(xs) {
+  return Math.min(...xs);
+}
 async function time(fn, repeat = 5) {
   const out = [];
   for (let i = 0; i < repeat; i++) {
+    global.gc?.(); // start every sample with a clean heap so GC pauses don't land at random
     const t0 = performance.now();
     await fn(i);
     out.push(performance.now() - t0);
@@ -127,7 +132,7 @@ const buildMs = performance.now() - tBuild;
 const raw = readFileSync(dbPath);
 
 const metrics = {};
-// Each metric keeps its best (lowest) median over all rounds: background noise
+// Each metric keeps its best value over all rounds: background noise
 // only ever makes things slower, so the minimum is the most stable estimate.
 const record = (name, ms, note) => {
   const prev = metrics[name];
@@ -139,7 +144,7 @@ decryptDatabase(raw, null); // derive and cache the key once (PBKDF2 is fixed co
 let lib;
 let heapMb = Infinity;
 for (let round = 0; round < ROUNDS; round++) {
-  record('decrypt', median(await time(() => decryptDatabase(raw, null))), `unlock ${(raw.length / 1e6).toFixed(1)} MB master.db (key cached)`);
+  record('decrypt', best(await time(() => decryptDatabase(raw, null))), `unlock ${(raw.length / 1e6).toFixed(1)} MB master.db (key cached)`);
   const openTimes = await time(async () => {
     lib?.close();
     lib = await RekordboxLibrary.openFile(dbPath);
@@ -149,23 +154,23 @@ for (let round = 0; round < ROUNDS; round++) {
   const mem = process.memoryUsage();
   heapMb = Math.min(heapMb, (mem.heapUsed + mem.external) / 1e6);
 
-  record('refresh_noop', median(await time(() => lib.refresh(), 20)), 'refresh when nothing changed');
+  record('refresh_noop', best(await time(() => lib.refresh(), 20)), 'refresh when nothing changed');
   const queries = ['glue', 'night shine', 'artist 42', 'deep house', 'velvet extended', 'acid', 'zzz nothing', 'echo - neon'];
   record('search_text_p95', p95(await time((i) => lib.search({ text: queries[i % queries.length], limit: 50 }), 80)), 'free-text search');
   record('search_filters_p95', p95(await time((i) => lib.search({ bpmMin: 120 + (i % 5), bpmMax: 126, compatibleWithKey: '8A', minRating: 2, genre: 'house', limit: 50 }), 80)), 'BPM + key + rating + genre filter');
   const ids = lib.allTracks().filter((t) => !t.isSample).map((t) => t.id);
   record('suggest_next_p95', p95(await time((i) => lib.suggestNext(ids[(i * 7919) % ids.length], { limit: 20 }), 40)), 'what to play next');
-  record('playlist_tracks', median(await time((i) => lib.playlistTracks(`bp${1 + i}`), 20)), 'open a 100-track playlist');
-  record('history_tracks', median(await time((i) => lib.historyTracks(`bh${1 + i}`), 20)), 'open a gig from history');
+  record('playlist_tracks', best(await time((i) => lib.playlistTracks(`bp${1 + i}`), 20)), 'open a 100-track playlist');
+  record('history_tracks', best(await time((i) => lib.historyTracks(`bh${1 + i}`), 20)), 'open a gig from history');
   const sessions = lib.histories().map((session) => ({ session, tracks: lib.historyTracks(session.id) }));
-  record('dj_brain', median(await time(() => new DjBrain(lib.allTracks(), sessions), 5)), 'energy + gig model (built once per library load)');
+  record('dj_brain', best(await time(() => new DjBrain(lib.allTracks(), sessions), 5)), 'energy + gig model (built once per library load)');
   const brain = DjBrain.for(lib);
-  record('plan_set_60min', median(await time((i) => planSet(brain, { pool: lib.allTracks(), seed: lib.track(ids[i * 101]), durationMin: 60, shape: 'journey' }), 3)), 'beam-search a 60-minute set');
-  record('find_duplicates', median(await time(() => findDuplicates(lib.allTracks()), 3)), 'duplicate scan');
-  record('smart_crates', median(await time(() => smartCrates(brain, { today: '2025-01-01' }), 3)), 'auto crates');
-  record('export_xml_all', median(await time(() => exportRekordboxXml(lib), 3)), 'Rekordbox XML export of everything');
+  record('plan_set_60min', best(await time((i) => planSet(brain, { pool: lib.allTracks(), seed: lib.track(ids[i * 101]), durationMin: 60, shape: 'journey' }), 3)), 'beam-search a 60-minute set');
+  record('find_duplicates', best(await time(() => findDuplicates(lib.allTracks()), 3)), 'duplicate scan');
+  record('smart_crates', best(await time(() => smartCrates(brain, { today: '2025-01-01' }), 3)), 'auto crates');
+  record('export_xml_all', best(await time(() => exportRekordboxXml(lib), 3)), 'Rekordbox XML export of everything');
   const editor = new LibraryEditor(lib.location, { dir: join(dir, 'companion'), isRunning: async () => false });
-  record('edit_preview', median(await time(() => editor.preview([{ op: 'setRating', trackIds: ids.slice(0, 500), rating: 4 }]), 3)), 'preview rating 500 tracks');
+  record('edit_preview', best(await time(() => editor.preview([{ op: 'setRating', trackIds: ids.slice(0, 500), rating: 4 }]), 3)), 'preview rating 500 tracks');
 }
 
 const calib = (calib0 + calibrate()) / 2;
