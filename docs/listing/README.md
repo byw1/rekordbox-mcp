@@ -30,6 +30,7 @@ Submit at <https://maker.elgato.com/>: create the organisation, sign the Maker A
 - [x] Manifest: unique UUID `com.byw1.rekordbox-companion`, name, description, author, URL
 - [x] SDKVersion 3, minimum Stream Deck 7.1 (Elgato requires 6.9+ and SDK 3+ for new plugins)
 - [x] Marketplace icon 500×500: [`icon-500.png`](icon-500.png)
+- [x] Action list icons are monochrome SVG; key images 144px SVG; `streamdeck validate` passes
 - [x] Gallery images 1920×960: [`gallery-1.png`](gallery-1.png), [`gallery-2.png`](gallery-2.png), [`gallery-3.png`](gallery-3.png)
 - [ ] Confirm the DRM-compatibility requirement in Maker Console's current guidelines (the plugin has no native code, so it should pass)
 - [ ] Tested on a real Stream Deck on macOS and Windows
@@ -39,7 +40,9 @@ Submit at <https://maker.elgato.com/>: create the organisation, sign the Maker A
 **Tagline:** Your next track, on a key.
 **Description:**
 See what you just played, what mixes next, and step through sets you planned with Claude, right on your Stream Deck.
-Four keys: Last Played, Next Up, Step Back and Set Progress, coloured by Camelot key so compatible tracks look alike at a glance.
+Nine keys: Last Played, Next Up, Step Back, Set Progress, Mix Pick (energy up/down, same key, key boost), Key Wheel, Set Timer, Session Stats and Set Picker, coloured by Camelot key so compatible tracks look alike at a glance.
+On Stream Deck +, three dials scroll mix picks, step through your set and find tracks by BPM on the touch strip.
+Auto-follow moves your set along as you play it.
 No set planned? Next Up suggests the best harmonic mix after whatever you just played.
 Reads your Rekordbox 6/7 library and never changes it. Everything stays on your computer.
 Unofficial; not affiliated with AlphaTheta or Pioneer DJ.

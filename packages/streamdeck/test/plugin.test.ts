@@ -30,6 +30,18 @@ describe.skipIf(!existsSync(PLUGIN))('plugin against a fake Stream Deck', () => 
   let proc: ChildProcess;
   let sock: WebSocket;
   const images = new Map<string, string>();
+  const feedback = new Map<string, string>();
+  const strip = (ctx: string) => Buffer.from((feedback.get(ctx) ?? 'x,').split(',')[1]!, 'base64').toString();
+  const press = (a: string, ev = 'keyDown') => sock.send(JSON.stringify({ event: ev, action: `${P}.${a}`, context: a, device: 'dev', payload: { coordinates: { column: 0, row: 0 }, isInMultiAction: false, settings: {} } }));
+  const tap = async (a: string, holdMs = 0) => {
+    press(a, 'keyDown');
+    if (holdMs) await new Promise((r) => setTimeout(r, holdMs));
+    press(a, 'keyUp');
+  };
+  const waitFor = async (fn: () => boolean, ms = 5000) => {
+    const until = Date.now() + ms;
+    while (Date.now() < until && !fn()) await new Promise((r) => setTimeout(r, 100));
+  };
   const home = mkdtempSync(join(tmpdir(), 'rbc-sd-'));
   const lib = join(home, 'lib');
 
@@ -62,14 +74,18 @@ describe.skipIf(!existsSync(PLUGIN))('plugin against a fake Stream Deck', () => 
       const msg = JSON.parse(String(raw));
       if (msg.event === 'getGlobalSettings') sock.send(JSON.stringify({ event: 'didReceiveGlobalSettings', payload: { settings: { libraryPath: lib } } }));
       if (msg.event === 'setImage') images.set(msg.context, msg.payload.image);
+      if (msg.event === 'setFeedback') feedback.set(msg.context, msg.payload.canvas);
       if (process.env.DEBUG_SD) process.stderr.write(`[sd] ${msg.event}\n`);
     });
-    for (const a of ['now', 'next', 'prev', 'set']) {
+    for (const a of ['now', 'next', 'prev', 'set', 'mix', 'wheel', 'timer', 'session', 'sets']) {
       sock.send(JSON.stringify({ event: 'willAppear', action: `${P}.${a}`, context: a, device: 'dev', payload: { controller: 'Keypad', coordinates: { column: 0, row: 0 }, isInMultiAction: false, settings: {} } }));
+    }
+    for (const a of ['dial-mix', 'dial-set', 'dial-bpm']) {
+      sock.send(JSON.stringify({ event: 'willAppear', action: `${P}.${a}`, context: a, device: 'dev', payload: { controller: 'Encoder', coordinates: { column: 0, row: 0 }, isInMultiAction: false, settings: {} } }));
     }
     // Wait for the library to load and keys to be drawn
     const until = Date.now() + 15000;
-    while (Date.now() < until && !(decodeURIComponent(images.get('now') ?? '').includes('122') && decodeURIComponent(images.get('next') ?? '').includes('Track 2'))) {
+    while (Date.now() < until && !(images.has('now') && !decodeURIComponent(images.get('now')!).includes('Loading') && decodeURIComponent(images.get('next') ?? '').includes('Track 2'))) {
       await new Promise((r) => setTimeout(r, 200));
     }
   }, 30_000);
@@ -87,10 +103,38 @@ describe.skipIf(!existsSync(PLUGIN))('plugin against a fake Stream Deck', () => 
   it('shows the next track of the active set and advances on key press', async () => {
     expect(decodeURIComponent(images.get('next')!)).toContain('Track 2');
     expect(decodeURIComponent(images.get('set')!)).toContain('1/3');
-    sock.send(JSON.stringify({ event: 'keyDown', action: `${P}.next`, context: 'next', device: 'dev', payload: { coordinates: { column: 0, row: 0 }, isInMultiAction: false, settings: {} } }));
-    const until = Date.now() + 5000;
-    while (Date.now() < until && !decodeURIComponent(images.get('next')!).includes('Track 3')) await new Promise((r) => setTimeout(r, 100));
+    await tap('next');
+    await waitFor(() => decodeURIComponent(images.get('next')!).includes('Track 3'));
     expect(decodeURIComponent(images.get('next')!)).toContain('Track 3');
     expect(decodeURIComponent(images.get('set')!)).toContain('2/3');
+  });
+
+  it('draws the new keys', async () => {
+    await waitFor(() => images.has('mix') && images.has('wheel') && images.has('session') && images.has('sets'));
+    expect(decodeURIComponent(images.get('mix')!)).toMatch(/MIX \d\/\d/);
+    expect(decodeURIComponent(images.get('wheel')!)).toContain('KEY NOW');
+    expect(decodeURIComponent(images.get('session')!)).toContain('PLAYED');
+    expect(decodeURIComponent(images.get('sets')!)).toContain('Friday');
+    expect(decodeURIComponent(images.get('timer')!)).toContain('0:00');
+  });
+
+  it('switches mix mode on hold and runs the timer', async () => {
+    const before = decodeURIComponent(images.get('mix')!);
+    await tap('mix', 650);
+    await waitFor(() => decodeURIComponent(images.get('mix')!) !== before);
+    expect(decodeURIComponent(images.get('mix')!)).toContain('Up ↑');
+    await tap('timer');
+    await waitFor(() => decodeURIComponent(images.get('timer')!).includes('SET TIME'));
+    expect(decodeURIComponent(images.get('timer')!)).toContain('SET TIME');
+  });
+
+  it('drives the touch strip from dials', async () => {
+    await waitFor(() => strip('dial-mix').includes('MIX') && strip('dial-set').includes('SET') && strip('dial-bpm').includes('BPM'));
+    expect(strip('dial-mix')).toContain('MIX · BEST MATCH');
+    expect(strip('dial-bpm')).toMatch(/\d+ BPM/);
+    const before = strip('dial-set');
+    sock.send(JSON.stringify({ event: 'dialRotate', action: `${P}.dial-set`, context: 'dial-set', device: 'dev', payload: { controller: 'Encoder', coordinates: { column: 0, row: 0 }, settings: {}, ticks: -1, pressed: false } }));
+    await waitFor(() => strip('dial-set') !== before);
+    expect(strip('dial-set')).toContain('Track 1');
   });
 });
