@@ -42,6 +42,11 @@
     { "name": "gig_prep", "description": "Get a set gig-ready: checks every track and the USB stick, writes a printable set sheet" },
     { "name": "usb_library", "description": "Read the library on a USB stick or SD card and compare it with your laptop" },
     { "name": "library_health", "description": "Duplicates, versions, spelling variants, wrong BPM octave, low bitrate, missing keys and files" },
+    { "name": "find_tracks", "description": "Plain-English search: \"dark techno 124-128, 8A, never played out\"" },
+    { "name": "similar_tracks", "description": "Tracks that sound like this one, from Rekordbox's own audio analysis" },
+    { "name": "check_analysis", "description": "Find tracks Rekordbox probably misanalysed: wrong BPM octave, key disagreements, drifting grids" },
+    { "name": "stems_and_loops", "description": "Saved loops, stem versions (acapellas, instrumentals), stem-friendly sections and mashup ideas" },
+    { "name": "now_playing", "description": "What is playing now, time left and what to play next (live, from Rekordbox's history)" },
     { "name": "query_library", "description": "Advanced read-only SQL over Rekordbox tables" },
     { "name": "edit_library", "description": "Preview changes to playlists, ratings, colours, comments and My Tags" },
     { "name": "apply_library_edit", "description": "Write a previewed change (Rekordbox closed; backed up first)" },
@@ -60,7 +65,13 @@
     { "name": "next-track", "description": "What should I play next?", "arguments": ["track"], "text": "I'm playing ${arguments.track}. Use suggest_next_tracks and plan_transitions to tell me what to play next and where to mix." },
     { "name": "review-last-gig", "description": "Review my last gig", "text": "Review my last DJ set with gig_insights (session last): shape of the night, roughest transitions and better alternatives." },
     { "name": "tidy-library", "description": "Tidy my library", "text": "Run library_health and give me a prioritised cleanup plan with what to do in Rekordbox." },
-    { "name": "dig-crates", "description": "Dig through my crates", "text": "Use smart_crates and gig_insights to find forgotten gems and build a short set from them." }
+    { "name": "dig-crates", "description": "Dig through my crates", "text": "Use smart_crates and gig_insights to find forgotten gems and build a short set from them." },
+    { "name": "prep-gig", "description": "Prep my gig in one guided flow", "arguments": ["when", "slot", "minutes", "venue"], "text": "Prep my ${arguments.when} gig (${arguments.slot}, ${arguments.minutes} minutes, ${arguments.venue}): find_tracks for a pool, build_set, check_analysis deep, plan_transitions, then offer to save and write it to Rekordbox." },
+    { "name": "live-copilot", "description": "Live co-pilot: what's on and what's next", "arguments": ["energy"], "text": "I'm playing live. Call now_playing and answer in two short lines: what's on and time left, then the best next track (energy ${arguments.energy})." },
+    { "name": "fix-analysis", "description": "Fix misanalysed tracks", "arguments": ["playlist"], "text": "Run check_analysis with deep=true (playlist: ${arguments.playlist}) and group the fixes by what to do in Rekordbox." },
+    { "name": "sounds-like", "description": "More like this", "arguments": ["track"], "text": "Call similar_tracks for ${arguments.track} and list the 8 closest, saying how each sounds compared with mine." },
+    { "name": "mashup-ideas", "description": "Mashup and stem ideas", "arguments": ["track"], "text": "Call stems_and_loops for ${arguments.track} and suggest 5 mashups or stem tricks I could play." },
+    { "name": "ask-library", "description": "Ask my library in plain English", "arguments": ["question"], "text": "Call find_tracks with query ${arguments.question} and list the best matches." }
   ],
   "compatibility": {
     "platforms": ["darwin", "win32"],

@@ -121,6 +121,10 @@ const TOOL_ARGS = {
   gig_prep: { trackIds: ['1', '2', '3'] },
   repair_library: { action: 'check' },
   usb_library: {},
+  find_tracks: { query: 'house 118-130, 3+ stars' },
+  similar_tracks: { track: '1', limit: 5 },
+  stems_and_loops: { track: '1' },
+  check_analysis: { limit: 10 },
 };
 /** Tools that change things or need a preview id; covered by packages/mcp/test/edit.e2e.test.ts. */
 const SKIP_TOOLS = new Set(['apply_library_edit', 'undo_library_edit', 'import_rekordbox_xml']);
