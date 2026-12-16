@@ -12,6 +12,7 @@ import { registerAppTool } from '@modelcontextprotocol/ext-apps/server';
 import * as z from 'zod/v4';
 import {
   EditError,
+  explainEditError,
   exportRekordboxXml,
   parseRekordboxXml,
   planXmlImport,
@@ -120,13 +121,15 @@ export function registerEditTools(server: McpServer, deps: EditToolDeps, panelUr
   const write = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false } as const;
   const previewOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const;
 
-  async function guard(fn: () => Promise<ToolResult>): Promise<ToolResult> {
+  /** Runs a write tool; any failure comes back in plain English with a one-click fix for the panel. */
+  async function guard(fn: () => Promise<ToolResult>, fixCtx: { planId?: string; editId?: string } = {}): Promise<ToolResult> {
     try {
       return await fn();
     } catch (e) {
-      if (e instanceof EditError) return fail(e.message);
-      deps.log?.(`edit tool error: ${(e as Error).stack ?? e}`);
-      return fail(`Something went wrong: ${(e as Error).message}. Nothing was changed.`);
+      if (!(e instanceof EditError)) deps.log?.(`edit tool error: ${(e as Error).stack ?? e}`);
+      const problem = explainEditError(e, fixCtx);
+      const text = problem.fix ? `${problem.title} ${problem.fix}` : problem.title;
+      return { ...fail(text), structuredContent: { view: 'problem', problem } };
     }
   }
 
@@ -188,7 +191,7 @@ export function registerEditTools(server: McpServer, deps: EditToolDeps, panelUr
           message: 'Done. Open Rekordbox to see the changes. To revert, call undo_library_edit.',
         };
         return ok(model, { view: 'applied', record: { id: rec.id, summary: rec.summary, changes: rec.changes, appliedAt: rec.appliedAt } });
-      }),
+      }, { planId }),
   );
 
   // ------------------------------------------------------- undo_library_edit
@@ -216,28 +219,32 @@ export function registerEditTools(server: McpServer, deps: EditToolDeps, panelUr
         await (await deps.getLibrary()).refresh();
         const model = { undone: r.undone.map((u) => ({ editId: u.id, summary: u.summary, appliedAt: u.appliedAt })), safetyBackup: r.safetyBackup, message: 'Reverted. Open Rekordbox to see the library as it was.' };
         return ok(model, { view: 'undone', undone: model.undone });
-      }),
+      }, { editId: editId ?? '' }),
   );
 
   // ------------------------------------------------------------ edit_history
-  server.registerTool(
+  registerAppTool(
+    server,
     'edit_history',
     {
       title: 'Library edit history',
-      description: 'Edits made to the Rekordbox library through this extension (newest first), whether each can be undone, where backups are kept, and whether Rekordbox is open (it must be closed to write).',
+      description:
+        'Edits made to the Rekordbox library through this extension (newest first), whether each can be undone, where backups are kept, and whether Rekordbox is open (it must be closed to write). ' +
+        'Shows an undo timeline in the panel where the DJ can roll back to any point with one tap.',
       inputSchema: z.object({ limit: z.number().int().min(1).max(100).optional() }),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      _meta: uiMeta,
     },
     async ({ limit }) =>
       guard(async () => {
         const editor = await deps.getEditor();
         const status = await editor.status();
         const history = (await editor.history()).reverse().slice(0, limit ?? 20);
-        return ok({
-          rekordboxOpen: status.rekordboxRunning,
-          backupsFolder: status.backupsDir,
-          edits: history.map((h) => ({ editId: h.id, appliedAt: h.appliedAt, summary: h.summary, undone: !!h.undoneAt })),
-        });
+        const edits = history.map((h) => ({ editId: h.id, appliedAt: h.appliedAt, summary: h.summary, changes: h.changes.length, undone: !!h.undoneAt, undoneAt: h.undoneAt ?? null }));
+        return ok(
+          { rekordboxOpen: status.rekordboxRunning, backupsFolder: status.backupsDir, edits },
+          { view: 'history', rekordboxOpen: status.rekordboxRunning, edits },
+        );
       }),
   );
 

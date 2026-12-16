@@ -5,6 +5,7 @@
  */
 import { App, applyDocumentTheme, applyHostStyleVariables } from '@modelcontextprotocol/ext-apps';
 import { currentLang, fmtNum, pickLang, setLang, t, tn } from './i18n.js';
+import { applyTheme, bindEase, easeView, initTheme, type EaseHost } from './ease.js';
 
 type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -262,7 +263,7 @@ function viewSetup(d: Any): string {
     <ul class="checks">${checks
       .map((c) => `<li class="${esc(c.status)}"><span class="mark" aria-hidden="true">${MARK[c.status] ?? ''}</span><span class="sr">${esc(t(`status.${c.status}` as 'status.ok'))}: </span><span><b>${esc(c.label)}</b><span class="sub"> ${esc(c.detail)}</span></span></li>`)
       .join('')}</ul>
-    ${d.ok ? '' : `<div class="actions"><button id="recheck">${esc(t('setup.recheck'))}</button></div>`}
+    ${d.ok ? '' : `<div class="actions">${d.problem?.action ? `<button class="primary big-btn" data-fix-tool="${esc(d.problem.action.tool)}" data-fix-args="${esc(JSON.stringify(d.problem.action.args ?? {}))}">${esc(d.problem.action.label)}</button>` : ''}<button id="recheck">${esc(t('setup.recheck'))}</button></div>`}
     <p class="sub foot">${esc(t('setup.foot'))}</p>`;
 }
 
@@ -565,7 +566,7 @@ function render(d: Any, push: boolean): void {
     case 'prep': html = viewPrep(d); break;
     case 'usb': html = viewUsb(d); break;
     case 'setup': html = viewSetup(d); break;
-    default: html = `<p class="sub">${esc(t('nothing'))}</p>`;
+    default: html = easeView(d, easeHost) ?? `<p class="sub">${esc(t('nothing'))}</p>`;
   }
   stopPreview();
   root.innerHTML = html;
@@ -599,6 +600,7 @@ function render(d: Any, push: boolean): void {
     void runAction(btn, t('applied.undoing'), 'undo_library_edit', { editId: btn.dataset.edit });
   });
   bindSet(d);
+  bindEase(d, root, easeHost);
   root.querySelectorAll<HTMLElement>('[data-session]').forEach((el) => {
     const go = (): void => void callAndRender('gig_insights', { session: el.dataset.session! });
     el.addEventListener('click', go);
@@ -693,6 +695,7 @@ function bindSet(d: Any): void {
 }
 
 let current: Any | null = null;
+const easeHost: EaseHost = { app, render: (d, push) => render(d, push), busy, esc };
 
 app.ontoolresult = (result) => {
   const sc = (result as Any).structuredContent;
@@ -707,6 +710,7 @@ function applyLocale(locale: string | undefined): void {
   if (next === currentLang()) return;
   setLang(next);
   document.documentElement.lang = next;
+  applyTheme(document.documentElement.classList.contains('booth') ? 'booth' : 'auto');
   if (current) render(current, false);
 }
 
@@ -717,9 +721,11 @@ app.onhostcontextchanged = (ctx) => {
 };
 
 applyLocale(navigator.language);
+applyTheme('auto');
 root.innerHTML = `<p class="sub">${esc(t('loading'))}</p>`;
 await app.connect();
 const ctx = app.getHostContext();
 applyLocale(ctx?.locale);
 if (ctx?.theme) applyDocumentTheme(ctx.theme);
 if (ctx?.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
+void initTheme(easeHost);

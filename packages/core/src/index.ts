@@ -24,3 +24,6 @@ export * from './curate.js';
 export * from './audio.js';
 export * from './sample.js';
 export * from './update.js';
+export * from './fixes.js';
+export * from './libraries.js';
+export * from './prefs.js';
