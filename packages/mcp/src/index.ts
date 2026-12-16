@@ -3,7 +3,7 @@
  * Everything human-readable goes to stderr; stdout is reserved for MCP.
  */
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
-import { RekordboxLibrary, SharedStore } from '@rekordbox-companion/core';
+import { LibraryEditor, RekordboxLibrary, SharedStore } from '@rekordbox-companion/core';
 import { createServer, defaultPanelLoader } from './server.js';
 
 const log = (msg: string): void => {
@@ -32,6 +32,14 @@ async function getLibrary(): Promise<RekordboxLibrary> {
   return lib;
 }
 
+let editor: LibraryEditor | null = null;
+
+async function getEditor(): Promise<LibraryEditor> {
+  const lib = await getLibrary();
+  if (!editor || editor.location.dbPath !== lib.location.dbPath) editor = new LibraryEditor(lib.location);
+  return editor;
+}
+
 const panelUrl = new URL('./panel.html', import.meta.url);
 const store = new SharedStore();
 
@@ -39,6 +47,7 @@ serveStdio(
   () =>
     createServer({
       getLibrary,
+      getEditor,
       store,
       loadPanel: () => defaultPanelLoader(panelUrl),
       log,

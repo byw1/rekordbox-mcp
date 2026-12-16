@@ -169,6 +169,67 @@ function viewSet(d: Any): string {
     <div class="actions">${d.saved ? `<p class="ok">Saved · on your Stream Deck now · playlist file: <code>${esc(d.saved.playlistFile)}</code></p>` : '<button id="save">Save set for Stream Deck + Rekordbox import</button>'}</div>`;
 }
 
+const AREA_ICON: Record<string, string> = { playlist: '♫', track: '●', tag: '#' };
+
+function changeLine(c: Any): string {
+  const from = c.before !== undefined ? `<span class="was">${esc(c.before)}</span>` : '';
+  const to = c.after !== undefined ? `<span class="now">${esc(c.after)}</span>` : '';
+  return `<li class="chg ${esc(c.area)}"><span class="ico">${AREA_ICON[c.area] ?? '•'}</span><span class="what"><b>${esc(c.action)}</b> · ${esc(c.target)}<span class="diff">${from}${from && to ? ' → ' : ''}${to}</span></span></li>`;
+}
+
+function changeList(changes: Any[]): string {
+  const shown = changes.slice(0, 150);
+  return `<ul class="changes">${shown.map(changeLine).join('')}</ul>${changes.length > shown.length ? `<p class="sub">…and ${changes.length - shown.length} more</p>` : ''}`;
+}
+
+function viewChanges(d: Any): string {
+  const p = d.plan;
+  const n = (p.changes as Any[]).length;
+  return `
+    <header><h1>${esc(d.title ?? 'Preview changes')}</h1><p class="sub">${n} change${n === 1 ? '' : 's'} · nothing written yet</p></header>
+    ${(p.warnings as string[]).map((w) => `<p class="hint">${esc(w)}</p>`).join('')}
+    ${d.unmatched ? `<p class="hint">${d.unmatched} track${d.unmatched === 1 ? ' is' : 's are'} not in your library and will be skipped.</p>` : ''}
+    ${changeList(p.changes)}
+    <div class="actions">${
+      n
+        ? `${p.rekordboxRunning ? '<p class="hint">Rekordbox is open. Close it, then apply.</p>' : ''}<button id="apply" data-plan="${esc(p.id)}">Apply to Rekordbox</button> <span class="sub">A backup is made first; you can undo.</span>`
+        : '<p class="sub">Everything is already that way.</p>'
+    }</div>`;
+}
+
+function viewApplied(d: Any): string {
+  const r = d.record;
+  return `
+    <header><h1>Library updated</h1><p class="sub">${esc(r.summary)} · backed up first</p></header>
+    ${changeList(r.changes)}
+    <div class="actions"><p class="ok">Done. Open Rekordbox to see it.</p><button id="undo" data-edit="${esc(r.id)}">Undo</button></div>`;
+}
+
+function viewUndone(d: Any): string {
+  return `
+    <header><h1>Reverted</h1><p class="sub">Your library is back to how it was before:</p></header>
+    <ul class="changes">${(d.undone as Any[]).map((u) => `<li class="chg"><span class="ico">↶</span><span class="what">${esc(u.summary)}</span></li>`).join('')}</ul>`;
+}
+
+async function runAction(btn: HTMLButtonElement, label: string, name: string, args: Record<string, unknown>): Promise<void> {
+  btn.disabled = true;
+  btn.textContent = label;
+  try {
+    const res = await app.callServerTool({ name, arguments: args });
+    if (res.structuredContent) render(res.structuredContent as Any, false);
+    else {
+      const text = (res.content as Any[] | undefined)?.find((c) => c.type === 'text')?.text ?? 'Something went wrong.';
+      btn.insertAdjacentHTML('afterend', `<p class="hint">${esc(text)}</p>`);
+      btn.disabled = false;
+      btn.textContent = 'Try again';
+    }
+  } catch (e) {
+    btn.insertAdjacentHTML('afterend', `<p class="hint">${esc((e as Error).message)}</p>`);
+    btn.disabled = false;
+    btn.textContent = 'Try again';
+  }
+}
+
 function render(d: Any, push: boolean): void {
   if (push && current) history.push(current);
   current = d;
@@ -178,12 +239,23 @@ function render(d: Any, push: boolean): void {
     case 'tracks': html = viewTracks(d); break;
     case 'track': html = viewTrack(d); break;
     case 'set': html = viewSet(d); break;
+    case 'changes': html = viewChanges(d); break;
+    case 'applied': html = viewApplied(d); break;
+    case 'undone': html = viewUndone(d); break;
     default: html = '<p class="sub">Nothing to show.</p>';
   }
   root.innerHTML = html;
   bindRows();
   bindBack();
   root.querySelectorAll<HTMLElement>('ol.set li[data-id]').forEach((li) => li.addEventListener('click', () => void openTrack(li.dataset.id!)));
+  document.getElementById('apply')?.addEventListener('click', (e) => {
+    const btn = e.currentTarget as HTMLButtonElement;
+    void runAction(btn, 'Writing…', 'apply_library_edit', { planId: btn.dataset.plan });
+  });
+  document.getElementById('undo')?.addEventListener('click', (e) => {
+    const btn = e.currentTarget as HTMLButtonElement;
+    void runAction(btn, 'Undoing…', 'undo_library_edit', { editId: btn.dataset.edit });
+  });
   document.getElementById('save')?.addEventListener('click', async (e) => {
     const btn = e.currentTarget as HTMLButtonElement;
     btn.disabled = true;

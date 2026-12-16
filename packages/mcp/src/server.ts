@@ -6,8 +6,10 @@ import { readFile } from 'node:fs/promises';
 import { McpServer } from '@modelcontextprotocol/server';
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
 import * as z from 'zod/v4';
+import { registerEditTools } from './edit-tools.js';
 import {
   exportM3u8,
+  type LibraryEditor,
   LibraryNotFoundError,
   RekordboxLibrary,
   SharedStore,
@@ -25,6 +27,8 @@ export interface ServerDeps {
   /** Returns the (lazily opened, auto-refreshed) library. */
   getLibrary: () => Promise<RekordboxLibrary>;
   store: SharedStore;
+  /** Returns the library editor (safe writes with backup/undo). Edit tools are only offered when given. */
+  getEditor?: () => Promise<LibraryEditor>;
   /** Loads the bundled panel HTML. */
   loadPanel: () => Promise<string>;
   /** Folder for exported playlists (defaults to ~/Music/Rekordbox Companion). */
@@ -96,8 +100,10 @@ export function createServer(deps: ServerDeps): McpServer {
     {
       capabilities: { tools: {}, resources: {} },
       instructions:
-        "Read-only access to the user's Rekordbox DJ library (tracks, playlists, play history, cues, phrases). " +
-        'Nothing here can change the Rekordbox library. Track ids returned by one tool can be passed to others. ' +
+        "Access to the user's Rekordbox DJ library (tracks, playlists, play history, cues, phrases). " +
+        'Reading tools never change the library. To change it (playlists, ratings, colours, comments, My Tags), call edit_library to preview, show the user the changes, ' +
+        'and only after they agree call apply_library_edit; Rekordbox must be closed, every write is backed up, and undo_library_edit reverts it. ' +
+        'Track ids returned by one tool can be passed to others. ' +
         'Keys are Camelot codes (8A = A minor). Prefer search_tracks filters over query_library; use query_library only for questions the other tools cannot answer.',
       logger: { debug: () => {}, info: () => {}, warn: (...a: unknown[]) => deps.log?.(a.join(' ')), error: (...a: unknown[]) => deps.log?.(a.join(' ')) },
     } as never,
@@ -455,6 +461,8 @@ export function createServer(deps: ServerDeps): McpServer {
         }
       }),
   );
+
+  if (deps.getEditor) registerEditTools(server, { getLibrary: deps.getLibrary, getEditor: deps.getEditor, exportDir: deps.exportDir, log: deps.log }, PANEL_URI);
 
   return server;
 }

@@ -4,8 +4,8 @@
   "name": "rekordbox-companion",
   "display_name": "Rekordbox Companion",
   "version": "0.1.0",
-  "description": "Let Claude search your Rekordbox library, dig through playlists and history, and plan sets that mix. Read-only.",
-  "long_description": "Rekordbox Companion gives Claude fast, read-only access to your Rekordbox 6/7 library on this computer: tracks, keys, BPM, playlists, play history, hot cues and phrases. Ask things like \"find 124–128 BPM tracks that mix with Glue\", \"what did I play last Friday?\" or \"build me a 90-minute warm-up from my House playlist\". Your library is never modified: the extension reads a private in-memory copy. Sets you save appear on the Rekordbox Companion Stream Deck plugin and as a playlist file you can import into Rekordbox. Unofficial; not affiliated with AlphaTheta or Pioneer DJ.",
+  "description": "Let Claude search your Rekordbox library, plan sets that mix, and safely organise playlists, ratings and tags with preview, backup and undo.",
+  "long_description": "Rekordbox Companion gives Claude fast, read-only access to your Rekordbox 6/7 library on this computer: tracks, keys, BPM, playlists, play history, hot cues and phrases. Ask things like \"find 124–128 BPM tracks that mix with Glue\", \"what did I play last Friday?\" or \"build me a 90-minute warm-up from my House playlist\". Reading never changes your library: the extension works from a private in-memory copy. When you ask Claude to change something (playlists, folders, ratings, colours, comments, My Tags), you see a preview first, it only writes while Rekordbox is closed, it makes a verified backup, and you can undo. Playlists can also be exported to and imported from Rekordbox XML. Sets you save appear on the Rekordbox Companion Stream Deck plugin and as a playlist file you can import into Rekordbox. Unofficial; not affiliated with AlphaTheta or Pioneer DJ.",
   "author": { "name": "byw1", "url": "https://github.com/byw1" },
   "repository": { "type": "git", "url": "https://github.com/byw1/rekordbox-mcp" },
   "homepage": "https://github.com/byw1/rekordbox-mcp",
@@ -33,7 +33,13 @@
     { "name": "build_set", "description": "Plan a set that flows; optionally save it for Stream Deck and Rekordbox import" },
     { "name": "saved_sets", "description": "List, show or activate saved sets" },
     { "name": "library_health", "description": "Duplicates, unanalysed tracks, missing keys and files" },
-    { "name": "query_library", "description": "Advanced read-only SQL over Rekordbox tables" }
+    { "name": "query_library", "description": "Advanced read-only SQL over Rekordbox tables" },
+    { "name": "edit_library", "description": "Preview changes to playlists, ratings, colours, comments and My Tags" },
+    { "name": "apply_library_edit", "description": "Write a previewed change (Rekordbox closed; backed up first)" },
+    { "name": "undo_library_edit", "description": "Undo a change" },
+    { "name": "edit_history", "description": "Changes made and backups kept" },
+    { "name": "export_rekordbox_xml", "description": "Export playlists to a rekordbox.xml file" },
+    { "name": "import_rekordbox_xml", "description": "Import playlists from a rekordbox.xml file" }
   ],
   "compatibility": {
     "platforms": ["darwin", "win32"],

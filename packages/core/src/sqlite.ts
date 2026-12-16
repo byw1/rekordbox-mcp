@@ -32,16 +32,16 @@ export class QueryTimeoutError extends Error {
   }
 }
 
-/** An in-memory, read-only SQLite database. */
+/** An in-memory SQLite database (read-only unless opened with `writable`). */
 export class MemoryDatabase {
   private constructor(
     private readonly sqlite3: Sqlite3,
     private readonly db: OoDb,
   ) {}
 
-  static async fromBytes(bytes: Uint8Array): Promise<MemoryDatabase> {
+  static async fromBytes(bytes: Uint8Array, opts: { writable?: boolean } = {}): Promise<MemoryDatabase> {
     const sqlite3 = await getSqlite();
-    const db = new sqlite3.oo1.DB(':memory:', 'r');
+    const db = new sqlite3.oo1.DB(':memory:', opts.writable ? 'c' : 'r');
     const ptr = sqlite3.wasm.allocFromTypedArray(bytes);
     const { capi } = sqlite3;
     const rc = capi.sqlite3_deserialize(
@@ -50,14 +50,29 @@ export class MemoryDatabase {
       ptr,
       bytes.byteLength,
       bytes.byteLength,
-      capi.SQLITE_DESERIALIZE_FREEONCLOSE | capi.SQLITE_DESERIALIZE_READONLY,
+      capi.SQLITE_DESERIALIZE_FREEONCLOSE | (opts.writable ? capi.SQLITE_DESERIALIZE_RESIZEABLE : capi.SQLITE_DESERIALIZE_READONLY),
     );
     if (rc !== 0) {
       db.close();
       throw new Error(`Could not open the library snapshot (sqlite rc=${rc}).`);
     }
-    db.exec('PRAGMA query_only = 1');
+    if (!opts.writable) db.exec('PRAGMA query_only = 1');
     return new MemoryDatabase(sqlite3, db);
+  }
+
+  /** Runs one statement that changes data; returns the number of rows changed. */
+  run(sql: string, params: BindValue[] = []): number {
+    this.db.exec({ sql, bind: (params.length ? params : undefined) as never });
+    return this.db.changes() as number;
+  }
+
+  exec(sql: string): void {
+    this.db.exec(sql);
+  }
+
+  /** The current database image. */
+  export(): Uint8Array {
+    return this.sqlite3.capi.sqlite3_js_db_export(this.db.pointer!) as Uint8Array;
   }
 
   all<T = Row>(sql: string, params: BindValue[] = []): T[] {

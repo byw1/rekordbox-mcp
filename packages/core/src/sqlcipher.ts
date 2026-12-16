@@ -11,7 +11,7 @@
  * iterations, AES-256-CBC per page, and an 80-byte reserved tail per page
  * (16-byte IV + 64-byte HMAC-SHA512). Page 1 starts with the 16-byte KDF salt.
  */
-import { createDecipheriv, createHmac, pbkdf2Sync, timingSafeEqual } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHmac, pbkdf2Sync, randomBytes, timingSafeEqual } from 'node:crypto';
 import { inflateSync } from 'node:zlib';
 
 const SQLITE_HEADER = Buffer.from('SQLite format 3\0', 'latin1');
@@ -187,6 +187,10 @@ export interface DecryptResult {
   pageCount: number;
   /** Number of pages taken from the WAL (changes Rekordbox hasn't checkpointed yet). */
   walPages: number;
+  /** KDF salt of the source file (needed to re-encrypt with the same key). */
+  salt: Buffer;
+  /** Original header bytes 18/19 (file format write/read version; 2 = WAL mode). */
+  fileFormat: [number, number];
 }
 
 /**
@@ -235,11 +239,60 @@ export function decryptDatabase(
 
   // Present the image as a plain rollback-journal database so it can be opened
   // from memory: file format read/write versions 1 = legacy, 2 = WAL.
+  const fileFormat: [number, number] = [out[18]!, out[19]!];
   out[18] = 1;
   out[19] = 1;
   // Make the in-header page count authoritative.
   out.writeUInt32BE(pageCount, 28);
   out.writeUInt32BE(out.readUInt32BE(24), 92);
 
-  return { bytes: new Uint8Array(out.buffer, out.byteOffset, out.length), pageSize, pageCount, walPages };
+  return { bytes: new Uint8Array(out.buffer, out.byteOffset, out.length), pageSize, pageCount, walPages, salt, fileFormat };
+}
+
+/**
+ * Encrypts a plain SQLite image (as produced by `decryptDatabase` and then
+ * edited) back into Rekordbox's SQLCipher 4 format with the given salt, so the
+ * result opens in Rekordbox with the same passphrase. Fresh random IVs are used
+ * for every page. The plain image must keep 80 reserved bytes per page (it does
+ * when it came from `decryptDatabase`). Input is not modified.
+ */
+export function encryptDatabase(
+  plain: Uint8Array,
+  salt: Buffer,
+  opts: { fileFormat?: [number, number]; passphrase?: string } = {},
+): Buffer {
+  const pageSize = DEFAULT_PAGE_SIZE;
+  const src = Buffer.from(plain.buffer, plain.byteOffset, plain.byteLength);
+  if (src.length % pageSize !== 0) throw new DecryptError('Database image is not a whole number of pages.');
+  if (!src.subarray(0, 16).equals(SQLITE_HEADER)) throw new DecryptError('Not a plain SQLite image.');
+  if (src[20] !== RESERVE) throw new DecryptError('Database image lost its encryption reserve; refusing to write it.');
+  if (salt.length !== SALT_LEN) throw new DecryptError('Bad salt.');
+  const keys = deriveKeys(opts.passphrase ?? rekordboxPassphrase(), salt);
+  const pageCount = src.length / pageSize;
+  const out = Buffer.alloc(src.length);
+  const encEnd = pageSize - RESERVE;
+  for (let pgno = 1; pgno <= pageCount; pgno++) {
+    const base = (pgno - 1) * pageSize;
+    const page = Buffer.from(src.subarray(base, base + pageSize));
+    const off = pgno === 1 ? SALT_LEN : 0;
+    if (pgno === 1 && opts.fileFormat) {
+      page[18] = opts.fileFormat[0];
+      page[19] = opts.fileFormat[1];
+    }
+    const iv = randomBytes(IV_LEN);
+    const c = createCipheriv('aes-256-cbc', keys.key, iv);
+    c.setAutoPadding(false);
+    const enc = Buffer.concat([c.update(page.subarray(off, encEnd)), c.final()]);
+    const dst = out.subarray(base, base + pageSize);
+    if (pgno === 1) salt.copy(dst, 0);
+    enc.copy(dst, off);
+    iv.copy(dst, encEnd);
+    const h = createHmac('sha512', keys.hmacKey);
+    h.update(dst.subarray(off, encEnd + IV_LEN));
+    const pn = Buffer.alloc(4);
+    pn.writeUInt32LE(pgno);
+    h.update(pn);
+    h.digest().copy(dst, encEnd + IV_LEN);
+  }
+  return out;
 }

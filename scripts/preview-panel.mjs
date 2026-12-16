@@ -33,6 +33,13 @@ const results = {
   track: await call('get_track', { track: '1' }),
   set: await call('build_set', { seed: '1', length: 8, name: 'Friday warm-up', bpmEnd: 126 }),
 };
+results.changes = await call('edit_library', { changes: [
+  { op: 'createPlaylist', name: 'Sunday Sunset', trackIds: ['1', '2', '3', '4'] },
+  { op: 'renamePlaylist', playlist: 'Bangers', name: 'Big Bangers' },
+  { op: 'setRating', trackIds: ['2', '3'], rating: 4 },
+  { op: 'addMyTag', trackIds: ['2'], tag: 'Warm up' },
+] });
+results.applied = await call('apply_library_edit', { planId: JSON.parse(results.changes.content[0].text).planId });
 await client.close();
 
 const panel = readFileSync(join(root, 'packages/mcp/dist/bundle/server/panel.html'), 'utf8');

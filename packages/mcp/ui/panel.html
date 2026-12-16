@@ -66,6 +66,14 @@ ol.set .chip { margin: 0; }
 .sparklabels { display: flex; justify-content: space-between; color: var(--muted); font-size: 11.5px; margin-top: -4px; }
 button { font: inherit; border: 1px solid var(--line); background: transparent; color: var(--fg); padding: 7px 12px; border-radius: var(--radius); cursor: pointer; }
 button:hover { border-color: var(--accent); }
+ul.changes { list-style: none; margin: 8px 0; padding: 0; }
+.chg { display: flex; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+.chg .ico { width: 14px; text-align: center; color: var(--accent); flex: none; }
+.chg .what { min-width: 0; overflow-wrap: anywhere; }
+.chg .diff { display: block; font-size: 12.5px; color: var(--muted); }
+.chg .was { text-decoration: line-through; opacity: .75; }
+.chg .now { color: var(--fg); }
+#apply { background: var(--accent); color: #fff; border-color: transparent; font-weight: 600; }
 #save { background: var(--accent); color: #fff; border-color: transparent; font-weight: 600; }
 button.back { padding: 3px 8px; font-size: 12px; margin-bottom: 8px; }
 .actions { margin-top: 14px; }

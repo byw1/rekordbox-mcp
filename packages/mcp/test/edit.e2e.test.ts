@@ -1,0 +1,107 @@
+/**
+ * End-to-end for the write tools: runs the built extension over stdio against
+ * a temporary copy of the encrypted test library.
+ */
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Client } from '@modelcontextprotocol/client';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+const ROOT = join(import.meta.dirname, '..', '..', '..');
+const SERVER = join(ROOT, 'packages', 'mcp', 'dist', 'bundle', 'server', 'index.mjs');
+const FIX = join(ROOT, 'packages', 'core', 'test', 'fixtures', 'small', 'master.db');
+
+type Res = { content: Array<{ type: string; text?: string }>; structuredContent?: Record<string, unknown>; isError?: boolean };
+
+describe.skipIf(!existsSync(SERVER))('write tools over stdio', () => {
+  let client: Client;
+  const home = mkdtempSync(join(tmpdir(), 'rbc-home-'));
+  const lib = join(home, 'lib');
+  const music = join(home, 'Music');
+
+  beforeAll(async () => {
+    mkdirSync(lib, { recursive: true });
+    copyFileSync(FIX, join(lib, 'master.db'));
+    client = new Client({ name: 'e2e-edit', version: '1.0.0' });
+    const transport = new StdioClientTransport({
+      command: process.execPath,
+      args: [SERVER],
+      env: { ...process.env, RBC_LIBRARY_PATH: lib, HOME: home, USERPROFILE: home, APPDATA: home, XDG_DATA_HOME: join(home, 'data') } as Record<string, string>,
+      stderr: 'pipe',
+    });
+    await client.connect(transport);
+  });
+
+  afterAll(async () => {
+    await client?.close();
+  });
+
+  const call = async (name: string, args: Record<string, unknown> = {}): Promise<Res> => (await client.callTool({ name, arguments: args })) as unknown as Res;
+  const json = (r: Res): any => JSON.parse(r.content[0]!.text!); // eslint-disable-line @typescript-eslint/no-explicit-any
+
+  it('offers the write tools with honest hints', async () => {
+    const { tools } = await client.listTools();
+    const t = (n: string) => tools.find((x) => x.name === n)!;
+    expect(t('edit_library').annotations?.readOnlyHint).toBe(true);
+    expect(t('apply_library_edit').annotations?.destructiveHint).toBe(true);
+    expect(t('undo_library_edit').annotations?.destructiveHint).toBe(true);
+    expect(t('export_rekordbox_xml')).toBeTruthy();
+    expect(t('import_rekordbox_xml')).toBeTruthy();
+  });
+
+  it('previews, applies and undoes a change set', async () => {
+    const before = readFileSync(join(lib, 'master.db'));
+    const prev = await call('edit_library', {
+      changes: [
+        { op: 'createPlaylist', name: 'Claude Picks', trackIds: ['1', '2'] },
+        { op: 'setComment', trackIds: ['2'], comment: 'from Claude' },
+      ],
+    });
+    expect(prev.isError).toBeFalsy();
+    expect(prev.structuredContent?.view).toBe('changes');
+    const plan = json(prev);
+    expect(plan.changes.length).toBe(3);
+    expect(readFileSync(join(lib, 'master.db')).equals(before)).toBe(true);
+
+    const applied = await call('apply_library_edit', { planId: plan.planId });
+    expect(applied.isError).toBeFalsy();
+    expect(json(applied).applied).toBe(true);
+    const pl = json(await call('get_playlist', { playlist: 'Claude Picks' }));
+    expect(pl.tracks.map((t: { id: string }) => t.id)).toEqual(['1', '2']);
+
+    const hist = json(await call('edit_history'));
+    expect(hist.edits[0]).toMatchObject({ undone: false });
+    const undo = await call('undo_library_edit');
+    expect(undo.isError).toBeFalsy();
+    expect(readFileSync(join(lib, 'master.db')).equals(before)).toBe(true);
+    expect((await call('get_playlist', { playlist: 'Claude Picks' })).isError).toBe(true);
+  });
+
+  it('explains bad edits without changing anything', async () => {
+    const r = await call('edit_library', { changes: [{ op: 'addTracks', playlist: 'No Such Playlist', trackIds: ['1'] }] });
+    expect(r.isError).toBe(true);
+    expect(r.content[0]!.text).toMatch(/No playlist matches/);
+    expect((await call('apply_library_edit', { planId: 'nope' })).isError).toBe(true);
+  });
+
+  it('exports Rekordbox XML and imports it back as a new folder', async () => {
+    const ex = json(await call('export_rekordbox_xml', { playlists: ['Friday Warmup'], fileName: 'warmup' }));
+    expect(ex.file).toBe(join(music, 'Rekordbox Companion', 'warmup.xml'));
+    expect(ex.playlists).toBe(1);
+    const xml = readFileSync(ex.file, 'utf8');
+    expect(xml).toContain('<DJ_PLAYLISTS Version="1.0.0">');
+    const copy = join(home, 'copy.xml');
+    writeFileSync(copy, xml);
+    const imp = await call('import_rekordbox_xml', { path: copy, folderName: 'Restored' });
+    expect(imp.isError).toBeFalsy();
+    const j = json(imp);
+    expect(j.matchedTracks).toBe(4);
+    expect(j.notInLibrary).toBe(0);
+    await call('apply_library_edit', { planId: j.planId });
+    const tree = json(await call('list_playlists'));
+    const restored = tree.find((p: { name: string }) => p.name === 'Restored');
+    expect(restored.children.map((c: { name: string }) => c.name)).toEqual(['Friday Warmup']);
+  });
+});

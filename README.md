@@ -3,7 +3,7 @@
 <h1 align="center">Rekordbox Companion</h1>
 
 <p align="center">Talk to your Rekordbox library in Claude, and keep your next track on your Stream Deck.<br>
-Fast, read-only, and set up in about a minute. No terminal, no Python, no keys to download.</p>
+Fast, safe, and set up in about a minute. No terminal, no Python, no keys to download.</p>
 
 ---
 
@@ -17,6 +17,8 @@ Fast, read-only, and set up in about a minute. No terminal, no Python, no keys t
 - "Build me a 12-track warm-up from my House playlist that ends around 126 BPM, and save it."
 - "Show me *Glue*." (you get the waveform, phrases like intro and chorus, and your hot cues)
 - "Find duplicates and tracks I never analysed."
+- "Make a playlist called *Sunday Sunset* from those, rate them 4 stars and tag them *Warm up*." (you see exactly what will change first, and can undo it)
+- "Export my Gigs folder as Rekordbox XML." / "Import the playlists from this rekordbox.xml."
 
 **On your Stream Deck**, four keys:
 
@@ -45,17 +47,23 @@ Then ask Claude: *"What's in my Rekordbox library?"*
 
 ## Safe by design
 
-- **Your Rekordbox library is never modified.** Both apps read the library file, decrypt a private copy in memory, and work from that. There is no code path that writes to Rekordbox's files.
-- It works while Rekordbox is open, and picks up changes a few seconds after Rekordbox saves them.
+- **Reading never changes anything.** Both apps decrypt a private copy of the library in memory and work from that. It works while Rekordbox is open and picks up changes a few seconds after Rekordbox saves.
+- **Changes are previewed, confirmed, backed up and undoable.** When you ask Claude to change your library (playlists, folders, track order, ratings, colours, comments, My Tags):
+  1. Claude shows a preview in the chat of exactly what will change. Nothing is written yet.
+  2. You confirm (the **Apply** button, or Claude's confirmation prompt).
+  3. It only writes while Rekordbox is **closed**, and only if the library is still exactly what was previewed.
+  4. It first saves a verified backup of your library, then writes a re-encrypted copy, checks it reads back correctly, and swaps it in atomically.
+  5. "Undo that" (or the **Undo** button) puts the backup back. Backups live in the Rekordbox Companion folder (`backups/`); the last 30 are kept.
+- **Rekordbox XML export is always safe**: it writes a separate `rekordbox.xml` file (to `Music/Rekordbox Companion`) that you can open in Rekordbox under Preferences → Advanced → Database → rekordbox xml, even while Rekordbox is running.
 - Everything runs on your computer. Nothing is uploaded anywhere.
-- The only files it writes are its own: saved sets (in a "Rekordbox Companion" folder in your app data) and playlist files you can import into Rekordbox (File → Import → Import Playlist), saved to `Music/Rekordbox Companion`.
 
 ## How it works
 
 ```
                  ┌──────────────────────────────┐
-  master.db ───▶ │  core (TypeScript)           │
-  (read only)    │  • SQLCipher decrypt in JS   │
+  master.db ◀──▶ │  core (TypeScript)           │
+  (writes only   │  • SQLCipher decrypt in JS   │
+   via editor)   │                              │
   ANLZ files ──▶ │  • SQLite in WebAssembly     │
                  │  • in-memory track index     │
                  └──────┬───────────────┬───────┘
@@ -69,6 +77,7 @@ Then ask Claude: *"What's in my Rekordbox library?"*
 - **No native code.** Decryption uses Node's built-in crypto, and SQLite runs as WebAssembly, so one build works on every Mac and PC, inside Claude's and Stream Deck's own Node runtimes.
 - **Fast.** A 30,000-track library loads in under a second, and searches take about 1–2 ms.
 - **Tools:** `library_overview`, `search_tracks`, `get_track`, `list_playlists`, `get_playlist`, `play_history`, `suggest_next_tracks`, `build_set`, `saved_sets`, `library_health` and `query_library` (read-only SQL for anything else).
+- **Write tools:** `edit_library` (preview a batch of changes), `apply_library_edit`, `undo_library_edit`, `edit_history`, `export_rekordbox_xml` and `import_rekordbox_xml`. Writes re-encrypt the library with the same SQLCipher 4 settings Rekordbox uses, bump Rekordbox's change counters (USN) and keep `masterPlaylists6.xml` in step, the same way pyrekordbox does.
 
 ## Develop
 
@@ -85,7 +94,7 @@ Test fixtures are regenerated with `python3 scripts/make_fixtures.py <pyrekordbo
 ## Roadmap
 
 - Smart playlist contents
-- Write support, done carefully: staged changes you approve in the chat panel, applied only while Rekordbox is closed, with an automatic backup and undo
+- Editing hot cues and memory cues (needs the analysis files updated too)
 - Stream Deck + dials (scroll suggestions, nudge set position)
 - Listing in the Elgato Marketplace and Claude's plugin directory
 
