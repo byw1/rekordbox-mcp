@@ -3,8 +3,8 @@
  * Everything human-readable goes to stderr; stdout is reserved for MCP.
  */
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
-import { LibraryEditor, RekordboxLibrary, SharedStore } from '@rekordbox-companion/core';
-import { createServer, defaultPanelLoader } from './server.js';
+import { checkForUpdate, LibraryEditor, RekordboxLibrary, SharedStore } from '@rekordbox-companion/core';
+import { createServer, defaultPanelLoader, VERSION } from './server.js';
 
 const log = (msg: string): void => {
   process.stderr.write(`[rekordbox-companion] ${msg}\n`);
@@ -43,6 +43,11 @@ async function getEditor(): Promise<LibraryEditor> {
   return editor;
 }
 
+// Optional setting "Check for updates" (on by default). Claude passes "false" when unticked.
+const updateSetting = (process.env.RBC_UPDATE_CHECK ?? '').trim().toLowerCase();
+const updatesOn = updateSetting !== 'false' && updateSetting !== '0';
+const checkUpdate = updatesOn ? () => checkForUpdate({ current: VERSION }) : undefined;
+
 const panelUrl = new URL('./panel.html', import.meta.url);
 const store = new SharedStore();
 
@@ -53,6 +58,7 @@ serveStdio(
       getEditor,
       store,
       libraryPath,
+      checkUpdate,
       loadPanel: () => defaultPanelLoader(panelUrl),
       log,
     }),

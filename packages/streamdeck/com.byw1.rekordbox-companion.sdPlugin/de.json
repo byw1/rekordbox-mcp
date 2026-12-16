@@ -1,0 +1,95 @@
+{
+  "Name": "Rekordbox Companion",
+  "Description": "Deine Rekordbox-Bibliothek auf dem Stream Deck: was du gerade gespielt hast, was als Nächstes passt (nach Energie oder Tonart), ein Camelot-Rad, Set-Timer, Session-Statistiken und Sets, die du mit Claude geplant hast. Die Stream Deck +-Regler blättern durch Vorschläge, durch dein Set und finden Tracks nach BPM. Nur lesend: verändert deine Bibliothek nie. Inoffiziell.",
+  "com.byw1.rekordbox-companion.now": {
+    "Name": "Zuletzt gespielt",
+    "Tooltip": "Der letzte Track in deinem Rekordbox-Verlauf: BPM, Tonart und Titel. Drücken zum Aktualisieren."
+  },
+  "com.byw1.rekordbox-companion.next": {
+    "Name": "Als Nächstes",
+    "Tooltip": "Nächster Track deines aktiven Sets oder der beste Mix nach deinem letzten Track. Drücken, um weiterzugehen."
+  },
+  "com.byw1.rekordbox-companion.prev": {
+    "Name": "Zurück",
+    "Tooltip": "Einen Track in deinem aktiven Set zurück."
+  },
+  "com.byw1.rekordbox-companion.set": {
+    "Name": "Set-Fortschritt",
+    "Tooltip": "Wo du im Set bist und wie viele Minuten bleiben. Halten, um das Set neu zu starten."
+  },
+  "com.byw1.rekordbox-companion.mix": {
+    "Name": "Mix-Vorschlag",
+    "Tooltip": "Der beste Track für den nächsten Mix. Wähle einen Modus (bester Treffer, mehr/weniger Energie, gleiche Tonart, Tonart-Boost) und optional eine Playlist. Tippen für den nächsten Vorschlag, halten zum Moduswechsel."
+  },
+  "com.byw1.rekordbox-companion.wheel": {
+    "Name": "Tonartrad",
+    "Tooltip": "Camelot-Rad rund um die zuletzt gespielte Tonart, mit den Tonarten, die gut passen."
+  },
+  "com.byw1.rekordbox-companion.timer": {
+    "Name": "Set-Timer",
+    "Tooltip": "Stoppuhr für dein Set. Tippen zum Starten oder Pausieren, halten zum Zurücksetzen."
+  },
+  "com.byw1.rekordbox-companion.session": {
+    "Name": "Session-Statistik",
+    "Tooltip": "Der heutige Verlauf: gespielte Tracks, BPM-Verlauf und wie viele Mixe in der Tonart waren. Tippen wechselt die Ansicht."
+  },
+  "com.byw1.rekordbox-companion.sets": {
+    "Name": "Set-Auswahl",
+    "Tooltip": "Blättere durch die Sets, die du in Claude gespeichert hast. Tippen für das nächste, halten zum Laden."
+  },
+  "com.byw1.rekordbox-companion.dial-mix": {
+    "Name": "Mix-Regler",
+    "Tooltip": "Stream Deck +: durch Mix-Vorschläge für den zuletzt gespielten Track blättern.",
+    "Encoder": {
+      "TriggerDescription": {
+        "Rotate": "Vorschläge durchblättern",
+        "Push": "Modus wechseln",
+        "Touch": "Zurück zum Anfang"
+      }
+    }
+  },
+  "com.byw1.rekordbox-companion.dial-set": {
+    "Name": "Set-Regler",
+    "Tooltip": "Stream Deck +: durch dein aktives Set gehen.",
+    "Encoder": {
+      "TriggerDescription": {
+        "Rotate": "Durchs Set gehen",
+        "Push": "Mit letztem Track abgleichen",
+        "Touch": "Abgleichen",
+        "LongTouch": "Set neu starten"
+      }
+    }
+  },
+  "com.byw1.rekordbox-companion.dial-bpm": {
+    "Name": "BPM-Finder",
+    "Tooltip": "Stream Deck +: BPM einstellen und passende Tracks sehen, optional in der Tonart deines letzten Tracks.",
+    "Encoder": {
+      "TriggerDescription": {
+        "Rotate": "BPM ändern",
+        "Push": "Tonart fixieren",
+        "Touch": "Nächstes Ergebnis",
+        "LongTouch": "BPM zurücksetzen"
+      }
+    }
+  },
+  "Localization": {},
+  "com.byw1.rekordbox-companion.clock": {
+    "Name": "Track-Uhr",
+    "Tooltip": "Countdown bis zum Ende des laufenden Tracks laut Verlauf. Gelb, wenn der Mix naht, rot blinkend, wenn er fällig ist. Halten zum Abgleichen."
+  },
+  "com.byw1.rekordbox-companion.ask": {
+    "Name": "Claude fragen",
+    "Tooltip": "Öffnet Claude mit deinem Lieblings-Prompt, ausgefüllt mit dem laufenden Track."
+  },
+  "com.byw1.rekordbox-companion.dial-timeline": {
+    "Name": "Set-Zeitleiste",
+    "Tooltip": "Stream Deck +: dein ganzes Set als Energiebalken auf dem Touchstrip, mit Position und Mix-Zeitpunkt.",
+    "Encoder": {
+      "TriggerDescription": {
+        "Rotate": "Cursor bewegen",
+        "Push": "Zum Cursor springen",
+        "Touch": "Zurück zu jetzt"
+      }
+    }
+  }
+}

@@ -19,7 +19,7 @@
     "mcp_config": {
       "command": "node",
       "args": ["${__dirname}/server/index.mjs"],
-      "env": { "RBC_LIBRARY_PATH": "${user_config.library_path}" }
+      "env": { "RBC_LIBRARY_PATH": "${user_config.library_path}", "RBC_UPDATE_CHECK": "${user_config.update_check}" }
     }
   },
   "tools": [
@@ -61,6 +61,13 @@
       "type": "directory",
       "title": "Rekordbox library folder (optional)",
       "description": "Leave empty to find it automatically. Only set this if your library lives somewhere unusual.",
+      "required": false
+    },
+    "update_check": {
+      "type": "boolean",
+      "title": "Check for updates",
+      "description": "Once a day, ask GitHub whether a newer version exists and tell you in the setup checklist. Sends nothing about you or your library.",
+      "default": true,
       "required": false
     }
   }

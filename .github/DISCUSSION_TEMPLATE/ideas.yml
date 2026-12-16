@@ -1,0 +1,32 @@
+title: "[Idea] "
+labels: ["idea"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea! Ideas with the most 👍 go on the roadmap.
+  - type: textarea
+    id: moment
+    attributes:
+      label: When would you use it?
+      description: Describe the moment in your prep or gig where this would help.
+      placeholder: "Two days before a wedding gig I always…"
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should happen?
+      placeholder: "I ask Claude … and it …  /  I press a key and it shows …"
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where?
+      multiple: true
+      options:
+        - Claude
+        - Stream Deck
+        - Both
+        - Not sure

@@ -33,27 +33,72 @@ export function camelotHue(code: string | null | undefined): number | null {
   return m ? ((Number(m[1]) - 1) * 30 + 90) % 360 : null;
 }
 
-/** Splits text into at most `lines` lines of about `width` characters. */
+// Full-width characters (Japanese, Chinese, Korean) take about two Latin widths.
+const WIDE = /[\u1100-\u115f\u2e80-\u303e\u3041-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]/;
+
+/** Display width in Latin-character units. */
+export function textWidth(s: string): number {
+  let w = 0;
+  for (const ch of s) w += WIDE.test(ch) ? 2 : 1;
+  return w;
+}
+
+function cut(s: string, width: number): string {
+  let out = '';
+  for (const ch of s) {
+    if (textWidth(out + ch) > width - 1) break;
+    out += ch;
+  }
+  return out.trimEnd() + '…';
+}
+
+/**
+ * Splits text into at most `lines` lines of about `width` Latin characters.
+ * Breaks at spaces, and between any two full-width characters (CJK has no spaces).
+ */
 export function wrap(text: string, width: number, lines: number): string[] {
-  const words = text.trim().split(/\s+/).filter(Boolean);
+  // Tokens are Latin runs or single wide characters; `space` marks the start of a word.
+  const tokens: Array<{ s: string; space: boolean }> = [];
+  for (const word of text.trim().split(/\s+/).filter(Boolean)) {
+    let run = '';
+    let space = true;
+    const push = (x: string): void => {
+      tokens.push({ s: x, space });
+      space = false;
+    };
+    for (const ch of word) {
+      if (WIDE.test(ch)) {
+        if (run) push(run);
+        run = '';
+        push(ch);
+      } else run += ch;
+    }
+    if (run) push(run);
+  }
   const out: string[] = [];
   let cur = '';
-  for (const w of words) {
-    const next = cur ? `${cur} ${w}` : w;
-    if (next.length <= width) cur = next;
-    else {
-      if (cur) out.push(cur);
-      cur = w;
-      if (out.length === lines) break;
+  let used = 0;
+  for (const tok of tokens) {
+    const next = cur + (cur && tok.space ? ' ' : '') + tok.s;
+    if (!cur || textWidth(next) <= width) {
+      cur = next;
+    } else {
+      out.push(cur);
+      if (out.length === lines) {
+        cur = '';
+        break;
+      }
+      cur = tok.s;
     }
+    used++;
   }
   if (cur && out.length < lines) out.push(cur);
-  const joined = out.join(' ');
-  if (out.length && joined.length < text.trim().length) {
-    const last = out[out.length - 1]!;
-    out[out.length - 1] = (last.length > width - 1 ? last.slice(0, width - 1) : last) + '…';
+  const fitted = out.map((l) => (textWidth(l) > width ? cut(l, width) : l));
+  if (used < tokens.length && fitted.length) {
+    const last = fitted[fitted.length - 1]!;
+    if (!last.endsWith('…')) fitted[fitted.length - 1] = textWidth(last) > width - 1 ? cut(last, width) : last + '…';
   }
-  return out.map((l) => (l.length > width ? l.slice(0, width - 1) + '…' : l));
+  return fitted;
 }
 
 export function renderKey(face: KeyFace): string {
@@ -68,18 +113,18 @@ export function renderKey(face: KeyFace): string {
   if (face.badge) parts.push(`<text x="134" y="22" font-size="12" font-weight="700" text-anchor="end" fill="${accent}">${esc(face.badge)}</text>`);
   if (face.big) {
     const size = face.big.length > 4 ? 30 : 38; // keep clear of the key chip
-    parts.push(`<text x="10" y="62" font-size="${size}" font-weight="800" fill="${face.muted ? '#5a5e66' : '#ffffff'}">${esc(face.big)}</text>`);
+    parts.push(`<text x="10" y="62" font-size="${size}" font-weight="800" fill="${face.muted ? '#80858f' : '#ffffff'}">${esc(face.big)}</text>`);
   }
   // Key chip sits beside the big number, or on its own line when there is none.
   const chipX = face.big ? 94 : 10;
   if (face.camelot) {
-    parts.push(`<rect x="${chipX}" y="34" width="42" height="28" rx="14" fill="${accent}"/>`);
+    parts.push(`<rect x="${chipX}" y="34" width="42" height="28" rx="14" fill="${chipFill(hue)}"/>`);
     parts.push(`<text x="${chipX + 21}" y="54" font-size="16" font-weight="800" text-anchor="middle" fill="#0b0b0e">${esc(face.camelot)}</text>`);
   }
   const titleLines = face.title ? wrap(face.title, 15, face.sub ? 2 : 3) : [];
   let y = face.big || face.camelot ? 88 : 52;
   for (const line of titleLines) {
-    parts.push(`<text x="10" y="${y}" font-size="17" font-weight="700" fill="${face.muted ? '#5a5e66' : '#ffffff'}">${esc(line)}</text>`);
+    parts.push(`<text x="10" y="${y}" font-size="17" font-weight="700" fill="${face.muted ? '#80858f' : '#ffffff'}">${esc(line)}</text>`);
     y += 20;
   }
   if (face.sub) {
@@ -90,6 +135,11 @@ export function renderKey(face: KeyFace): string {
     parts.push(`<rect x="10" y="134" width="124" height="4" rx="2" fill="#2a2a31"/><rect x="10" y="134" width="${w}" height="4" rx="2" fill="${accent}"/>`);
   }
   return svgUrl(144, 144, parts);
+}
+
+/** Key-chip fill: light enough that the dark key text reaches 4.5:1 contrast on every Camelot colour. */
+export function chipFill(hue: number | null): string {
+  return hue === null ? '#ff7a5c' : `hsl(${hue} 75% 70%)`;
 }
 
 const FONT = `-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif`;
@@ -135,7 +185,7 @@ export function renderWheel(camelot: string | null, label = 'Key'): string {
     }
   }
   parts.push(`<circle cx="${cx}" cy="${cy}" r="22" fill="#121216"/>`);
-  parts.push(`<text x="${cx}" y="${cy + 7}" font-size="${camelot && camelot.length > 2 ? 18 : 21}" font-weight="800" text-anchor="middle" fill="${m ? '#fff' : '#5a5e66'}">${esc(camelot ?? '–')}</text>`);
+  parts.push(`<text x="${cx}" y="${cy + 7}" font-size="${camelot && camelot.length > 2 ? 18 : 21}" font-weight="800" text-anchor="middle" fill="${m ? '#fff' : '#80858f'}">${esc(camelot ?? '–')}</text>`);
   parts.push(`<text x="8" y="16" font-size="12" font-weight="700" letter-spacing="1" fill="#8a8f98">${esc(label.toUpperCase())}</text>`);
   return svgUrl(144, 144, parts);
 }
@@ -162,10 +212,10 @@ export function renderStrip(f: StripFace): string {
   if (hue !== null) parts.push(`<rect width="200" height="100" fill="hsl(${hue} 70% 45%)" opacity="0.18"/>`);
   parts.push(`<text x="8" y="16" font-size="11" font-weight="700" letter-spacing="1" fill="#8a8f98">${esc(f.label.toUpperCase())}</text>`);
   if (f.index) parts.push(`<text x="192" y="16" font-size="11" font-weight="700" text-anchor="end" fill="#8a8f98">${esc(f.index)}</text>`);
-  const fg = f.muted ? '#5a5e66' : '#ffffff';
+  const fg = f.muted ? '#80858f' : '#ffffff';
   if (f.bpm) parts.push(`<text x="8" y="47" font-size="26" font-weight="800" fill="${fg}">${esc(f.bpm)}</text>`);
   if (f.camelot) {
-    parts.push(`<rect x="${f.bpm ? 70 : 8}" y="26" width="40" height="24" rx="12" fill="${accent}"/>`);
+    parts.push(`<rect x="${f.bpm ? 70 : 8}" y="26" width="40" height="24" rx="12" fill="${chipFill(hue)}"/>`);
     parts.push(`<text x="${f.bpm ? 90 : 28}" y="43" font-size="14" font-weight="800" text-anchor="middle" fill="#0b0b0e">${esc(f.camelot)}</text>`);
   }
   const top = f.bpm || f.camelot ? 70 : 44;

@@ -20,10 +20,11 @@ import {
   type PublicTrack,
   type Track,
   type SearchQuery,
+  type UpdateInfo,
 } from '@rekordbox-companion/core';
 
 export const PANEL_URI = 'ui://rekordbox-companion/panel.html';
-const VERSION = '0.1.0';
+export const VERSION = '0.1.0';
 
 export interface ServerDeps {
   /** Returns the (lazily opened, auto-refreshed) library. */
@@ -38,6 +39,8 @@ export interface ServerDeps {
   /** The library location override from settings, if any (for setup diagnostics). */
   libraryPath?: string | null;
   log?: (msg: string) => void;
+  /** Optional "is there a newer version?" check (off when not given). */
+  checkUpdate?: () => Promise<UpdateInfo | null>;
 }
 
 type ToolResult = {
@@ -123,6 +126,14 @@ export function createServer(deps: ServerDeps): McpServer {
     }
   }
 
+  async function safeUpdate(): Promise<UpdateInfo | null> {
+    try {
+      return (await deps.checkUpdate?.()) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
   function resolveTrack(lib: RekordboxLibrary, ref: string): Track | undefined {
     return lib.track(ref) ?? lib.findTrack(ref);
   }
@@ -151,8 +162,14 @@ export function createServer(deps: ServerDeps): McpServer {
         const stats = lib.stats();
         const recent = lib.histories().slice(0, 5);
         const playlists = lib.playlistList().filter((p) => p.kind !== 'folder').sort((a, b) => b.trackCount - a.trackCount).slice(0, 10);
-        const model = { ...stats, recentSessions: recent, biggestPlaylists: playlists.map((p) => ({ id: p.id, name: p.name, tracks: p.trackCount })) };
-        return ok(model, { view: 'overview', stats, recent, playlists });
+        const update = await safeUpdate();
+        const model = {
+          ...stats,
+          recentSessions: recent,
+          biggestPlaylists: playlists.map((p) => ({ id: p.id, name: p.name, tracks: p.trackCount })),
+          ...(update?.available ? { updateAvailable: `Rekordbox Companion ${update.latest} is available (you have ${update.current}). Download: ${update.url}` } : {}),
+        };
+        return ok(model, { view: 'overview', stats, recent, playlists, update: update?.available ? update : null });
       }),
   );
 
@@ -367,7 +384,15 @@ export function createServer(deps: ServerDeps): McpServer {
         // diagnoseSetup explains why
       }
       const report = await diagnoseSetup({ library: lib, path: deps.libraryPath ?? null, companionDir: deps.store.dir });
-      return ok(reportText(report), { view: 'setup', ...report });
+      const update = await safeUpdate();
+      if (update) {
+        report.checks.push(
+          update.available
+            ? { id: 'update', label: 'Updates', status: 'warn', detail: `Version ${update.latest} is available (you have ${update.current}). Download it from ${update.url}` }
+            : { id: 'update', label: 'Updates', status: 'ok', detail: `Up to date (${update.current})` },
+        );
+      }
+      return ok(reportText(report), { view: 'setup', ...report, update });
     },
   );
 

@@ -13,10 +13,13 @@ function run(cmd: string, args: string[]): Promise<string> {
  * (`rekordbox`, `rekordbox.exe`) but not helpers like `rekordboxAgent`.
  */
 export async function isRekordboxRunning(): Promise<boolean> {
-  if (platform() === 'win32') {
-    const out = await run('tasklist', ['/FO', 'CSV', '/NH']);
-    return out.split(/\r?\n/).some((l) => /^"rekordbox\.exe"/i.test(l));
-  }
-  const out = await run('ps', ['-A', '-o', 'comm=']);
+  const os = platform();
+  const out = os === 'win32' ? await run('tasklist', ['/FO', 'CSV', '/NH']) : await run('ps', ['-A', '-o', 'comm=']);
+  return processListHasRekordbox(out, os);
+}
+
+/** Looks for the Rekordbox app in `tasklist /FO CSV /NH` (Windows) or `ps -A -o comm=` output. */
+export function processListHasRekordbox(out: string, os: NodeJS.Platform): boolean {
+  if (os === 'win32') return out.split(/\r?\n/).some((l) => /^"rekordbox\.exe"/i.test(l));
   return out.split('\n').some((l) => /(^|\/)rekordbox$/i.test(l.trim()));
 }

@@ -18,7 +18,8 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "icons": "python3 scripts/make_icons.py",
-    "fixtures": "python3 scripts/make_fixtures.py"
+    "fixtures": "python3 scripts/make_fixtures.py",
+    "demo": "node scripts/make-demo.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

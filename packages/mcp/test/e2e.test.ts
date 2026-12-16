@@ -25,7 +25,7 @@ describe.skipIf(!existsSync(SERVER))('built MCP server over stdio', () => {
     const transport = new StdioClientTransport({
       command: process.execPath,
       args: [SERVER],
-      env: { ...process.env, RBC_LIBRARY_PATH: LIB, HOME: home, USERPROFILE: home, APPDATA: home } as Record<string, string>,
+      env: { ...process.env, RBC_LIBRARY_PATH: LIB, HOME: home, USERPROFILE: home, APPDATA: home, RBC_NO_UPDATE_CHECK: '1' } as Record<string, string>,
       stderr: 'pipe',
     });
     transport.stderr?.on('data', (d) => stderr.push(String(d)));
@@ -53,7 +53,7 @@ describe.skipIf(!existsSync(SERVER))('built MCP server over stdio', () => {
     const r = await client.readResource({ uri: 'ui://rekordbox-companion/panel.html' });
     const c = r.contents[0] as { mimeType: string; text: string };
     expect(c.mimeType).toBe('text/html;profile=mcp-app');
-    expect(c.text).toContain('<div id="root">');
+    expect(c.text).toContain('<main id="root"');
     expect(c.text.length).toBeGreaterThan(10_000);
   });
 

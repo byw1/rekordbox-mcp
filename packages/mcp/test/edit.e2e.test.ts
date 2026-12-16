@@ -28,7 +28,7 @@ describe.skipIf(!existsSync(SERVER))('write tools over stdio', () => {
     const transport = new StdioClientTransport({
       command: process.execPath,
       args: [SERVER],
-      env: { ...process.env, RBC_LIBRARY_PATH: lib, HOME: home, USERPROFILE: home, APPDATA: home, XDG_DATA_HOME: join(home, 'data') } as Record<string, string>,
+      env: { ...process.env, RBC_LIBRARY_PATH: lib, HOME: home, USERPROFILE: home, APPDATA: home, XDG_DATA_HOME: join(home, 'data'), RBC_NO_UPDATE_CHECK: '1' } as Record<string, string>,
       stderr: 'pipe',
     });
     await client.connect(transport);

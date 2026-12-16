@@ -1,0 +1,95 @@
+{
+  "Name": "Rekordbox Companion",
+  "Description": "Rekordbox のライブラリを Stream Deck に。直前にかけた曲、次につなぐ曲（エネルギーやキーで）、Camelot キーホイール、セットタイマー、セッションの統計、Claude で組んだセットを表示します。Stream Deck + のダイヤルで候補の切り替え、セットの移動、BPM での曲探しができます。読み取り専用で、ライブラリは変更しません。非公式。",
+  "com.byw1.rekordbox-companion.now": {
+    "Name": "直前の曲",
+    "Tooltip": "Rekordbox の履歴の最後の曲（BPM・キー・タイトル）。押すと更新します。"
+  },
+  "com.byw1.rekordbox-companion.next": {
+    "Name": "次の曲",
+    "Tooltip": "アクティブなセットの次の曲、または直前の曲に最も合う曲。押すと次へ進みます。"
+  },
+  "com.byw1.rekordbox-companion.prev": {
+    "Name": "戻る",
+    "Tooltip": "アクティブなセットで1曲戻ります。"
+  },
+  "com.byw1.rekordbox-companion.set": {
+    "Name": "セットの進行",
+    "Tooltip": "セットのどこにいるかと残り時間。長押しでセットを最初から。"
+  },
+  "com.byw1.rekordbox-companion.mix": {
+    "Name": "ミックス候補",
+    "Tooltip": "次につなぐのに最適な曲。モード（ベスト、エネルギー上げ/下げ、同じキー、キーブースト）とプレイリストを選べます。タップで次の候補、長押しでモード切替。"
+  },
+  "com.byw1.rekordbox-companion.wheel": {
+    "Name": "キーホイール",
+    "Tooltip": "直前の曲のキーを中心に、相性のよいキーを光らせた Camelot ホイール。"
+  },
+  "com.byw1.rekordbox-companion.timer": {
+    "Name": "セットタイマー",
+    "Tooltip": "セット用のストップウォッチ。タップで開始/一時停止、長押しでリセット。"
+  },
+  "com.byw1.rekordbox-companion.session": {
+    "Name": "セッション統計",
+    "Tooltip": "今夜の履歴：再生した曲数、BPM の推移、キーが合ったミックスの割合。タップで表示を切り替え。"
+  },
+  "com.byw1.rekordbox-companion.sets": {
+    "Name": "セット選択",
+    "Tooltip": "Claude で保存したセットを切り替えます。タップで次のセット、長押しで読み込み。"
+  },
+  "com.byw1.rekordbox-companion.dial-mix": {
+    "Name": "ミックスダイヤル",
+    "Tooltip": "Stream Deck +：直前の曲に合うミックス候補を切り替えます。",
+    "Encoder": {
+      "TriggerDescription": {
+        "Rotate": "候補を切り替え",
+        "Push": "モード変更",
+        "Touch": "先頭に戻る"
+      }
+    }
+  },
+  "com.byw1.rekordbox-companion.dial-set": {
+    "Name": "セットダイヤル",
+    "Tooltip": "Stream Deck +：アクティブなセットを移動します。",
+    "Encoder": {
+      "TriggerDescription": {
+        "Rotate": "セットを移動",
+        "Push": "直前の曲に合わせる",
+        "Touch": "同期",
+        "LongTouch": "セットを最初から"
+      }
+    }
+  },
+  "com.byw1.rekordbox-companion.dial-bpm": {
+    "Name": "BPM ファインダー",
+    "Tooltip": "Stream Deck +：BPM を選んで合う曲を表示。直前の曲とキーを合わせることもできます。",
+    "Encoder": {
+      "TriggerDescription": {
+        "Rotate": "BPM を変更",
+        "Push": "キーを固定",
+        "Touch": "次の結果",
+        "LongTouch": "BPM をリセット"
+      }
+    }
+  },
+  "Localization": {},
+  "com.byw1.rekordbox-companion.clock": {
+    "Name": "曲タイマー",
+    "Tooltip": "履歴から再生中の曲の終わりまでをカウントダウン。ミックスが近づくと黄色、時間になると赤く点滅。長押しで同期。"
+  },
+  "com.byw1.rekordbox-companion.ask": {
+    "Name": "Claudeに質問",
+    "Tooltip": "お気に入りのプロンプトに今の曲を差し込んで Claude を開きます。"
+  },
+  "com.byw1.rekordbox-companion.dial-timeline": {
+    "Name": "セットのタイムライン",
+    "Tooltip": "Stream Deck +：セット全体をエネルギーのバーでタッチストリップに表示し、現在位置とミックスのタイミングを示します。",
+    "Encoder": {
+      "TriggerDescription": {
+        "Rotate": "カーソル移動",
+        "Push": "カーソルへジャンプ",
+        "Touch": "現在に戻る"
+      }
+    }
+  }
+}
