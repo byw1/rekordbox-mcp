@@ -19,6 +19,15 @@ Fast, safe, and set up in about a minute. No terminal, no Python, no keys to dow
 - "Find duplicates and tracks I never analysed."
 - "Make a playlist called *Sunday Sunset* from those, rate them 4 stars and tag them *Warm up*." (you see exactly what will change first, and can undo it)
 - "Export my Gigs folder as Rekordbox XML." / "Import the playlists from this rekordbox.xml."
+- "Plan a 90-minute peak-time set that builds to 130 BPM. Skip anything I played at my last two gigs." (you get an energy curve you can drag to reorder)
+- "Make me a set shaped like my last gig, but with different tracks."
+- "How should I mix these two?" (exact mix-out point, where to cue, how many bars to blend, and a technique for the key change)
+- "What do my past gigs say about how I play?" (signature transitions, go-to tracks, favourites you've forgotten)
+- "Show me my crates." (fresh unplayed tracks, forgotten gems, peak-time weapons, warm-up selectors, genre × BPM clusters)
+
+Claude also gets ready-made workflows: **Plan a gig**, **What should I play next?**, **Review my last gig**, **Tidy my library** and **Dig through my crates**.
+
+**How the smarts work:** every track gets an energy level from 1 to 10. If you tag energy yourself (a My Tag like "Peak time", or "Energy 7" in the comment, as Mixed In Key writes it), that wins; otherwise it's estimated from genre and BPM. Sets are planned with a beam search that follows an energy curve while keeping every mix harmonic and in tempo, and gives a bonus to transitions you've actually played before in your Rekordbox history.
 
 **On your Stream Deck**, four keys:
 
@@ -78,7 +87,9 @@ or a plain-English fix if something's off (drive not plugged in, Rekordbox never
 
 - **No native code.** Decryption uses Node's built-in crypto, and SQLite runs as WebAssembly, so one build works on every Mac and PC, inside Claude's and Stream Deck's own Node runtimes.
 - **Fast.** A 30,000-track library loads in under a second, and searches take about 1–2 ms.
-- **Tools:** `check_setup`, `library_overview`, `search_tracks`, `get_track`, `list_playlists`, `get_playlist`, `play_history`, `suggest_next_tracks`, `build_set`, `saved_sets`, `library_health` and `query_library` (read-only SQL for anything else).
+- **Tools:** `check_setup`, `library_overview`, `search_tracks`, `get_track`, `list_playlists`, `get_playlist`, `play_history`, `suggest_next_tracks`, `build_set` (energy-curve set planner), `plan_transitions` (phrase-aware mix points), `gig_insights`, `smart_crates`, `saved_sets`, `library_health` and `query_library` (read-only SQL for anything else).
+- **Prompts:** `plan-gig`, `next-track`, `review-last-gig`, `tidy-library`, `dig-crates`.
+- **DJ brain:** `packages/core/src/dj.ts` (energy, transition scoring, set planning, duplicates, cleanup, crates). Plans a 3-hour set from a 30,000-track library in about a second.
 - **Write tools:** `edit_library` (preview a batch of changes), `apply_library_edit`, `undo_library_edit`, `edit_history`, `export_rekordbox_xml` and `import_rekordbox_xml`. Writes re-encrypt the library with the same SQLCipher 4 settings Rekordbox uses, bump Rekordbox's change counters (USN) and keep `masterPlaylists6.xml` in step, the same way pyrekordbox does.
 
 ## Develop

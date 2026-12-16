@@ -43,7 +43,7 @@ describe.skipIf(!existsSync(SERVER))('built MCP server over stdio', () => {
   it('lists the tools with UI metadata and read-only hints', async () => {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name).sort();
-    expect(names).toEqual(expect.arrayContaining(['build_set', 'check_setup', 'get_playlist', 'get_track', 'library_health', 'library_overview', 'list_playlists', 'play_history', 'query_library', 'saved_sets', 'search_tracks', 'suggest_next_tracks']));
+    expect(names).toEqual(expect.arrayContaining(['build_set', 'check_setup', 'get_playlist', 'get_track', 'gig_insights', 'library_health', 'library_overview', 'list_playlists', 'plan_transitions', 'play_history', 'query_library', 'saved_sets', 'search_tracks', 'smart_crates', 'suggest_next_tracks']));
     const get = tools.find((t) => t.name === 'get_track')!;
     expect((get._meta as any)?.ui?.resourceUri).toBe('ui://rekordbox-companion/panel.html'); // eslint-disable-line @typescript-eslint/no-explicit-any
     expect(get.annotations?.readOnlyHint).toBe(true);
@@ -116,11 +116,52 @@ describe.skipIf(!existsSync(SERVER))('built MCP server over stdio', () => {
   });
 
   it('library_health and query_library', async () => {
-    expect(json(await call('library_health')).duplicates.length).toBeGreaterThan(0);
+    const h = json(await call('library_health'));
+    expect(h.duplicates.length + h.versions.length).toBeGreaterThan(0);
+    expect(h.versions.some((v: { song: string }) => v.song.includes('Glue'))).toBe(true);
+    expect(Array.isArray(h.fixes)).toBe(true);
     const q = json(await call('query_library', { sql: 'SELECT COUNT(*) AS n FROM djmdContent WHERE rb_local_deleted = 0' }));
     expect(q.rows[0][0]).toBe(399);
     const bad = await call('query_library', { sql: 'DELETE FROM djmdContent' });
     expect(bad.isError).toBe(true);
+  });
+
+  it('energy-curve sets, like a past gig, and reorder by trackIds', async () => {
+    const r = await call('build_set', { durationMin: 45, shape: 'warmup', avoidRecentGigs: 1 });
+    const j = json(r);
+    expect(j.tracks.length).toBeGreaterThan(5);
+    expect(j.fit).toBeGreaterThan(0);
+    expect(j.tracks.some((t: { id: string }) => ['7', '8', '4'].includes(t.id))).toBe(false);
+    expect((r.structuredContent?.steps as unknown[]).length).toBe(j.tracks.length);
+    const like = json(await call('build_set', { like: 'last', genre: '' }));
+    expect(like.basedOn.date).toBe('2024-12-01');
+    const ids = j.tracks.map((t: { id: string }) => t.id).reverse();
+    const re = json(await call('build_set', { trackIds: ids }));
+    expect(re.tracks.map((t: { id: string }) => t.id)).toEqual(ids);
+  });
+
+  it('plan_transitions, gig_insights, smart_crates', async () => {
+    const p = json(await call('plan_transitions', { from: '1', to: '3' }));
+    expect(p.transitions).toHaveLength(1);
+    expect(p.transitions[0].blendBars).toBeGreaterThan(0);
+    expect(p.transitions[0].technique).toBeTruthy();
+    const g = await call('gig_insights');
+    expect(json(g).totalSessions).toBe(2);
+    expect(g.structuredContent?.view).toBe('gigs');
+    const one = json(await call('gig_insights', { session: 'last' }));
+    expect(one.tracks).toHaveLength(3);
+    const c = json(await call('smart_crates'));
+    expect(c.crates.length).toBeGreaterThan(0);
+    const crate = json(await call('smart_crates', { crate: c.crates[0].id, save: true }));
+    expect(crate.tracks.length).toBeGreaterThan(0);
+    expect(crate.playlistFile).toMatch(/\.m3u8$/);
+  });
+
+  it('serves workflow prompts', async () => {
+    const { prompts } = await client.listPrompts();
+    expect(prompts.map((p) => p.name).sort()).toEqual(['dig-crates', 'next-track', 'plan-gig', 'review-last-gig', 'tidy-library']);
+    const p = await client.getPrompt({ name: 'plan-gig', arguments: { slot: 'warm-up', minutes: '90' } });
+    expect(JSON.stringify(p.messages)).toContain('build_set');
   });
 
   it('friendly error for unknown things', async () => {

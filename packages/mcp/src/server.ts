@@ -7,21 +7,19 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
 import * as z from 'zod/v4';
 import { registerEditTools } from './edit-tools.js';
+import { registerDjTools } from './dj-tools.js';
 import {
   diagnoseSetup,
   explainError,
-  exportM3u8,
   type LibraryEditor,
-  LibraryNotFoundError,
   problemText,
   reportText,
   RekordboxLibrary,
   SharedStore,
   toPublic,
-  toSetTrack,
   type PublicTrack,
-  type SearchQuery,
   type Track,
+  type SearchQuery,
 } from '@rekordbox-companion/core';
 
 export const PANEL_URI = 'ui://rekordbox-companion/panel.html';
@@ -54,10 +52,6 @@ function fmtDuration(sec: number): string {
   const m = Math.floor((s % 3600) / 60);
   const r = s % 60;
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}` : `${m}:${String(r).padStart(2, '0')}`;
-}
-
-function fmtBpm(b: number): string {
-  return Number.isInteger(b) ? String(b) : b.toFixed(1);
 }
 
 /** Compact track shape for lists, to keep responses small. */
@@ -104,13 +98,16 @@ export function createServer(deps: ServerDeps): McpServer {
   const server = new McpServer(
     { name: 'rekordbox-companion', version: VERSION },
     {
-      capabilities: { tools: {}, resources: {} },
+      capabilities: { tools: {}, resources: {}, prompts: {} },
       instructions:
         "Access to the user's Rekordbox DJ library (tracks, playlists, play history, cues, phrases). " +
         'Reading tools never change the library. To change it (playlists, ratings, colours, comments, My Tags), call edit_library to preview, show the user the changes, ' +
         'and only after they agree call apply_library_edit; Rekordbox must be closed, every write is backed up, and undo_library_edit reverts it. ' +
         'Track ids returned by one tool can be passed to others. ' +
-        'Keys are Camelot codes (8A = A minor). If a tool says the library could not be found or opened, or the user asks whether setup worked, call check_setup and relay its "what to do" in plain words. Prefer search_tracks filters over query_library; use query_library only for questions the other tools cannot answer.',
+        'Keys are Camelot codes (8A = A minor). Energy is 1–10 (from the DJ\'s own Energy tags when present, otherwise estimated from genre and BPM). ' +
+        'For sets use build_set (energy-curve planning), then plan_transitions for exact mix points. gig_insights learns from past gigs; smart_crates and library_health help dig and tidy. ' +
+        'If a tool says the library could not be found or opened, or the user asks whether setup worked, call check_setup and relay its "what to do" in plain words. ' +
+        'Prefer search_tracks filters over query_library; use query_library only for questions the other tools cannot answer.',
       logger: { debug: () => {}, info: () => {}, warn: (...a: unknown[]) => deps.log?.(a.join(' ')), error: (...a: unknown[]) => deps.log?.(a.join(' ')) },
     } as never,
   );
@@ -301,102 +298,6 @@ export function createServer(deps: ServerDeps): McpServer {
       }),
   );
 
-  // --------------------------------------------------------- suggest_next_tracks
-  registerAppTool(
-    server,
-    'suggest_next_tracks',
-    {
-      title: 'What to play next',
-      description: 'Ranks tracks that mix well after a given track: harmonic key moves (Camelot), tempo within a pitch range (half/double time aware), rating and genre.',
-      inputSchema: z.object({
-        track: trackRef,
-        limit: z.number().min(1).max(50).optional(),
-        maxTempoShiftPct: z.number().min(0).max(16).optional().describe('Max pitch change in %, default 6'),
-        energy: z.enum(['up', 'down', 'same']).optional(),
-        playlist: z.string().optional().describe('Only suggest from this playlist (id or name)'),
-      }),
-      annotations: readOnly,
-      _meta: uiMeta,
-    },
-    async ({ track, limit, maxTempoShiftPct, energy, playlist }) =>
-      withLibrary((lib) => {
-        const t = resolveTrack(lib, track);
-        if (!t) return fail(`No track matches "${track}".`);
-        let pool: Track[] | undefined;
-        if (playlist) {
-          const p = lib.findPlaylist(playlist);
-          if (!p) return fail(`No playlist matches "${playlist}".`);
-          pool = lib.playlistTracks(p.id);
-        }
-        const s = lib.suggestNext(t.id, { limit: limit ?? 10, maxTempoShiftPct, energy, pool });
-        return ok(
-          { from: brief(toPublic(t)), suggestions: s.map((x) => ({ ...brief(x.track), score: x.score, why: x.reason })) },
-          { view: 'tracks', title: `After ${t.artist ? `${t.artist} – ` : ''}${t.title}`, total: s.length, tracks: s.map((x) => x.track), reasons: Object.fromEntries(s.map((x) => [x.track.id, `${x.keyMove ?? 'key ?'} key · ${x.tempoShiftPct}% pitch`])) },
-        );
-      }),
-  );
-
-  // ------------------------------------------------------------------ build_set
-  registerAppTool(
-    server,
-    'build_set',
-    {
-      title: 'Build a DJ set',
-      description:
-        'Plans an ordered set that flows harmonically and in tempo, starting from a seed track. Optionally draw only from a playlist and steer the BPM toward a target. ' +
-        'With save=true the set is saved for the Stream Deck plugin and as a playlist file the user can import into Rekordbox (File → Import → Playlist). ' +
-        'Pass explicit trackIds instead of a seed to save a set you curated yourself.',
-      inputSchema: z.object({
-        name: z.string().optional().describe('Name for the set'),
-        seed: z.string().optional().describe('First track (id or "Artist - Title")'),
-        length: z.number().min(2).max(60).optional().describe('Number of tracks, default 12'),
-        playlist: z.string().optional().describe('Only use tracks from this playlist'),
-        bpmEnd: z.number().optional().describe('Steer toward this BPM by the end'),
-        maxTempoShiftPct: z.number().min(0).max(16).optional(),
-        trackIds: z.array(z.string()).optional().describe('Use exactly these tracks in this order'),
-        save: z.boolean().optional().describe('Save for Stream Deck and export an importable playlist file'),
-      }),
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-      _meta: uiMeta,
-    },
-    async (args) =>
-      withLibrary(async (lib) => {
-        let tracks: Track[];
-        if (args.trackIds?.length) {
-          tracks = args.trackIds.map((id) => lib.track(id)).filter((t): t is Track => !!t);
-          if (!tracks.length) return fail('None of those track ids exist.');
-        } else {
-          if (!args.seed) return fail('Give a seed track (or a list of trackIds).');
-          const seed = resolveTrack(lib, args.seed);
-          if (!seed) return fail(`No track matches "${args.seed}".`);
-          let poolIds: string[] | undefined;
-          if (args.playlist) {
-            const p = lib.findPlaylist(args.playlist);
-            if (!p) return fail(`No playlist matches "${args.playlist}".`);
-            poolIds = lib.playlistTracks(p.id).map((t) => t.id);
-          }
-          tracks = lib.planSet({ seedId: seed.id, length: args.length ?? 12, poolIds, bpmEnd: args.bpmEnd, maxTempoShiftPct: args.maxTempoShiftPct });
-        }
-        const pub = tracks.map(toPublic);
-        const name = args.name ?? `Set ${new Date().toISOString().slice(0, 10)}`;
-        let saved: { id: string; playlistFile: string } | undefined;
-        if (args.save) {
-          const set = await deps.store.saveSet(name, pub.map(toSetTrack));
-          await deps.store.setActive(set.id, 0);
-          const file = await exportM3u8(set, deps.exportDir);
-          saved = { id: set.id, playlistFile: file };
-        }
-        const transitions = pub.slice(1).map((t, i) => {
-          const prev = pub[i]!;
-          return `${prev.camelot ?? '?'} → ${t.camelot ?? '?'} · ${fmtBpm(prev.bpm)} → ${fmtBpm(t.bpm)} BPM`;
-        });
-        return ok(
-          { name, summary: summarise(pub), tracks: pub.map(brief), transitions, saved, note: saved ? 'Saved. It is now the active set on the Stream Deck. To get it into Rekordbox: File → Import → Import Playlist and pick the playlistFile.' : 'Not saved. Call again with save=true to keep it.' },
-          { view: 'set', name, tracks: pub, transitions, saved: saved ?? null, summary: summarise(pub) },
-        );
-      }),
-  );
-
   // ------------------------------------------------------------------ saved_sets
   server.registerTool(
     'saved_sets',
@@ -422,28 +323,6 @@ export function createServer(deps: ServerDeps): McpServer {
       }
       return ok(set);
     },
-  );
-
-  // -------------------------------------------------------------- library_health
-  server.registerTool(
-    'library_health',
-    {
-      title: 'Library health check',
-      description: 'Housekeeping report: likely duplicates, unanalysed tracks, tracks without key or genre, unrated, never played, not in any playlist. checkFiles=true also finds missing audio files (slower).',
-      inputSchema: z.object({ checkFiles: z.boolean().optional(), limit: z.number().min(1).max(200).optional() }),
-      annotations: readOnly,
-    },
-    async ({ checkFiles, limit }) =>
-      withLibrary(async (lib) => {
-        const h = await lib.health({ checkFiles, limit: limit ?? 25 });
-        return ok({
-          ...h,
-          missingFiles: h.missingFiles?.map(brief) ?? 'not checked (pass checkFiles=true)',
-          duplicates: h.duplicates.map((d) => ({ artist: d.artist, title: d.title, copies: d.tracks.map((t) => ({ id: t.id, path: t.path, bitrate: t.bitrate, plays: t.playCount })) })),
-          unanalysed: h.unanalysed.map(brief),
-          noKey: h.noKey.map(brief),
-        });
-      }),
   );
 
   // --------------------------------------------------------------- query_library
@@ -492,6 +371,7 @@ export function createServer(deps: ServerDeps): McpServer {
     },
   );
 
+  registerDjTools(server, { withLibrary, ok, fail, brief, resolveTrack, uiMeta, store: deps.store, exportDir: deps.exportDir });
   if (deps.getEditor) registerEditTools(server, { getLibrary: deps.getLibrary, getEditor: deps.getEditor, exportDir: deps.exportDir, log: deps.log }, PANEL_URI);
 
   return server;

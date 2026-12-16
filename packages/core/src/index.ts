@@ -9,5 +9,6 @@ export * from './edits.js';
 export * from './editor.js';
 export * from './rbxml.js';
 export { isRekordboxRunning } from './process.js';
+export * from './dj.js';
 export * from './problems.js';
 export * from './diagnose.js';
