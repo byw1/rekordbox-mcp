@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rekordbox Companion: your Rekordbox library in Claude and on Stream Deck</title>
+<meta name="description" content="Ask Claude about your Rekordbox library, plan sets that mix, and see your next track on your Stream Deck. Read-only, free, set up in a minute. No terminal.">
+<meta property="og:title" content="Rekordbox Companion">
+<meta property="og:description" content="Your Rekordbox library in Claude and on your Stream Deck. Read-only, set up in a minute.">
+<meta property="og:image" content="img/panel-set-dark.png">
+<link rel="icon" href="img/icon.png">
+<style>
+  :root { --bg: #141413; --panel: #1f1f1d; --fg: #f3f1ea; --muted: #a7a39a; --line: #34332f; --accent: #ff5a36; --ok: #2fbf71; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  a { color: inherit; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+  nav { display: flex; justify-content: space-between; align-items: center; padding: 20px 0; font-size: 15px; }
+  nav .brand { display: flex; gap: 10px; align-items: center; font-weight: 650; text-decoration: none; }
+  nav .brand img { width: 32px; height: 32px; border-radius: 8px; }
+  nav .links a { color: var(--muted); text-decoration: none; margin-left: 20px; }
+  nav .links a:hover { color: var(--fg); }
+  .hero { display: grid; grid-template-columns: 1.05fr 1fr; gap: 48px; align-items: center; padding: 48px 0 72px; }
+  h1 { font-size: clamp(36px, 5vw, 56px); line-height: 1.05; letter-spacing: -.025em; margin: 0 0 18px; }
+  h1 em { font-style: normal; color: var(--accent); }
+  .lede { color: var(--muted); font-size: 19px; margin: 0 0 28px; max-width: 34em; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn { display: inline-flex; flex-direction: column; padding: 14px 20px; border-radius: 12px; text-decoration: none; border: 1px solid var(--line); background: var(--panel); min-width: 230px; transition: transform .1s, border-color .1s; }
+  .btn:hover { transform: translateY(-1px); border-color: var(--accent); }
+  .btn b { font-size: 17px; }
+  .btn span { color: var(--muted); font-size: 13.5px; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary span { color: rgba(255,255,255,.85); }
+  .fine { color: var(--muted); font-size: 14px; margin-top: 16px; }
+  .shot { border-radius: 14px; border: 1px solid var(--line); background: #262624; width: 100%; display: block; box-shadow: 0 30px 80px rgba(0,0,0,.45); }
+  section { padding: 72px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: 32px; letter-spacing: -.015em; margin: 0 0 10px; }
+  .sub { color: var(--muted); margin: 0 0 36px; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; counter-reset: step; }
+  .step { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+  .step::before { counter-increment: step; content: counter(step); display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; margin-bottom: 14px; }
+  .step h3 { margin: 0 0 6px; font-size: 19px; }
+  .step p { margin: 0; color: var(--muted); font-size: 15.5px; }
+  .step .ok { color: var(--ok); font-weight: 600; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; }
+  .asks { list-style: none; padding: 0; margin: 0; }
+  .asks li { padding: 12px 16px; margin-bottom: 10px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
+  .asks li::before { content: "“"; color: var(--accent); font-weight: 700; margin-right: 2px; }
+  .asks li::after { content: "”"; color: var(--accent); font-weight: 700; }
+  .trust { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .trust div { padding: 18px; border-radius: 12px; border: 1px solid var(--line); }
+  .trust b { display: block; margin-bottom: 4px; }
+  .trust span { color: var(--muted); font-size: 15px; }
+  details { border-bottom: 1px solid var(--line); padding: 14px 0; }
+  summary { cursor: pointer; font-weight: 600; }
+  details p { color: var(--muted); margin: 10px 0 0; }
+  code { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font-size: 14px; }
+  footer { padding: 40px 0 60px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); }
+  @media (max-width: 820px) { .hero, .grid2 { grid-template-columns: 1fr; } .steps, .trust { grid-template-columns: 1fr; } nav .links { display: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="brand" href="./"><img src="img/icon.png" alt="">Rekordbox Companion</a>
+    <div class="links"><a href="#setup">Set up</a><a href="#help">Help</a><a href="https://github.com/byw1/rekordbox-mcp">GitHub</a></div>
+  </nav>
+
+  <div class="hero">
+    <div>
+      <h1>Talk to your <em>Rekordbox</em> library.</h1>
+      <p class="lede">Ask Claude what mixes after the track you're playing, what you played last Friday, or to build a 90‑minute warm‑up from your crates. Your next track shows up on your Stream Deck.</p>
+      <div class="buttons">
+        <a class="btn primary" id="dl-claude" href="https://github.com/byw1/rekordbox-mcp/releases/latest/download/Rekordbox-Companion.mcpb"><b>Download for Claude</b><span>Claude desktop app · Mac &amp; Windows</span></a>
+        <a class="btn" id="dl-deck" href="https://github.com/byw1/rekordbox-mcp/releases/latest/download/com.byw1.rekordbox-companion.streamDeckPlugin"><b>Download for Stream Deck</b><span>Stream Deck app 7.1+ · Mac &amp; Windows</span></a>
+      </div>
+      <p class="fine">Free. Works with Rekordbox 6 and 7. No terminal, no Python, no accounts.</p>
+    </div>
+    <img class="shot" src="img/panel-set-dark.png" alt="A planned DJ set shown inside Claude: tracks with keys, BPM and transitions">
+  </div>
+</div>
+
+<section id="setup"><div class="wrap">
+  <h2>Set up in about a minute</h2>
+  <p class="sub">It finds your Rekordbox library by itself. There's nothing to type.</p>
+  <div class="steps">
+    <div class="step"><h3>Download</h3><p>Click the button for the app you use, Claude or Stream Deck (or both). Your browser saves one small file.</p></div>
+    <div class="step"><h3>Double‑click it</h3><p><b>Claude</b> opens and shows an <b>Install</b> button: click it. <b>Stream Deck</b> installs the plugin straight away: drag the Rekordbox Companion keys onto your deck.</p></div>
+    <div class="step"><h3>Ask</h3><p>In Claude, type <i>“Check my Rekordbox setup.”</i> You'll see <span class="ok">✓ Library connected · 12,431 tracks</span>. If anything's off, it tells you exactly what to do.</p></div>
+  </div>
+</div></section>
+
+<section><div class="wrap grid2">
+  <div>
+    <h2>Things to ask</h2>
+    <p class="sub">Answers come with a little panel right in the chat: waveforms, cues, keys and BPM.</p>
+    <ul class="asks">
+      <li>What mixes well after Bicep – Glue?</li>
+      <li>What did I play at my last gig?</li>
+      <li>Build me a 12‑track warm‑up from my House playlist that ends around 126 BPM, and save it.</li>
+      <li>Find duplicates and tracks I never analysed.</li>
+    </ul>
+  </div>
+  <img class="shot" src="img/panel-track-dark.png" alt="A track inside Claude with its waveform, phrases and hot cues">
+</div></section>
+
+<section><div class="wrap grid2">
+  <img class="shot" src="img/streamdeck-keys.png" alt="Stream Deck keys showing the last played track, the next track and set progress">
+  <div>
+    <h2>Your next track, on a key</h2>
+    <p class="sub">Four keys: <b>Last Played</b>, <b>Next Up</b>, <b>Step Back</b> and <b>Set Progress</b>. Save a set in Claude and it appears on your deck. No set? Next Up suggests the best harmonic mix after whatever you just played. Keys are coloured like the Camelot wheel.</p>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Safe for your library</h2>
+  <p class="sub">Your collection took years to build. Rekordbox Companion never touches it.</p>
+  <div class="trust">
+    <div><b>Read‑only</b><span>It reads a private copy in memory. There's no code that writes to Rekordbox's files.</span></div>
+    <div><b>Works while you play</b><span>Rekordbox can stay open. Changes show up a few seconds after it saves.</span></div>
+    <div><b>Stays on your computer</b><span>Your library is never uploaded. Only what you ask Claude about is shared with Claude.</span></div>
+    <div><b>Fast</b><span>A 30,000‑track library loads in under a second.</span></div>
+  </div>
+</div></section>
+
+<section id="help"><div class="wrap">
+  <h2>Help</h2>
+  <p class="sub">Ask Claude <i>“check my Rekordbox setup”</i> first. It runs a checklist and says what to fix. Common answers:</p>
+  <details><summary>“Your library is on a drive that isn't connected”</summary><p>You keep your Rekordbox library on an external drive. Plug it in, wait for it to show up, and ask again.</p></details>
+  <details><summary>“Rekordbox is installed, but it hasn't created a library yet”</summary><p>Open Rekordbox once and let it finish starting. If your collection is empty, add a track. Then ask again.</p></details>
+  <details><summary>“This looks like a Rekordbox 5 library”</summary><p>Rekordbox Companion works with Rekordbox 6 and 7. Updating converts your library automatically the first time it opens.</p></details>
+  <details><summary>“Your Mac blocked access”</summary><p>Open System Settings → Privacy &amp; Security → Files and Folders, and allow Claude and Stream Deck. For a library on an external drive, allow “Removable Volumes”.</p></details>
+  <details><summary>Double‑clicking the .mcpb file doesn't open Claude</summary><p>Update the Claude desktop app, then open Claude → Settings → Extensions → Advanced settings → Install Extension…, and pick the file.</p></details>
+  <details><summary>My library is somewhere unusual</summary><p>Set the folder that contains <code>master.db</code> in Claude → Settings → Extensions → Rekordbox Companion, or in a Stream Deck key's settings under “Library location”.</p></details>
+  <details><summary>Something else</summary><p>Open an issue on <a href="https://github.com/byw1/rekordbox-mcp/issues/new">GitHub</a> and paste what “check my Rekordbox setup” shows. It contains no music or personal data apart from file paths.</p></details>
+  <p class="fine">More detail in the <a href="https://github.com/byw1/rekordbox-mcp/blob/main/docs/troubleshooting.md">troubleshooting guide</a>.</p>
+</div></section>
+
+<div class="wrap"><footer>
+  Free and open source (MIT). Built on the reverse‑engineering work of pyrekordbox and Deep Symmetry.<br>
+  Rekordbox is a trademark of AlphaTheta Corporation. Rekordbox Companion is unofficial and not affiliated with AlphaTheta or Pioneer DJ.
+</footer></div>
+
+</body>
+</html>

@@ -43,7 +43,7 @@ describe.skipIf(!existsSync(SERVER))('built MCP server over stdio', () => {
   it('lists the tools with UI metadata and read-only hints', async () => {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name).sort();
-    expect(names).toEqual(['build_set', 'get_playlist', 'get_track', 'library_health', 'library_overview', 'list_playlists', 'play_history', 'query_library', 'saved_sets', 'search_tracks', 'suggest_next_tracks']);
+    expect(names).toEqual(['build_set', 'check_setup', 'get_playlist', 'get_track', 'library_health', 'library_overview', 'list_playlists', 'play_history', 'query_library', 'saved_sets', 'search_tracks', 'suggest_next_tracks']);
     const get = tools.find((t) => t.name === 'get_track')!;
     expect((get._meta as any)?.ui?.resourceUri).toBe('ui://rekordbox-companion/panel.html'); // eslint-disable-line @typescript-eslint/no-explicit-any
     expect(get.annotations?.readOnlyHint).toBe(true);
@@ -55,6 +55,17 @@ describe.skipIf(!existsSync(SERVER))('built MCP server over stdio', () => {
     expect(c.mimeType).toBe('text/html;profile=mcp-app');
     expect(c.text).toContain('<div id="root">');
     expect(c.text.length).toBeGreaterThan(10_000);
+  });
+
+  it('check_setup reports a connected library with a checklist', async () => {
+    const r = await call('check_setup');
+    expect(r.isError).toBeFalsy();
+    const sc = r.structuredContent as any; // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(sc.view).toBe('setup');
+    expect(sc.ok).toBe(true);
+    expect(sc.headline).toMatch(/^Library connected · \d/);
+    expect(sc.checks.find((c: any) => c.id === 'unlock').status).toBe('ok'); // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(r.content[0]!.text).toContain('✓ Library found');
   });
 
   it('library_overview', async () => {

@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { parseAnlz, type AnlzData } from './anlz.js';
 import { camelotCode, harmonicMove, harmonicScore, keyName, parseKey, tempoDistance, type CamelotKey, type HarmonicMove } from './keys.js';
 import { locateLibrary, type LibraryLocation } from './locate.js';
+import { explainMissingLibrary, problemText, type FriendlyProblem } from './problems.js';
 import { decryptDatabase } from './sqlcipher.js';
 import { MemoryDatabase, type BindValue } from './sqlite.js';
 import { matchesSmartList, parseSmartList, type SmartFields, type SmartListDef } from './smartlist.js';
@@ -192,11 +193,16 @@ export interface OpenOptions {
 }
 
 export class LibraryNotFoundError extends Error {
-  constructor() {
-    super(
-      "Couldn't find a Rekordbox library on this computer. Open Rekordbox once so it creates its library, " +
-        'or set the library location in the extension settings.',
-    );
+  /** Why it wasn't found and what to do, in plain language. */
+  readonly problem: FriendlyProblem;
+  constructor(problem?: FriendlyProblem) {
+    const p = problem ?? {
+      code: 'not-found',
+      title: "Couldn't find a Rekordbox library on this computer.",
+      fix: 'Open Rekordbox once so it creates its library, or set the library location in the extension settings.',
+    };
+    super(problemText(p));
+    this.problem = p;
     this.name = 'LibraryNotFoundError';
   }
 }
@@ -221,7 +227,7 @@ export class RekordboxLibrary {
 
   static async open(opts: OpenOptions = {}): Promise<RekordboxLibrary> {
     const loc = locateLibrary(opts.path);
-    if (!loc) throw new LibraryNotFoundError();
+    if (!loc) throw new LibraryNotFoundError(explainMissingLibrary(opts.path));
     const lib = new RekordboxLibrary(loc);
     await lib.load();
     return lib;
