@@ -28,3 +28,6 @@ export * from './pdbwrite.js';
 export * from './usbexport.js';
 export * from './importer.js';
 export * from './timeline.js';
+export * from './fixes.js';
+export * from './libraries.js';
+export * from './prefs.js';

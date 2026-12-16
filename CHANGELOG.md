@@ -8,6 +8,7 @@ Add a line under **Unreleased** in every user-facing PR. `npm run version:bump` 
 
 ### Added
 - Streaming imports, USB export and set history: `import_playlist` reads public Spotify, Beatport and SoundCloud playlists (or pasted lists and CSVs), matches them to the library and lists what's missing with store links; `export_to_usb` writes CDJ-ready sticks (audio, analysis and a new export.pdb writer), planned first and never overwriting a Rekordbox-made stick without a backup; `set_history` shows how sets evolved month by month. The USB reader now reads row counts the way Rekordbox packs them, fixing pages with more than 255 rows.
+- Ease of use: first-run welcome tour in the panel (`welcome`, "Show me around" prompt); plain-English errors with one-click fixes ("I closed Rekordbox, apply now", "It's plugged in, check again", "Try again"); switch between libraries on this computer, external drives and USB sticks (`switch_library`, shared with the Stream Deck); undo timeline with one-tap rollback (`edit_history`); dark, high-contrast booth theme with big touch targets; short voice-friendly replies while mixing (`companion_settings`, "I'm about to play" prompt); Stream Deck profile generator from `profiles/layouts.json` (not bundled until checked on a real device).
 - Stream Deck: Track Clock key and "On Air" countdown on Last Played, with amber and flashing red mix cues; Ask Claude key with prompt presets; Set Timeline dial for Stream Deck +; instant updates when Rekordbox writes its history; MIDI bridge groundwork; layout and profile guide in docs/streamdeck.md ([#8](https://github.com/byw1/rekordbox-mcp/pull/8)).
 - Quality and reliability: golden tests on four Rekordbox library layouts (6.x to 7.3 shapes); fuzzing of every parser (fixed 10 crash and robustness bugs it found); 20k-track performance benchmarks gated in CI (text search about 8x faster); crash-safe write journal with automatic recovery and a `repair_library` tool; redacted diagnostics reports for bug reports; opt-in anonymous usage statistics, off by default and kept on the computer until a statistics server exists ([#60](https://github.com/byw1/rekordbox-mcp/pull/60)).
 - DJ superpowers: routes to a requested track and a transition path finder, teach-me explanations for mixes, venue profiles for set planning, gig prep with a printable set sheet, USB stick reader and export checker (laptop vs USB), Deep cuts crate digger, My Tag suggestions, duplicate merge that keeps cues and history, post-gig recap with a shareable card, and waveform previews with audio clips in the panel ([#7](https://github.com/byw1/rekordbox-mcp/pull/7)).
@@ -18,6 +19,9 @@ Add a line under **Unreleased** in every user-facing PR. `npm run version:bump` 
 - `check_setup` checklist with plain-language fixes, a download page and store listing kit ([#3](https://github.com/byw1/rekordbox-mcp/pull/3)).
 - Smart playlist contents, Windows and `file://` paths, streaming tracks and Rekordbox 7.x columns ([#2](https://github.com/byw1/rekordbox-mcp/pull/2)).
 - Contributor docs, roadmap, docs site, dev container, sample library generator (`npm run sample-library`), generated tool reference and release tooling.
+
+### Fixed
+- Panel: set list arrow buttons no longer overlap the transition line.
 
 ## [0.1.0] - 2026-12-16
 

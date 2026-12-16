@@ -17,6 +17,17 @@ export interface FriendlyProblem {
   title: string;
   /** What to do about it */
   fix: string;
+  /** A one-click fix the panel can offer (see fixes.ts) */
+  action?: FixAction;
+}
+
+/** A button that fixes (or re-checks) a problem by calling a tool. */
+export interface FixAction {
+  /** Button text, e.g. "I closed Rekordbox, apply now" */
+  label: string;
+  /** Tool to call when pressed */
+  tool: string;
+  args?: Record<string, unknown>;
 }
 
 /** Everything about the machine that the explanations depend on (injectable for tests). */

@@ -84,12 +84,18 @@ You need Rekordbox 6 or 7 on a Mac or Windows PC, plus the **Claude desktop app*
 2. **Claude:** double-click `Rekordbox-Companion.mcpb`. Claude opens and shows an **Install** button. Click it. That's it: it finds your library by itself.
 3. **Stream Deck:** double-click the `.streamDeckPlugin` file. Stream Deck installs it. Drag the **Rekordbox Companion** keys onto your deck. The settings panel shows **Library connected ✓**.
 
-Then ask Claude: *"Check my Rekordbox setup."* You get a checklist ending in **✓ Library connected · 12,431 tracks**,
+The first time you use it, ask Claude *"Show me around"* (or pick **Show me around** from the prompt menu): a short welcome tour finds your library, lets you pick a look and offers things to try with one tap.
+
+Or ask Claude: *"Check my Rekordbox setup."* You get a checklist ending in **✓ Library connected · 12,431 tracks**,
 or a plain-English fix if something's off (drive not plugged in, Rekordbox never opened, Rekordbox 5, Mac privacy settings…).
 
-> Libraries on external drives are found automatically while the drive is connected. If yours lives somewhere unusual,
+> Libraries on external drives are found automatically while the drive is connected. Got more than one library, or a USB stick? Ask *"switch library"* and tap the one you want. If yours lives somewhere unusual,
 > set the folder in Claude under Settings → Extensions → Rekordbox Companion, or in the Stream Deck key's settings under "Library location".
 > More help: [troubleshooting guide](docs/troubleshooting.md).
+
+## In the DJ booth
+
+Say *"booth mode"* before you play. The panel turns dark and high-contrast with big buttons that are easy to hit in a dark booth, and Claude answers in one short line, easy to glance at or hear with voice input (*"Glue by Bicep (8A, 130), or Opal by Bicep"*). Say *"normal answers"* to switch back. The ◐ button in the panel's corner switches the look any time.
 
 ## Safe by design
 
@@ -99,7 +105,7 @@ or a plain-English fix if something's off (drive not plugged in, Rekordbox never
   2. You confirm (the **Apply** button, or Claude's confirmation prompt).
   3. It only writes while Rekordbox is **closed**, and only if the library is still exactly what was previewed.
   4. It first saves a verified backup of your library, then writes a re-encrypted copy, checks it reads back correctly, and swaps it in atomically.
-  5. "Undo that" (or the **Undo** button) puts the backup back. Backups live in the Rekordbox Companion folder (`backups/`); the last 30 are kept.
+  5. "Undo that" (or the **Undo** button) puts the backup back. *"Show my changes"* opens a timeline of every change, where you can roll back to any point with one tap. Backups live in the Rekordbox Companion folder (`backups/`); the last 30 are kept.
 - **Rekordbox XML export is always safe**: it writes a separate `rekordbox.xml` file (to `Music/Rekordbox Companion`) that you can open in Rekordbox under Preferences → Advanced → Database → rekordbox xml, even while Rekordbox is running.
 - Everything runs on your computer. Nothing is uploaded anywhere. (Importing a playlist link downloads that public page; see [privacy](docs/privacy.md).)
 

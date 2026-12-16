@@ -23,7 +23,10 @@
     }
   },
   "tools": [
+    { "name": "welcome", "description": "First-run welcome: finds your library, picks a panel look and shows a short tour" },
     { "name": "check_setup", "description": "Checks the library can be found and read, with a plain-language fix if not" },
+    { "name": "switch_library", "description": "Switch between libraries on this computer, external drives and USB sticks" },
+    { "name": "companion_settings", "description": "Booth mode (dark, big buttons) and short replies while mixing" },
     { "name": "library_overview", "description": "Size and shape of your library" },
     { "name": "search_tracks", "description": "Search and filter tracks by text, BPM, key, genre, rating, tags and more" },
     { "name": "get_track", "description": "Full details for a track: cues, phrases, beat grid, playlists" },
@@ -41,7 +44,7 @@
     { "name": "edit_library", "description": "Preview changes to playlists, ratings, colours, comments and My Tags" },
     { "name": "apply_library_edit", "description": "Write a previewed change (Rekordbox closed; backed up first)" },
     { "name": "undo_library_edit", "description": "Undo a change" },
-    { "name": "edit_history", "description": "Changes made and backups kept" },
+    { "name": "edit_history", "description": "Your changes as an undo timeline, with one-tap rollback" },
     { "name": "export_rekordbox_xml", "description": "Export playlists to a rekordbox.xml file" },
     { "name": "import_rekordbox_xml", "description": "Import playlists from a rekordbox.xml file" },
     { "name": "create_diagnostics_report", "description": "Save a redacted diagnostics report to attach to a bug report" },
@@ -52,6 +55,8 @@
     { "name": "set_history", "description": "How your sets have changed over the months: tempo, energy, genres, new music" }
   ],
   "prompts": [
+    { "name": "get-started", "description": "Show me around", "text": "I'm new to Rekordbox Companion. Call welcome and show me around." },
+    { "name": "booth-mode", "description": "I'm about to play", "text": "I'm about to start mixing. Turn on booth mode with short replies (companion_settings theme booth, shortReplies true)." },
     { "name": "plan-gig", "description": "Build a full set for an upcoming gig", "arguments": ["slot", "minutes", "vibe"], "text": "Help me plan my ${arguments.slot} set of ${arguments.minutes} minutes (vibe: ${arguments.vibe}) using my Rekordbox library. Use library_overview and gig_insights, then build_set, then plan_transitions." },
     { "name": "next-track", "description": "What should I play next?", "arguments": ["track"], "text": "I'm playing ${arguments.track}. Use suggest_next_tracks and plan_transitions to tell me what to play next and where to mix." },
     { "name": "review-last-gig", "description": "Review my last gig", "text": "Review my last DJ set with gig_insights (session last): shape of the night, roughest transitions and better alternatives." },
