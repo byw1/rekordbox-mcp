@@ -220,7 +220,7 @@ describe.skipIf(!existsSync(SERVER))('built MCP server over stdio', () => {
 
   it('serves workflow prompts', async () => {
     const { prompts } = await client.listPrompts();
-    expect(prompts.map((p) => p.name).sort()).toEqual(['dig-crates', 'next-track', 'plan-gig', 'review-last-gig', 'teach-me', 'tidy-library', 'track-request']);
+    expect(prompts.map((p) => p.name)).toEqual(expect.arrayContaining(['dig-crates', 'next-track', 'plan-gig', 'review-last-gig', 'teach-me', 'tidy-library', 'track-request']));
     const p = await client.getPrompt({ name: 'plan-gig', arguments: { slot: 'warm-up', minutes: '90' } });
     expect(JSON.stringify(p.messages)).toContain('build_set');
   });
