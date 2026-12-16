@@ -35,6 +35,7 @@ jobs:
           files: |
             out/Rekordbox-Companion.mcpb
             out/com.byw1.rekordbox-companion.streamDeckPlugin
+          body_path: .github/release-body.md
           generate_release_notes: true
 
   smoke-mac-windows:
