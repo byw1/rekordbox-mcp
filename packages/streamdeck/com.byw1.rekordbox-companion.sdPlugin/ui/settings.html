@@ -10,13 +10,14 @@
   .dot { width: 10px; height: 10px; border-radius: 50%; background: #e5484d; flex: none; }
   .dot.ok { background: #2fbf71; }
   .status b { display: block; color: #fff; font-size: 13.5px; }
-  .muted { color: #9a9a9a; font-size: 12px; }
+  .muted { color: #b0b0b0; font-size: 12px; }
   .row { margin-top: 12px; }
-  .k { color: #9a9a9a; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 4px; }
+  .k { display: block; color: #b0b0b0; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 4px; }
   .help { margin-top: 12px; padding: 8px 10px; border-left: 3px solid #ff5a36; background: #262626; border-radius: 4px; line-height: 1.45; }
   .help b { color: #fff; font-weight: 600; }
   details { margin-top: 16px; }
-  summary { cursor: pointer; color: #9a9a9a; }
+  summary { cursor: pointer; color: #b0b0b0; }
+  :focus-visible { outline: 2px solid #ff7a5c; outline-offset: 2px; }
   input[type=text], select { width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 4px; border: 1px solid #3d3d3d; background: #3d3d3d; color: #fff; font: inherit; }
   label.check { display: flex; gap: 8px; align-items: center; cursor: pointer; }
   button { margin-top: 8px; padding: 5px 12px; border: 0; border-radius: 4px; background: #3d3d3d; color: #fff; font: inherit; cursor: pointer; }
@@ -28,57 +29,149 @@
 </style>
 </head>
 <body>
-  <div class="status">
-    <span class="dot" id="dot"></span>
-    <div><b id="headline">Looking for your Rekordbox library…</b><span class="muted" id="detail"></span></div>
+  <div class="status" role="status" aria-live="polite">
+    <span class="dot" id="dot" aria-hidden="true"></span>
+    <div><b id="headline" data-i18n="looking">Looking for your Rekordbox library…</b><span class="muted" id="detail"></span></div>
   </div>
 
-  <div class="update" id="update" hidden><span id="updateText"></span> <a href="#" id="updateLink">Download</a></div>
+  <div class="update" id="update" hidden><span id="updateText"></span> <a href="#" id="updateLink" data-i18n="download">Download</a></div>
 
   <div class="help" id="help"></div>
 
   <div class="row" id="modeRow" hidden>
-    <div class="k">Mix mode</div>
+    <label class="k" for="mode" data-i18n="mixMode">Mix mode</label>
     <select id="mode"></select>
   </div>
   <div class="row" id="plRow" hidden>
-    <div class="k">Only pick from</div>
-    <select id="playlist"><option value="">Whole library</option></select>
+    <label class="k" for="playlist" data-i18n="onlyFrom">Only pick from</label>
+    <select id="playlist"><option value="" data-i18n="wholeLibrary">Whole library</option></select>
   </div>
 
-  <div class="row"><div class="k">Last played</div><div id="last">–</div></div>
-  <div class="row"><div class="k">Active set</div><div id="set">None yet. Ask Claude to build a set and save it.</div></div>
+  <div class="row"><div class="k" id="lastK" data-i18n="lastPlayed">Last played</div><div id="last" aria-labelledby="lastK">–</div></div>
+  <div class="row"><div class="k" id="setK" data-i18n="activeSet">Active set</div><div id="set" aria-labelledby="setK" data-i18n="noSet">None yet. Ask Claude to build a set and save it.</div></div>
   <div class="row">
-    <label class="check"><input type="checkbox" id="follow" checked> Follow my set automatically</label>
-    <div class="muted" style="margin-top:3px">When you play the next track of your set, the keys move along by themselves.</div>
+    <label class="check"><input type="checkbox" id="follow" checked aria-describedby="followHelp"> <span data-i18n="follow">Follow my set automatically</span></label>
+    <div class="muted" id="followHelp" style="margin-top:3px" data-i18n="followHelp">When you play the next track of your set, the keys move along by themselves.</div>
   </div>
   <div class="row">
-    <label class="check"><input type="checkbox" id="updates" checked> Check for updates</label>
-    <div class="muted" style="margin-top:3px">Once a day, asks GitHub if there's a newer version. Sends nothing about you or your library.</div>
+    <label class="check"><input type="checkbox" id="updates" checked aria-describedby="updatesHelp"> <span data-i18n="updates">Check for updates</span></label>
+    <div class="muted" id="updatesHelp" style="margin-top:3px" data-i18n="updatesHelp">Once a day, asks GitHub if there's a newer version. Sends nothing about you or your library.</div>
   </div>
-  <div class="row muted">Read-only: this plugin never changes your Rekordbox library.</div>
+  <div class="row muted" data-i18n="readOnly">Read-only: this plugin never changes your Rekordbox library.</div>
 
   <details id="adv">
-    <summary>Library location (advanced)</summary>
-    <div class="muted" style="margin-top:6px">Leave empty to find it automatically. Otherwise paste the folder that contains <code>master.db</code>.</div>
-    <input type="text" id="path" placeholder="Automatic" spellcheck="false" style="margin-top:6px">
-    <button id="save">Save</button> <button id="refresh">Check again</button>
+    <summary data-i18n="location">Library location (advanced)</summary>
+    <div class="muted" id="pathHelp" style="margin-top:6px"><span data-i18n="pathHelp">Leave empty to find it automatically. Otherwise paste the folder that contains</span> <code>master.db</code>.</div>
+    <input type="text" id="path" placeholder="Automatic" spellcheck="false" style="margin-top:6px" aria-label="Library location" aria-describedby="pathHelp">
+    <button id="save" data-i18n="save">Save</button> <button id="refresh" data-i18n="recheck">Check again</button>
   </details>
 <script>
-  const HELP = {
-    now: 'Shows the last track in your Rekordbox history. <b>Tap</b> to refresh.',
-    next: 'Shows the next track of your active set, or the best mix after your last track. <b>Tap</b> to move forward.',
-    prev: '<b>Tap</b> to go back one track in your active set.',
-    set: 'Where you are in your set and minutes left. <b>Hold</b> to restart the set from the top.',
-    mix: 'The best track to mix in next. <b>Tap</b> for the next pick, <b>hold</b> to switch mode.',
-    wheel: 'Camelot wheel around the key you just played. Bright = mixes well, dim = energy boost.',
-    timer: '<b>Tap</b> to start or pause, <b>hold</b> to reset.',
-    session: 'Tonight’s session from your history. <b>Tap</b> to flip between tracks played, BPM journey and in-key mixes.',
-    sets: 'Sets you saved from Claude. <b>Tap</b> for the next set, <b>hold</b> to load it.',
-    'dial-mix': '<b>Turn</b> to scroll picks, <b>push</b> to change mode, <b>tap</b> the screen to jump back to the top.',
-    'dial-set': '<b>Turn</b> to step through your set, <b>push</b> to sync to what you last played, <b>long-touch</b> to restart.',
-    'dial-bpm': '<b>Turn</b> to change BPM, <b>push</b> to only show tracks in key, <b>tap</b> for the next result, <b>long-touch</b> to reset.',
+  // Words in this panel, in the Stream Deck app's language (en, es, de, ja).
+  const I18N = {
+    en: {
+      looking: 'Looking for your Rekordbox library…', connected: 'Library connected · {n} tracks', openOnce: 'Open Rekordbox once, then press “Check again”.',
+      download: 'Download', update: 'Version {latest} is available (you have {current}).', mixMode: 'Mix mode', onlyFrom: 'Only pick from', wholeLibrary: 'Whole library',
+      lastPlayed: 'Last played', nothingYet: 'Nothing in your history yet', activeSet: 'Active set', noSet: 'None yet. Ask Claude to build a set and save it.', setPos: '{name} · track {pos} of {total}',
+      follow: 'Follow my set automatically', followHelp: 'When you play the next track of your set, the keys move along by themselves.',
+      updates: 'Check for updates', updatesHelp: 'Once a day, asks GitHub if there’s a newer version. Sends nothing about you or your library.',
+      readOnly: 'Read-only: this plugin never changes your Rekordbox library.', location: 'Library location (advanced)',
+      pathHelp: 'Leave empty to find it automatically. Otherwise paste the folder that contains', automatic: 'Automatic', locationLabel: 'Library location', save: 'Save', recheck: 'Check again',
+      help: {
+        now: 'Shows the last track in your Rekordbox history. <b>Tap</b> to refresh.',
+        next: 'Shows the next track of your active set, or the best mix after your last track. <b>Tap</b> to move forward.',
+        prev: '<b>Tap</b> to go back one track in your active set.',
+        set: 'Where you are in your set and minutes left. <b>Hold</b> to restart the set from the top.',
+        mix: 'The best track to mix in next. <b>Tap</b> for the next pick, <b>hold</b> to switch mode.',
+        wheel: 'Camelot wheel around the key you just played. Bright = mixes well, dim = energy boost.',
+        timer: '<b>Tap</b> to start or pause, <b>hold</b> to reset.',
+        session: 'Tonight’s session from your history. <b>Tap</b> to flip between tracks played, BPM journey and in-key mixes.',
+        sets: 'Sets you saved from Claude. <b>Tap</b> for the next set, <b>hold</b> to load it.',
+        'dial-mix': '<b>Turn</b> to scroll picks, <b>push</b> to change mode, <b>tap</b> the screen to jump back to the top.',
+        'dial-set': '<b>Turn</b> to step through your set, <b>push</b> to sync to what you last played, <b>long-touch</b> to restart.',
+        'dial-bpm': '<b>Turn</b> to change BPM, <b>push</b> to only show tracks in key, <b>tap</b> for the next result, <b>long-touch</b> to reset.',
+      },
+    },
+    es: {
+      looking: 'Buscando tu biblioteca de Rekordbox…', connected: 'Biblioteca conectada · {n} temas', openOnce: 'Abre Rekordbox una vez y pulsa «Comprobar de nuevo».',
+      download: 'Descargar', update: 'La versión {latest} ya está disponible (tienes la {current}).', mixMode: 'Modo de mezcla', onlyFrom: 'Elegir solo de', wholeLibrary: 'Toda la biblioteca',
+      lastPlayed: 'Último tema', nothingYet: 'Aún no hay nada en tu historial', activeSet: 'Set activo', noSet: 'Ninguno todavía. Pide a Claude que cree un set y lo guarde.', setPos: '{name} · tema {pos} de {total}',
+      follow: 'Seguir mi set automáticamente', followHelp: 'Cuando pinchas el siguiente tema del set, las teclas avanzan solas.',
+      updates: 'Buscar actualizaciones', updatesHelp: 'Una vez al día pregunta a GitHub si hay una versión nueva. No envía nada sobre ti ni tu biblioteca.',
+      readOnly: 'Solo lectura: este plugin nunca modifica tu biblioteca de Rekordbox.', location: 'Ubicación de la biblioteca (avanzado)',
+      pathHelp: 'Déjalo vacío para encontrarla automáticamente. Si no, pega la carpeta que contiene', automatic: 'Automática', locationLabel: 'Ubicación de la biblioteca', save: 'Guardar', recheck: 'Comprobar de nuevo',
+      help: {
+        now: 'Muestra el último tema de tu historial de Rekordbox. <b>Toca</b> para actualizar.',
+        next: 'Muestra el siguiente tema de tu set activo, o la mejor mezcla tras el último tema. <b>Toca</b> para avanzar.',
+        prev: '<b>Toca</b> para retroceder un tema en tu set activo.',
+        set: 'Dónde estás en el set y cuántos minutos quedan. <b>Mantén</b> para empezar el set de nuevo.',
+        mix: 'El mejor tema para mezclar a continuación. <b>Toca</b> para la siguiente sugerencia, <b>mantén</b> para cambiar de modo.',
+        wheel: 'Rueda Camelot alrededor del tono que acabas de pinchar. Brillante = mezcla bien, tenue = subida de energía.',
+        timer: '<b>Toca</b> para iniciar o pausar, <b>mantén</b> para reiniciar.',
+        session: 'La sesión de esta noche según tu historial. <b>Toca</b> para cambiar entre temas sonados, recorrido de BPM y mezclas en tono.',
+        sets: 'Sets que guardaste desde Claude. <b>Toca</b> para el siguiente, <b>mantén</b> para cargarlo.',
+        'dial-mix': '<b>Gira</b> para recorrer sugerencias, <b>pulsa</b> para cambiar de modo, <b>toca</b> la pantalla para volver al inicio.',
+        'dial-set': '<b>Gira</b> para avanzar por el set, <b>pulsa</b> para sincronizar con lo último que pinchaste, <b>mantén tocado</b> para reiniciar.',
+        'dial-bpm': '<b>Gira</b> para cambiar el BPM, <b>pulsa</b> para ver solo temas en tono, <b>toca</b> para el siguiente resultado, <b>mantén tocado</b> para restablecer.',
+      },
+    },
+    de: {
+      looking: 'Suche deine Rekordbox-Bibliothek…', connected: 'Bibliothek verbunden · {n} Tracks', openOnce: 'Öffne Rekordbox einmal und drücke dann „Erneut prüfen“.',
+      download: 'Herunterladen', update: 'Version {latest} ist verfügbar (installiert: {current}).', mixMode: 'Mix-Modus', onlyFrom: 'Nur auswählen aus', wholeLibrary: 'Ganze Bibliothek',
+      lastPlayed: 'Zuletzt gespielt', nothingYet: 'Noch nichts im Verlauf', activeSet: 'Aktives Set', noSet: 'Noch keins. Lass Claude ein Set bauen und speichern.', setPos: '{name} · Track {pos} von {total}',
+      follow: 'Meinem Set automatisch folgen', followHelp: 'Wenn du den nächsten Track deines Sets spielst, gehen die Tasten von selbst weiter.',
+      updates: 'Nach Updates suchen', updatesHelp: 'Fragt einmal am Tag bei GitHub nach einer neueren Version. Sendet nichts über dich oder deine Bibliothek.',
+      readOnly: 'Nur lesend: Dieses Plugin verändert deine Rekordbox-Bibliothek nie.', location: 'Speicherort der Bibliothek (erweitert)',
+      pathHelp: 'Leer lassen, um sie automatisch zu finden. Sonst den Ordner einfügen, der Folgendes enthält:', automatic: 'Automatisch', locationLabel: 'Speicherort der Bibliothek', save: 'Speichern', recheck: 'Erneut prüfen',
+      help: {
+        now: 'Zeigt den letzten Track aus deinem Rekordbox-Verlauf. <b>Tippen</b> zum Aktualisieren.',
+        next: 'Zeigt den nächsten Track deines aktiven Sets oder den besten Mix nach deinem letzten Track. <b>Tippen</b>, um weiterzugehen.',
+        prev: '<b>Tippen</b>, um im aktiven Set einen Track zurückzugehen.',
+        set: 'Wo du im Set bist und wie viele Minuten bleiben. <b>Halten</b>, um das Set neu zu starten.',
+        mix: 'Der beste Track für den nächsten Mix. <b>Tippen</b> für den nächsten Vorschlag, <b>halten</b> zum Moduswechsel.',
+        wheel: 'Camelot-Rad um die gerade gespielte Tonart. Hell = passt gut, gedimmt = Energie-Boost.',
+        timer: '<b>Tippen</b> zum Starten oder Pausieren, <b>halten</b> zum Zurücksetzen.',
+        session: 'Die heutige Session aus deinem Verlauf. <b>Tippen</b> wechselt zwischen gespielten Tracks, BPM-Verlauf und harmonischen Mixen.',
+        sets: 'In Claude gespeicherte Sets. <b>Tippen</b> für das nächste, <b>halten</b> zum Laden.',
+        'dial-mix': '<b>Drehen</b> blättert durch Vorschläge, <b>Drücken</b> wechselt den Modus, <b>Tippen</b> aufs Display springt zum Anfang.',
+        'dial-set': '<b>Drehen</b> geht durchs Set, <b>Drücken</b> gleicht mit dem zuletzt gespielten Track ab, <b>lange berühren</b> startet neu.',
+        'dial-bpm': '<b>Drehen</b> ändert die BPM, <b>Drücken</b> zeigt nur Tracks in der Tonart, <b>Tippen</b> für das nächste Ergebnis, <b>lange berühren</b> setzt zurück.',
+      },
+    },
+    ja: {
+      looking: 'Rekordbox ライブラリを探しています…', connected: 'ライブラリ接続済み · {n} 曲', openOnce: 'Rekordbox を一度起動してから「もう一度確認」を押してください。',
+      download: 'ダウンロード', update: 'バージョン {latest} が公開されています（現在 {current}）。', mixMode: 'ミックスモード', onlyFrom: '候補の範囲', wholeLibrary: 'ライブラリ全体',
+      lastPlayed: '直前の曲', nothingYet: '履歴はまだありません', activeSet: 'アクティブなセット', noSet: 'まだありません。Claude にセットを作って保存してもらいましょう。', setPos: '{name} · {total} 曲中 {pos} 曲目',
+      follow: 'セットに自動で追従', followHelp: 'セットの次の曲をかけると、キーが自動で進みます。',
+      updates: 'アップデートを確認', updatesHelp: '1日1回 GitHub に新しいバージョンがあるか問い合わせます。あなたやライブラリの情報は送信しません。',
+      readOnly: '読み取り専用：このプラグインが Rekordbox ライブラリを変更することはありません。', location: 'ライブラリの場所（詳細設定）',
+      pathHelp: '空欄なら自動で探します。それ以外は次を含むフォルダを貼り付けてください：', automatic: '自動', locationLabel: 'ライブラリの場所', save: '保存', recheck: 'もう一度確認',
+      help: {
+        now: 'Rekordbox の履歴の最後の曲を表示します。<b>タップ</b>で更新。',
+        next: 'アクティブなセットの次の曲、または直前の曲に最も合う曲を表示します。<b>タップ</b>で次へ。',
+        prev: '<b>タップ</b>でアクティブなセットを1曲戻ります。',
+        set: 'セットの現在位置と残り時間。<b>長押し</b>でセットを最初から。',
+        mix: '次につなぐのに最適な曲。<b>タップ</b>で次の候補、<b>長押し</b>でモード切替。',
+        wheel: '直前の曲のキーを中心にした Camelot ホイール。明るい＝よく合う、暗い＝エネルギーブースト。',
+        timer: '<b>タップ</b>で開始/一時停止、<b>長押し</b>でリセット。',
+        session: '履歴から今夜のセッション。<b>タップ</b>で再生曲数・BPM の推移・キーが合ったミックスを切り替え。',
+        sets: 'Claude で保存したセット。<b>タップ</b>で次のセット、<b>長押し</b>で読み込み。',
+        'dial-mix': '<b>回す</b>と候補を切り替え、<b>押す</b>とモード変更、画面を<b>タップ</b>で先頭に戻ります。',
+        'dial-set': '<b>回す</b>とセットを移動、<b>押す</b>と直前の曲に合わせ、<b>長くタッチ</b>で最初から。',
+        'dial-bpm': '<b>回す</b>と BPM を変更、<b>押す</b>とキーが合う曲だけ表示、<b>タップ</b>で次の結果、<b>長くタッチ</b>でリセット。',
+      },
+    },
   };
+  let L = I18N.en;
+  const tr = (key, vars = {}) => String(L[key] ?? I18N.en[key] ?? key).replace(/\{(\w+)\}/g, (m, v) => (v in vars ? vars[v] : m));
+  function applyLanguage(lang) {
+    const base = String(lang || 'en').toLowerCase().split(/[-_]/)[0];
+    L = I18N[base] || I18N.en;
+    document.documentElement.lang = I18N[base] ? base : 'en';
+    document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = tr(el.dataset.i18n); });
+    $('path').placeholder = tr('automatic');
+    $('path').setAttribute('aria-label', tr('locationLabel'));
+  }
+
   let ws, ctx, actionUUID, kind, settings = {}, lastStatus = {};
   const $ = (id) => document.getElementById(id);
   const sendRaw = (msg) => ws && ws.readyState === 1 && ws.send(JSON.stringify(msg));
@@ -100,14 +193,14 @@
   function show(s) {
     lastStatus = s;
     $('dot').className = 'dot' + (s.connected ? ' ok' : '');
-    $('headline').textContent = s.connected ? `Library connected · ${Number(s.tracks).toLocaleString()} tracks` : (s.error || 'Looking for your Rekordbox library…');
-    $('detail').textContent = s.connected ? '' : ' ' + (s.fix || 'Open Rekordbox once, then press “Check again”.');
-    $('last').textContent = s.lastPlayed || 'Nothing in your history yet';
-    $('set').textContent = s.activeSet ? `${s.activeSet.name} · track ${s.activeSet.position} of ${s.activeSet.total}` : 'None yet. Ask Claude to build a set and save it.';
+    $('headline').textContent = s.connected ? tr('connected', { n: Number(s.tracks).toLocaleString(document.documentElement.lang) }) : (s.error || tr('looking'));
+    $('detail').textContent = s.connected ? '' : ' ' + (s.fix || tr('openOnce'));
+    $('last').textContent = s.lastPlayed || tr('nothingYet');
+    $('set').textContent = s.activeSet ? tr('setPos', { name: s.activeSet.name, pos: s.activeSet.position, total: s.activeSet.total }) : tr('noSet');
     $('follow').checked = s.autoFollow !== false;
     $('updates').checked = s.updateCheck !== false;
     $('update').hidden = !s.update;
-    if (s.update) $('updateText').textContent = `Version ${s.update.latest} is available (you have ${s.update.current}).`;
+    if (s.update) $('updateText').textContent = tr('update', { latest: s.update.latest, current: s.update.current });
     if (s.mixModes) fillSelect($('mode'), s.mixModes.map((m) => ({ id: m.id, label: m.label })), settings.mode || 'best');
     if (s.playlists) fillSelect($('playlist'), s.playlists.map((p) => ({ id: p.id, label: `${p.name} (${p.trackCount})` })), settings.playlistId);
     if (!s.connected) $('adv').open = true;
@@ -115,11 +208,12 @@
 
   window.connectElgatoStreamDeckSocket = (port, uuid, registerEvent, info, actionInfo) => {
     ctx = uuid;
+    try { applyLanguage(JSON.parse(info).application.language); } catch { applyLanguage('en'); }
     const ai = JSON.parse(actionInfo);
     actionUUID = ai.action;
     kind = actionUUID.split('.').pop();
     settings = (ai.payload && ai.payload.settings) || {};
-    $('help').innerHTML = HELP[kind] || '';
+    $('help').innerHTML = (L.help && L.help[kind]) || I18N.en.help[kind] || '';
     $('modeRow').hidden = !['mix', 'dial-mix'].includes(kind);
     $('plRow').hidden = !['mix', 'dial-mix', 'dial-bpm'].includes(kind);
     ws = new WebSocket('ws://127.0.0.1:' + port);

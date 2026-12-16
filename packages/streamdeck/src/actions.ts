@@ -18,6 +18,7 @@ import streamDeck, {
   type WillDisappearEvent,
 } from '@elgato/streamdeck';
 import type { PublicTrack, SetTrack } from '@rekordbox-companion/core';
+import { k, type KeyMsg } from './i18n.js';
 import { clock, Companion, mixModeLabel, nextMixMode, pickMix, type GlobalSettings, type MixMode } from './companion.js';
 import { renderKey, renderStrip, renderWheel, type KeyFace, type StripFace } from './render.js';
 
@@ -33,18 +34,18 @@ export type ActionSettings = {
 const HOLD_MS = 500;
 
 /** Two or three words that fit on a key; the settings panel has the full story. */
-const SHORT_ERRORS: Record<string, string> = {
-  'drive-not-connected': 'Plug in drive',
-  'not-installed': 'No Rekordbox',
-  'never-opened': 'Open Rekordbox',
-  'rekordbox-5': 'Needs RB 6/7',
-  'permission-denied': 'No access',
-  'busy-saving': 'Retrying…',
-  'cannot-unlock': 'Update needed',
+const SHORT_ERRORS: Record<string, KeyMsg> = {
+  'drive-not-connected': 'err.drive',
+  'not-installed': 'err.notInstalled',
+  'never-opened': 'err.neverOpened',
+  'rekordbox-5': 'err.rb5',
+  'permission-denied': 'err.permission',
+  'busy-saving': 'err.busy',
+  'cannot-unlock': 'err.unlock',
 };
 
 function shortError(c: Companion): string {
-  return c.error ? (SHORT_ERRORS[c.errorCode ?? ''] ?? 'Library not found') : 'Loading library…';
+  return c.error ? k(SHORT_ERRORS[c.errorCode ?? ''] ?? 'err.notFound') : k('loading');
 }
 const P = 'com.byw1.rekordbox-companion';
 
@@ -184,9 +185,9 @@ export class LastPlayedAction extends CompanionAction {
   override readonly manifestId = `${P}.now`;
 
   override face(): KeyFace {
-    if (!this.c.lib) return this.noLibrary('Last played');
+    if (!this.c.lib) return this.noLibrary(k('lastPlayed'));
     const t = this.c.lastPlayed;
-    return t ? trackFace('Last played', t) : { label: 'Last played', title: 'No history yet', muted: true };
+    return t ? trackFace(k('lastPlayed'), t) : { label: k('lastPlayed'), title: k('noHistory'), muted: true };
   }
 
   override async press() {
@@ -199,9 +200,9 @@ export class NextUpAction extends CompanionAction {
   override readonly manifestId = `${P}.next`;
 
   override face(): KeyFace {
-    if (!this.c.lib) return this.noLibrary('Next up');
+    if (!this.c.lib) return this.noLibrary(k('nextUp'));
     const n = this.c.next();
-    return n ? trackFace(n.label, n.track, n.progress) : { label: 'Next up', title: 'Play a track or save a set in Claude', muted: true };
+    return n ? trackFace(n.label, n.track, n.progress) : { label: k('nextUp'), title: k('nextHint'), muted: true };
   }
 
   override async press() {
@@ -217,9 +218,9 @@ export class StepBackAction extends CompanionAction {
 
   override face(): KeyFace {
     const a = this.c.active;
-    if (!a) return { label: 'Step back', title: 'No active set', muted: true };
+    if (!a) return { label: k('stepBack'), title: k('noSet'), muted: true };
     const cur = a.tracks[a.position];
-    return cur ? { label: `Now · ${a.position + 1}/${a.tracks.length}`, title: cur.title, sub: cur.artist, camelot: cur.camelot } : { label: 'Step back', muted: true };
+    return cur ? { label: k('now', { pos: `${a.position + 1}/${a.tracks.length}` }), title: cur.title, sub: cur.artist, camelot: cur.camelot } : { label: k('stepBack'), muted: true };
   }
 
   override async press() {
@@ -232,8 +233,8 @@ export class SetProgressAction extends CompanionAction {
 
   override face(): KeyFace {
     const a = this.c.active;
-    if (!a) return { label: 'Set', title: 'Ask Claude to build and save a set', muted: true };
-    return { label: 'Set', big: `${a.position + 1}/${a.tracks.length}`, title: a.name, sub: `${this.c.setMinutesLeft()} min left`, progress: (a.position + 1) / a.tracks.length };
+    if (!a) return { label: k('set'), title: k('setHint'), muted: true };
+    return { label: k('set'), big: `${a.position + 1}/${a.tracks.length}`, title: a.name, sub: k('minLeft', { n: this.c.setMinutesLeft() ?? 0 }), progress: (a.position + 1) / a.tracks.length };
   }
 
   // Restarting a set mid-gig by accident would hurt, so it needs a hold.
@@ -262,10 +263,10 @@ export class MixPickAction extends CompanionAction {
 
   override face(i: Instance): KeyFace {
     const mode = i.settings.mode ?? 'best';
-    if (!this.c.lib) return this.noLibrary('Mix');
-    if (!this.c.lastPlayed) return { label: 'Mix', badge: mixModeLabel(mode, true), title: 'Play a track first', muted: true };
+    if (!this.c.lib) return this.noLibrary(k('mix'));
+    if (!this.c.lastPlayed) return { label: k('mix'), badge: mixModeLabel(mode, true), title: k('playFirst'), muted: true };
     const list = this.picks(i);
-    if (!list.length) return { label: 'Mix', badge: mixModeLabel(mode, true), title: 'No match', sub: 'Try another mode', muted: true };
+    if (!list.length) return { label: k('mix'), badge: mixModeLabel(mode, true), title: k('noMatch'), sub: k('tryMode'), muted: true };
     const t = list[i.index % list.length]!;
     return trackFace(`Mix ${(i.index % list.length) + 1}/${list.length}`, t, undefined, mixModeLabel(mode, true));
   }
@@ -289,7 +290,7 @@ export class KeyWheelAction extends CompanionAction {
   override readonly manifestId = `${P}.wheel`;
 
   override face(): string {
-    return renderWheel(this.c.lastPlayed?.camelot ?? null, 'Key now');
+    return renderWheel(this.c.lastPlayed?.camelot ?? null, k('keyNow'));
   }
 
   override async press() {
@@ -306,9 +307,9 @@ export class SetTimerAction extends CompanionAction {
     const t = this.c.timer;
     const left = this.c.setMinutesLeft();
     return {
-      label: t.running ? 'Set time' : t.elapsedMs() ? 'Paused' : 'Set timer',
+      label: t.running ? k('setTime') : t.elapsedMs() ? k('paused') : k('setTimer'),
       big: clock(t.elapsedMs()),
-      title: left !== null ? `${left} min of set left` : t.elapsedMs() ? 'Hold to reset' : 'Tap to start',
+      title: left !== null ? k('setLeft', { n: left }) : t.elapsedMs() ? k('holdReset') : k('tapStart'),
       muted: !t.running && !t.elapsedMs(),
       progress: this.c.active ? (this.c.active.position + 1) / this.c.active.tracks.length : undefined,
     };
@@ -342,13 +343,13 @@ export class SessionStatsAction extends CompanionAction {
   override readonly manifestId = `${P}.session`;
 
   override face(i: Instance): KeyFace {
-    if (!this.c.lib) return this.noLibrary('Session');
+    if (!this.c.lib) return this.noLibrary(k('session'));
     const s = this.c.session;
-    if (!s) return { label: 'Session', title: 'No history yet', muted: true };
+    if (!s) return { label: k('session'), title: k('noHistory'), muted: true };
     const views: KeyFace[] = [
-      { label: 'Played', big: String(s.played), title: `${s.minutes} min`, sub: s.name },
-      { label: 'Avg BPM', big: s.avgBpm ? String(Math.round(s.avgBpm)) : '–', title: s.firstBpm ? `${Math.round(s.firstBpm)} → ${Math.round(s.lastBpm)}` : '', sub: 'start → now' },
-      { label: 'In key', big: s.harmonicPct === null ? '–' : `${s.harmonicPct}%`, title: 'harmonic mixes', sub: s.topGenre ?? '' },
+      { label: k('played'), big: String(s.played), title: k('minutes', { n: s.minutes }), sub: s.name },
+      { label: k('avgBpm'), big: s.avgBpm ? String(Math.round(s.avgBpm)) : '–', title: s.firstBpm ? `${Math.round(s.firstBpm)} → ${Math.round(s.lastBpm)}` : '', sub: k('startNow') },
+      { label: k('inKey'), big: s.harmonicPct === null ? '–' : `${s.harmonicPct}%`, title: k('harmonic'), sub: s.topGenre ?? '' },
     ];
     return views[i.index % views.length]!;
   }
@@ -364,10 +365,10 @@ export class SetPickerAction extends CompanionAction {
 
   override face(i: Instance): KeyFace {
     const sets = this.c.sets;
-    if (!sets.length) return { label: 'Sets', title: 'Ask Claude to save a set', muted: true };
+    if (!sets.length) return { label: k('sets'), title: k('saveSetHint'), muted: true };
     const s = sets[i.index % sets.length]!;
     const live = this.c.active?.id === s.id;
-    return { label: `Sets ${(i.index % sets.length) + 1}/${sets.length}`, badge: live ? 'LIVE' : 'hold', title: s.name, sub: `${s.trackCount} tracks` };
+    return { label: `${k('sets')} ${(i.index % sets.length) + 1}/${sets.length}`, badge: live ? k('live') : k('hold'), title: s.name, sub: k('tracks', { n: s.trackCount }) };
   }
 
   override async press(i: Instance) {
@@ -420,12 +421,12 @@ export class MixDialAction extends DialBase {
 
   override strip(i: Instance): StripFace {
     const mode = mixModeLabel(i.settings.mode ?? 'best');
-    if (!this.c.lib) return { label: 'Mix', title: shortError(this.c), muted: true };
-    if (!this.c.lastPlayed) return { label: `Mix · ${mode}`, title: 'Play a track first', muted: true };
+    if (!this.c.lib) return { label: k('mix'), title: shortError(this.c), muted: true };
+    if (!this.c.lastPlayed) return { label: `${k('mix')} · ${mode}`, title: k('playFirst'), muted: true };
     const list = this.picks(i);
-    if (!list.length) return { label: `Mix · ${mode}`, title: 'No match', sub: 'Push to change mode', muted: true };
+    if (!list.length) return { label: `${k('mix')} · ${mode}`, title: k('noMatch'), sub: k('pushMode'), muted: true };
     i.index = Math.min(i.index, list.length - 1);
-    return trackStrip(`Mix · ${mode}`, list[i.index]!, `${i.index + 1}/${list.length}`, (i.index + 1) / list.length);
+    return trackStrip(`${k('mix')} · ${mode}`, list[i.index]!, `${i.index + 1}/${list.length}`, (i.index + 1) / list.length);
   }
 
   override rotate(i: Instance, ticks: number, id: string): void {
@@ -452,10 +453,10 @@ export class SetDialAction extends DialBase {
 
   override strip(): StripFace {
     const a = this.c.active;
-    if (!a) return { label: 'Set', title: 'No active set', sub: 'Save one from Claude', muted: true };
+    if (!a) return { label: k('set'), title: k('noSet'), sub: k('saveFromClaude'), muted: true };
     const i = Math.min(a.tracks.length - 1, Math.max(0, a.position + this.pending));
     const t = a.tracks[i]!;
-    return trackStrip(i === a.position ? 'Set · now' : `Set · ${i > a.position ? 'ahead' : 'back'}`, t, `${i + 1}/${a.tracks.length}`, (i + 1) / a.tracks.length);
+    return trackStrip(i === a.position ? k('setNow') : i > a.position ? k('setAhead') : k('setBack'), t, `${i + 1}/${a.tracks.length}`, (i + 1) / a.tracks.length);
   }
 
   // Fast spins are batched into one file write.
@@ -508,8 +509,8 @@ export class BpmDialAction extends DialBase {
     if (!this.c.lib) return { label: 'BPM', title: shortError(this.c), muted: true };
     const bpm = this.target(i);
     const r = this.results(i);
-    const label = `${bpm} BPM${i.settings.keyLock ? ' · in key' : ''}`;
-    if (!r.tracks.length) return { label, title: 'No tracks', sub: i.settings.keyLock ? 'Push to unlock key' : 'Turn to change BPM', muted: true };
+    const label = i.settings.keyLock ? k('bpmInKey', { bpm }) : `${bpm} BPM`;
+    if (!r.tracks.length) return { label, title: k('noTracks'), sub: i.settings.keyLock ? k('pushUnlock') : k('turnBpm'), muted: true };
     const t = r.tracks[i.index % r.tracks.length]!;
     return trackStrip(label, t, `${(i.index % r.tracks.length) + 1}/${r.total}`);
   }

@@ -10,6 +10,7 @@ import streamDeck from '@elgato/streamdeck';
 import { checkForUpdate } from '@rekordbox-companion/core';
 import { registerAll } from './actions.js';
 import { Companion, type GlobalSettings } from './companion.js';
+import { setKeyLang } from './i18n.js';
 
 const companion = new Companion(streamDeck.logger);
 registerAll(companion);
@@ -19,6 +20,7 @@ streamDeck.settings.onDidReceiveGlobalSettings<GlobalSettings>((ev) => {
 });
 
 await streamDeck.connect();
+setKeyLang(streamDeck.info.application.language);
 const settings = await streamDeck.settings.getGlobalSettings<GlobalSettings>();
 await companion.applySettings(settings);
 companion.start();

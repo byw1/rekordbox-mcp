@@ -4,16 +4,20 @@
  * only reloads when Rekordbox saves) and tells actions when to redraw.
  */
 import { explainError, harmonicMove, parseKey, RekordboxLibrary, SharedStore, type PublicTrack, type SavedSet, type SetTrack, type Suggestion, toPublic, type UpdateInfo } from '@rekordbox-companion/core';
+import { k } from './i18n.js';
 
 export type MixMode = 'best' | 'up' | 'down' | 'same' | 'boost';
 
-export const MIX_MODES: Array<{ id: MixMode; label: string; short: string }> = [
-  { id: 'best', label: 'Best match', short: 'Best' },
-  { id: 'up', label: 'Energy up', short: 'Up ↑' },
-  { id: 'down', label: 'Energy down', short: 'Down ↓' },
-  { id: 'same', label: 'Same key', short: 'Same key' },
-  { id: 'boost', label: 'Key boost (+2 / +7)', short: 'Boost' },
-];
+/** Mix modes; labels are looked up in the Stream Deck app's language. */
+export const MIX_MODES: ReadonlyArray<{ readonly id: MixMode; readonly label: string; readonly short: string }> = (['best', 'up', 'down', 'same', 'boost'] as const).map((id) => ({
+  id,
+  get label() {
+    return k(`mode.${id}`);
+  },
+  get short() {
+    return k(`short.${id}`);
+  },
+}));
 
 export function mixModeLabel(m: MixMode, short = false): string {
   const x = MIX_MODES.find((y) => y.id === m) ?? MIX_MODES[0]!;
@@ -321,12 +325,12 @@ export class Companion {
       const done = this.active.position >= this.active.tracks.length - 1;
       return {
         track: this.active.tracks[i]!,
-        label: done ? 'Set done' : `Next · ${i + 1}/${this.active.tracks.length}`,
+        label: done ? k('setDone') : k('nextPos', { pos: `${i + 1}/${this.active.tracks.length}` }),
         progress: (this.active.position + 1) / this.active.tracks.length,
       };
     }
     const s = this.suggestions[this.suggestionIndex];
-    return s ? { track: s, label: `Mix next ${this.suggestionIndex + 1}/${this.suggestions.length}` } : null;
+    return s ? { track: s, label: k('mixNext', { pos: `${this.suggestionIndex + 1}/${this.suggestions.length}` }) } : null;
   }
 
   /** Minutes left in the active set from the current track. */
@@ -354,7 +358,7 @@ export class Companion {
       lastPlayed: this.lastPlayed ? `${this.lastPlayed.artist} – ${this.lastPlayed.title}` : null,
       sets: this.sets,
       playlists: this.playlists(),
-      mixModes: MIX_MODES,
+      mixModes: MIX_MODES.map((m) => ({ id: m.id, label: m.label, short: m.short })),
     };
   }
 }
