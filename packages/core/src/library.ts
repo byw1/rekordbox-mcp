@@ -719,6 +719,23 @@ export class RekordboxLibrary {
     return parseAnlz(d, e);
   }
 
+  /** Absolute paths of the track's analysis files (.DAT, .EXT, .2EX) that exist on disk. */
+  analysisFiles(trackId: string): { dat: string | null; ext: string | null; ex2: string | null } {
+    const none = { dat: null, ext: null, ex2: null };
+    const t = this.byId.get(trackId);
+    if (!t?.anlzPath) return none;
+    const share = resolve(this.location.dataDir, 'share');
+    const dat = resolve(share, t.anlzPath.replace(/^[\\/]+/, ''));
+    if (!dat.startsWith(share + sep)) return none;
+    const pick = (p: string): string | null => (existsSync(p) ? p : null);
+    return { dat: pick(dat), ext: pick(dat.replace(/\.DAT$/i, '.EXT')), ex2: pick(dat.replace(/\.DAT$/i, '.2EX')) };
+  }
+
+  /** Folder that holds the library (master.db and the share folder). */
+  get dataDir(): string {
+    return this.location.dataDir;
+  }
+
   /** Ranks tracks that mix well after `trackId`. */
   suggestNext(trackId: string, opts: { limit?: number; maxTempoShiftPct?: number; energy?: 'up' | 'down' | 'same'; excludeIds?: string[]; pool?: Track[] } = {}): Suggestion[] {
     const from = this.byId.get(trackId);

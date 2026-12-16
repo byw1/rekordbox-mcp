@@ -57,7 +57,7 @@ async function openDrive(drive: string | undefined): Promise<{ device: DeviceLib
   return { device: await openDeviceLibrary(drives[0]!.root), drives };
 }
 
-async function setTracks(ctx: DjToolContext, lib: RekordboxLibrary, a: { setId?: string; trackIds?: string[]; playlist?: string }): Promise<{ name: string; tracks: Track[] } | string> {
+export async function setTracks(ctx: DjToolContext, lib: RekordboxLibrary, a: { setId?: string; trackIds?: string[]; playlist?: string }): Promise<{ name: string; tracks: Track[] } | string> {
   if (a.setId) {
     const set = await ctx.store.getSet(a.setId);
     if (!set) return `No saved set with id "${a.setId}".`;

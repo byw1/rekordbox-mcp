@@ -30,6 +30,9 @@ Fast, safe, and set up in about a minute. No terminal, no Python, no keys to dow
 - "Plan a 2-hour wedding set." (venue profiles for club, bar, wedding, festival, warm-up, afterhours, corporate, rooftop and radio shape the curve, tempo and how familiar the tracks are)
 - "Get my Friday set ready." (checks every track: file there, analysed, cues set, CDJ-friendly format; checks the USB stick has everything with the current beat grid; writes a printable set sheet with start times, mix notes and a packing list)
 - "What's on my USB stick, and what's missing from it?" (reads the stick's Rekordbox export and compares it with your laptop)
+- "Put my Friday set on this USB stick." (copies the music and its analysis and writes the library CDJs read, so you can plug in and play; you see a plan first, and a stick Rekordbox wrote is never overwritten without your OK and a backup)
+- "Import this Spotify playlist." (also Beatport charts and playlists, SoundCloud sets, or a pasted tracklist or CSV: each track is matched to your library, remixes and edits told apart, with buy links for what's missing and a Rekordbox playlist one confirm away)
+- "How have my sets changed this year?" (a month-by-month timeline of tempo, energy, genres, set length and new music, with the big shifts and milestones called out)
 - "Recap last night's gig and make me a card to post." (stats, peak moment, debuts and comebacks, smoothest mix, and a 1080×1350 recap image)
 - "Dig up tracks I've forgotten that fit my sound." (Deep cuts: unplayed for a year, but in your styles and mixing into your recent sets)
 - "Merge my duplicates." (each duplicate folds into the copy with your cues, keeping playlists, play history, My Tags and play counts; previewed and undoable)
@@ -98,7 +101,7 @@ or a plain-English fix if something's off (drive not plugged in, Rekordbox never
   4. It first saves a verified backup of your library, then writes a re-encrypted copy, checks it reads back correctly, and swaps it in atomically.
   5. "Undo that" (or the **Undo** button) puts the backup back. Backups live in the Rekordbox Companion folder (`backups/`); the last 30 are kept.
 - **Rekordbox XML export is always safe**: it writes a separate `rekordbox.xml` file (to `Music/Rekordbox Companion`) that you can open in Rekordbox under Preferences → Advanced → Database → rekordbox xml, even while Rekordbox is running.
-- Everything runs on your computer. Nothing is uploaded anywhere.
+- Everything runs on your computer. Nothing is uploaded anywhere. (Importing a playlist link downloads that public page; see [privacy](docs/privacy.md).)
 
 ## How it works
 

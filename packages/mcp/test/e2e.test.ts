@@ -218,6 +218,31 @@ describe.skipIf(!existsSync(SERVER))('built MCP server over stdio', () => {
     expect(String(r.structuredContent?.note)).toMatch(/missing/);
   });
 
+  it('imports a pasted playlist, plans a USB export, and shows the set history timeline', async () => {
+    const first = json(await call('search_tracks', { limit: 2 })).tracks as Array<{ artist: string; title: string }>;
+    const text = [...first.map((t) => `${t.artist} - ${t.title}`), 'Nobody Real - Not In This Library 9000'].join('\n');
+    const imp = json(await call('import_playlist', { text, name: 'Pasted' }));
+    expect(imp.tracks).toBe(3);
+    expect(imp.matched).toBeGreaterThanOrEqual(2);
+    expect(imp.missing).toBe(1);
+    expect(imp.missingTracks[0].beatport).toMatch(/^https:\/\/www\.beatport\.com\/search\?q=/);
+    expect(imp.changes[0]).toMatchObject({ op: 'createPlaylist', name: 'Pasted' });
+    expect(imp.savedSet.id).toBeTruthy();
+    const noArgs = await call('import_playlist', {});
+    expect(noArgs.isError).toBe(true);
+
+    const stick = mkdtempSync(join(tmpdir(), 'rbc-stick-'));
+    const plan = json(await call('export_to_usb', { drive: stick, setId: imp.savedSet.id }));
+    // The fixture's audio files aren't on disk, so nothing can be copied, and nothing is written.
+    expect(plan.blocked).toMatch(/can go on a stick|can't go/);
+    expect(existsSync(join(stick, 'PIONEER'))).toBe(false);
+
+    const tl = await call('set_history', { grain: 'quarter' });
+    expect(tl.isError).toBeFalsy();
+    const t = json(tl);
+    expect(t.sessions === 0 || Array.isArray(t.periods)).toBe(true);
+  });
+
   it('serves workflow prompts', async () => {
     const { prompts } = await client.listPrompts();
     expect(prompts.map((p) => p.name).sort()).toEqual(['dig-crates', 'next-track', 'plan-gig', 'review-last-gig', 'teach-me', 'tidy-library', 'track-request']);

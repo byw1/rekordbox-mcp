@@ -35,6 +35,7 @@ Stuck mid-set? *"What should I play after this?"* (`suggest_next_tracks`), or tu
 - *"What did I play last night?"* (`play_history`)
 - *"Review my last gig."* — energy shape, smoothest and roughest mixes, what you leaned on (`gig_insights`, or the **Review my last gig** prompt).
 - *"Make me a set shaped like my last gig, but with different tracks."* (`build_set`)
+- *"How have my sets changed since last spring?"* — tempo, energy, genres, set length and new music per month, with the shifts and milestones called out (`set_history`).
 
 ## Tidying up
 
@@ -46,6 +47,8 @@ Stuck mid-set? *"What should I play after this?"* (`suggest_next_tracks`), or tu
 
 - *"Export my Gigs folder as Rekordbox XML."* — safe even while Rekordbox is open (`export_rekordbox_xml`).
 - *"Import the playlists from this rekordbox.xml."* — matched to tracks you already have, previewed first (`import_rekordbox_xml`).
+- *"Import this Spotify playlist: https://open.spotify.com/playlist/…"* — also Beatport charts/playlists, SoundCloud sets, or a pasted tracklist or Exportify CSV. Matched to your library with remixes and edits told apart; what's missing comes with Beatport, Bandcamp and Traxsource search links; matches are saved as a set and can become a Rekordbox playlist (`import_playlist`).
+- *"Put that set on my USB stick."* — copies the music and analysis and writes the CDJ library; shows a plan first, merges into sticks it wrote before, and won't overwrite a stick Rekordbox wrote unless you say so (backed up first) (`export_to_usb`).
 
 ## Got a recipe?
 

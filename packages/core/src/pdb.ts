@@ -100,9 +100,8 @@ function* rows(buf: Buffer, table: number): Generator<number> {
       const next = buf.readUInt32LE(base + 12);
       const flags = buf[base + 27]!;
       if ((flags & 0x40) === 0 && buf.readUInt32LE(base + 8) === table) {
-        const small = buf[base + 24]!;
-        const large = buf.readUInt16LE(base + 34);
-        const n = large > small && large !== 0x1fff ? large : small;
+        // Bytes 0x18-0x1a pack num_row_offsets (13 bits) and num_rows (11 bits).
+        const n = buf.readUIntLE(base + 0x18, 3) & 0x1fff;
         const groups = Math.ceil(n / 16);
         const end = base + pageSize;
         for (let g = 0; g < groups; g++) {
