@@ -130,6 +130,9 @@ or a plain-English fix if something's off (drive not plugged in, Rekordbox never
 npm install
 npm run build      # builds core, out/Rekordbox-Companion.mcpb and out/*.streamDeckPlugin
 npm test           # unit + end-to-end tests (real SQLCipher fixtures, stdio MCP, fake Stream Deck)
+npm run sample-library            # a realistic made-up library in ./sample-library (no Rekordbox needed)
+npm run docs:tools                # regenerate docs/reference/tools.md from the built extension
+npm run docs:build                # build the website into _site/
 node scripts/preview-panel.mjs   # screenshots of the in-chat panel (needs Chrome)
 ```
 
@@ -141,10 +144,13 @@ Test fixtures are regenerated with `python3 scripts/make_fixtures.py <pyrekordbo
 
 ## Roadmap
 
-- Smart playlist contents
-- Editing hot cues and memory cues (needs the analysis files updated too)
-- Listing in the Elgato Marketplace and Claude's extension directory (copy and images ready in [docs/listing](docs/listing/README.md))
-- Code-signed installers
+See [ROADMAP.md](ROADMAP.md): 40 ideas, from golden tests across Rekordbox versions to a plugin API, with the status of each and the issue to follow.
+
+## Contributing
+
+Contributions are welcome, and you don't need Rekordbox or a Stream Deck: `npm run sample-library` generates a realistic, encrypted test library.
+Start with [CONTRIBUTING.md](CONTRIBUTING.md), the [architecture tour](docs/guide/architecture.md), and the [good first issues](https://github.com/byw1/rekordbox-mcp/labels/good%20first%20issue).
+Docs: [recipes](docs/guide/recipes.md) · [tool reference](docs/reference/tools.md) · [changelog](CHANGELOG.md) · [security](SECURITY.md).
 
 ## Credits
 

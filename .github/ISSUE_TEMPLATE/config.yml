@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or idea to discuss
+    url: https://github.com/byw1/rekordbox-mcp/discussions
+    about: Ask questions and share set-planning ideas with other DJs and contributors.
+  - name: Security problem
+    url: https://github.com/byw1/rekordbox-mcp/security/advisories/new
+    about: Please report security issues privately.
+  - name: Troubleshooting guide
+    url: https://github.com/byw1/rekordbox-mcp/blob/main/docs/troubleshooting.md
+    about: Fixes for the most common setup problems.

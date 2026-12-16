@@ -22,4 +22,5 @@ export * from './pdb.js';
 export * from './gigprep.js';
 export * from './curate.js';
 export * from './audio.js';
+export * from './sample.js';
 export * from './update.js';

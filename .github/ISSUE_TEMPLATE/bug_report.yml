@@ -1,0 +1,68 @@
+name: Bug report
+description: Something doesn't work, shows wrong data, or looks off.
+labels: ["bug", "needs triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please **don't attach your master.db or paste private file paths**. Ask Claude *"Check my Rekordbox setup"* and paste the checklist instead: it has everything we need.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did it happen?
+      options:
+        - Claude extension
+        - Stream Deck plugin
+        - Both
+        - Website / docs
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you saw instead.
+      placeholder: I asked Claude to build a 90-minute warm-up and it...
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Setup checklist
+      description: Ask Claude "Check my Rekordbox setup" and paste the result.
+      render: text
+  - type: input
+    id: rekordbox
+    attributes:
+      label: Rekordbox version
+      placeholder: "7.3.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Windows 11
+        - Windows 10
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Rekordbox Companion version
+      description: Claude → Settings → Extensions, or the Stream Deck plugin list.
+      placeholder: "0.1.0"
+  - type: input
+    id: size
+    attributes:
+      label: Roughly how many tracks are in your library?
+      placeholder: "12,000"
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Screenshots of the panel or keys help a lot.

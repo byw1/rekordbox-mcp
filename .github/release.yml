@@ -1,0 +1,17 @@
+# Categories for GitHub's auto-generated release notes (by PR label).
+changelog:
+  exclude:
+    labels: ["skip changelog"]
+  categories:
+    - title: New for DJs
+      labels: ["enhancement", "feature"]
+    - title: Fixes
+      labels: ["bug"]
+    - title: Stream Deck
+      labels: ["streamdeck"]
+    - title: Rekordbox compatibility
+      labels: ["compatibility"]
+    - title: Docs
+      labels: ["documentation"]
+    - title: Under the hood
+      labels: ["*"]
