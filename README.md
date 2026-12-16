@@ -5,6 +5,8 @@
 <p align="center">Talk to your Rekordbox library in Claude, and keep your next track on your Stream Deck.<br>
 Fast, safe, and set up in about a minute. No terminal, no Python, no keys to download.</p>
 
+<p align="center"><img src="docs/demo/claude-panel.gif" width="420" alt="Asking Claude to check setup, show the library, build a set, plan mixes and preview a playlist change"> <img src="docs/demo/streamdeck.gif" width="420" alt="Stream Deck keys following a planned set track by track"></p>
+
 ---
 
 ## What it does

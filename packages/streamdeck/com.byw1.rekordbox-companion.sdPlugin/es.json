@@ -1,0 +1,76 @@
+{
+  "Name": "Rekordbox Companion",
+  "Description": "Tu biblioteca de Rekordbox en el Stream Deck: lo último que pinchaste, qué mezclar después (por energía o tono), una rueda Camelot, cronómetro, estadísticas de la sesión y los sets que planificaste con Claude. Los diales del Stream Deck + recorren sugerencias, avanzan por el set y buscan temas por BPM. Solo lectura: nunca modifica tu biblioteca. No oficial.",
+  "com.byw1.rekordbox-companion.now": {
+    "Name": "Último tema",
+    "Tooltip": "El último tema de tu historial de Rekordbox: BPM, tono y título. Pulsa para actualizar."
+  },
+  "com.byw1.rekordbox-companion.next": {
+    "Name": "Siguiente",
+    "Tooltip": "El siguiente tema de tu set activo, o la mejor mezcla tras el último tema. Pulsa para avanzar."
+  },
+  "com.byw1.rekordbox-companion.prev": {
+    "Name": "Atrás",
+    "Tooltip": "Retrocede un tema en tu set activo."
+  },
+  "com.byw1.rekordbox-companion.set": {
+    "Name": "Progreso del set",
+    "Tooltip": "Dónde estás en el set y cuántos minutos quedan. Mantén pulsado para empezar el set de nuevo."
+  },
+  "com.byw1.rekordbox-companion.mix": {
+    "Name": "Sugerencia de mezcla",
+    "Tooltip": "El mejor tema para mezclar a continuación. Elige un modo (mejor opción, más/menos energía, mismo tono, subida de tono) y, si quieres, una lista. Toca para la siguiente sugerencia, mantén para cambiar de modo."
+  },
+  "com.byw1.rekordbox-companion.wheel": {
+    "Name": "Rueda de tonos",
+    "Tooltip": "Rueda Camelot iluminada alrededor del último tono que pinchaste, con los tonos que mezclan bien."
+  },
+  "com.byw1.rekordbox-companion.timer": {
+    "Name": "Cronómetro del set",
+    "Tooltip": "Cronómetro para tu set. Toca para iniciar o pausar, mantén para reiniciar."
+  },
+  "com.byw1.rekordbox-companion.session": {
+    "Name": "Estadísticas de la sesión",
+    "Tooltip": "El historial de esta noche: temas sonados, recorrido de BPM y cuántas mezclas fueron en tono. Toca para cambiar de vista."
+  },
+  "com.byw1.rekordbox-companion.sets": {
+    "Name": "Selector de sets",
+    "Tooltip": "Recorre los sets que guardaste desde Claude. Toca para el siguiente, mantén para cargarlo."
+  },
+  "com.byw1.rekordbox-companion.dial-mix": {
+    "Name": "Dial de mezcla",
+    "Tooltip": "Stream Deck +: recorre las sugerencias de mezcla para el último tema.",
+    "Encoder": {
+      "TriggerDescription": {
+        "Rotate": "Recorrer sugerencias",
+        "Push": "Cambiar modo",
+        "Touch": "Volver al inicio"
+      }
+    }
+  },
+  "com.byw1.rekordbox-companion.dial-set": {
+    "Name": "Dial del set",
+    "Tooltip": "Stream Deck +: avanza por tu set activo.",
+    "Encoder": {
+      "TriggerDescription": {
+        "Rotate": "Avanzar por el set",
+        "Push": "Sincronizar con el último",
+        "Touch": "Sincronizar",
+        "LongTouch": "Reiniciar set"
+      }
+    }
+  },
+  "com.byw1.rekordbox-companion.dial-bpm": {
+    "Name": "Buscador de BPM",
+    "Tooltip": "Stream Deck +: elige un BPM y mira los temas que encajan, si quieres en tono con lo último que pinchaste.",
+    "Encoder": {
+      "TriggerDescription": {
+        "Rotate": "Cambiar BPM",
+        "Push": "Fijar tono",
+        "Touch": "Siguiente resultado",
+        "LongTouch": "Restablecer BPM"
+      }
+    }
+  },
+  "Localization": {}
+}
