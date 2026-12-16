@@ -32,7 +32,10 @@ const results = {
   overview: await call('library_overview'),
   tracks: await call('suggest_next_tracks', { track: '1', limit: 8 }),
   track: await call('get_track', { track: '1' }),
-  set: await call('build_set', { seed: '1', length: 8, name: 'Friday warm-up', bpmEnd: 126 }),
+  set: await call('build_set', { durationMin: 60, shape: 'warmup', name: 'Friday warm-up' }),
+  transitions: await call('plan_transitions', { from: '1', to: '3' }),
+  gigs: await call('gig_insights'),
+  crates: await call('smart_crates'),
 };
 await client.close();
 

@@ -17,15 +17,39 @@ Fast, read-only, and set up in about a minute. No terminal, no Python, no keys t
 - "Build me a 12-track warm-up from my House playlist that ends around 126 BPM, and save it."
 - "Show me *Glue*." (you get the waveform, phrases like intro and chorus, and your hot cues)
 - "Find duplicates and tracks I never analysed."
+- "Plan a 90-minute peak-time set that builds to 130 BPM. Skip anything I played at my last two gigs." (you get an energy curve you can drag to reorder)
+- "Make me a set shaped like my last gig, but with different tracks."
+- "How should I mix these two?" (exact mix-out point, where to cue, how many bars to blend, and a technique for the key change)
+- "What do my past gigs say about how I play?" (signature transitions, go-to tracks, favourites you've forgotten)
+- "Show me my crates." (fresh unplayed tracks, forgotten gems, peak-time weapons, warm-up selectors, genre × BPM clusters)
 
-**On your Stream Deck**, four keys:
+Claude also gets ready-made workflows: **Plan a gig**, **What should I play next?**, **Review my last gig**, **Tidy my library** and **Dig through my crates**.
 
-| Key | Shows | Press to |
-|---|---|---|
-| **Last Played** | The last track in your Rekordbox history, with BPM and key | Refresh |
-| **Next Up** | The next track of the set you saved in Claude, or the best harmonic mix after your last track | Move forward |
-| **Step Back** | Where you are in the set | Go back one |
-| **Set Progress** | Set name, track 3/12, minutes left | Restart the set |
+**How the smarts work:** every track gets an energy level from 1 to 10. If you tag energy yourself (a My Tag like "Peak time", or "Energy 7" in the comment, as Mixed In Key writes it), that wins; otherwise it's estimated from genre and BPM. Sets are planned with a beam search that follows an energy curve while keeping every mix harmonic and in tempo, and gives a bonus to transitions you've actually played before in your Rekordbox history.
+
+**On your Stream Deck**, nine keys and three Stream Deck + dials:
+
+<p align="center"><img src="docs/img/streamdeck-keys.png" width="640" alt="Rekordbox Companion keys and touch strip"></p>
+
+| Key | Shows | Tap | Hold |
+|---|---|---|---|
+| **Last Played** | Last track in your Rekordbox history, BPM and key | Refresh | |
+| **Next Up** | Next track of the set you saved in Claude, or the best mix after your last track | Move forward | |
+| **Step Back** | The track you're on in the set | Go back one | |
+| **Set Progress** | Set name, track 3/12, minutes left | Refresh | Restart the set |
+| **Mix Pick** | Best next track by intent: best match, energy up, energy down, same key or key boost; optionally only from one playlist | Next pick | Switch mode |
+| **Key Wheel** | Camelot wheel lit up around the key you just played | Refresh | |
+| **Set Timer** | Stopwatch for your set, plus minutes of set left | Start / pause | Reset |
+| **Session Stats** | Tonight's tracks played, BPM journey and % of mixes in key | Flip view | |
+| **Set Picker** | Sets you saved from Claude | Next set | Load it |
+
+| Dial (Stream Deck +) | Turn | Push | Touch |
+|---|---|---|---|
+| **Mix Dial** | Scroll picks for the track you just played | Change mode | Back to top |
+| **Set Dial** | Step through your set | Sync to what you last played | Long-touch: restart |
+| **BPM Finder** | Change BPM, see matching tracks | Only tracks in key | Next result (long-touch: reset) |
+
+**Auto-follow:** when you play the next track of your set in Rekordbox, every key moves along by itself. Turn it off in any key's settings.
 
 Keys are coloured like the Camelot wheel, so compatible keys look alike at a glance.
 
@@ -70,7 +94,9 @@ or a plain-English fix if something's off (drive not plugged in, Rekordbox never
 
 - **No native code.** Decryption uses Node's built-in crypto, and SQLite runs as WebAssembly, so one build works on every Mac and PC, inside Claude's and Stream Deck's own Node runtimes.
 - **Fast.** A 30,000-track library loads in under a second, and searches take about 1–2 ms.
-- **Tools:** `check_setup`, `library_overview`, `search_tracks`, `get_track`, `list_playlists`, `get_playlist`, `play_history`, `suggest_next_tracks`, `build_set`, `saved_sets`, `library_health` and `query_library` (read-only SQL for anything else).
+- **Tools:** `check_setup`, `library_overview`, `search_tracks`, `get_track`, `list_playlists`, `get_playlist`, `play_history`, `suggest_next_tracks`, `build_set` (energy-curve set planner), `plan_transitions` (phrase-aware mix points), `gig_insights`, `smart_crates`, `saved_sets`, `library_health` and `query_library` (read-only SQL for anything else).
+- **Prompts:** `plan-gig`, `next-track`, `review-last-gig`, `tidy-library`, `dig-crates`.
+- **DJ brain:** `packages/core/src/dj.ts` (energy, transition scoring, set planning, duplicates, cleanup, crates). Plans a 3-hour set from a 30,000-track library in about a second.
 
 ## Develop
 
@@ -91,7 +117,6 @@ Test fixtures are regenerated with `python3 scripts/make_fixtures.py <pyrekordbo
 
 - Smart playlist contents
 - Write support, done carefully: staged changes you approve in the chat panel, applied only while Rekordbox is closed, with an automatic backup and undo
-- Stream Deck + dials (scroll suggestions, nudge set position)
 - Listing in the Elgato Marketplace and Claude's extension directory (copy and images ready in [docs/listing](docs/listing/README.md))
 - Code-signed installers
 

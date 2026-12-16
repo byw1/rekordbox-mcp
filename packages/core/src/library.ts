@@ -470,6 +470,11 @@ export class RekordboxLibrary {
     return this.tracks.length;
   }
 
+  /** Every track (including sampler sounds; filter on isSample). Do not mutate. */
+  allTracks(): readonly Track[] {
+    return this.tracks;
+  }
+
   track(id: string): Track | undefined {
     return this.byId.get(String(id));
   }
