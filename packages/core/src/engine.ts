@@ -487,6 +487,7 @@ export class LibraryEngine {
   private plainMain: { stamp: string; buf: Buffer; salt: Buffer } | null = null;
   private prev: LibrarySnapshot | null = null;
   private seeded = false;
+  private writing: Promise<void> = Promise.resolve();
 
   constructor(private readonly opts: EngineOptions) {}
 
@@ -537,7 +538,7 @@ export class LibraryEngine {
         snapshot,
         stats: { ...stats, walOnly: !!reuseMain, decryptMs: Math.round(decryptMs), indexMs: Math.round(performance.now() - t1) },
       };
-      if (cacheDir) void writeSnapshotCache(cacheDir, snapshot);
+      if (cacheDir) this.writing = this.writing.then(() => writeSnapshotCache(cacheDir, snapshot));
       if (keepDb) return { ...result, db };
       db.close();
       return result;
@@ -563,6 +564,11 @@ export class LibraryEngine {
     });
     if (dec.plainMain) this.plainMain = { stamp: stamp.db, ...dec.plainMain };
     return MemoryDatabase.fromBytes(dec.bytes);
+  }
+
+  /** Resolves once any background cache write has finished. */
+  idle(): Promise<void> {
+    return this.writing;
   }
 
   /** Drops the cached decrypted file (frees memory). */

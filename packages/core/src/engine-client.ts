@@ -104,6 +104,11 @@ export class EngineClient {
     return this.localEngine().openDatabase();
   }
 
+  /** Resolves once in-process background work (cache writes) has finished. */
+  idle(): Promise<void> {
+    return this.local?.idle() ?? Promise.resolve();
+  }
+
   close(): void {
     for (const p of this.pending.values()) p.reject(new Error('Library closed.'));
     this.pending.clear();

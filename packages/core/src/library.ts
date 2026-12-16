@@ -366,6 +366,11 @@ export class RekordboxLibrary {
     return this.dbLoading;
   }
 
+  /** Resolves once background work started by the last load (saving the startup cache) has finished. */
+  whenIdle(): Promise<void> {
+    return this.engine.idle();
+  }
+
   private requireDb(): MemoryDatabase {
     if (!this.db) throw new Error('The raw library database is not open yet: call `await library.ready()` first.');
     // Stale after a refresh done elsewhere (worker or cache): reopen in the background.

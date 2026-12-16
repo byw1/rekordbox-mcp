@@ -23,9 +23,15 @@ const SMALL = join(FIX, 'small', 'master.db');
 const WAL_LIB = join(FIX, 'golden', 'rb7.3-wal');
 
 const open: RekordboxLibrary[] = [];
-afterEach(() => {
-  while (open.length) open.pop()!.close();
-});
+/** Closes every library, after letting background cache writes finish (before temp folders are removed). */
+async function closeAll(): Promise<void> {
+  while (open.length) {
+    const l = open.pop()!;
+    await l.whenIdle();
+    l.close();
+  }
+}
+afterEach(closeAll);
 async function lib(path: string, opts: Parameters<typeof RekordboxLibrary.openFile>[2] = {}): Promise<RekordboxLibrary> {
   const l = await RekordboxLibrary.openFile(path, undefined, opts);
   open.push(l);
@@ -76,6 +82,7 @@ describe('snapshot cache', () => {
       await second.ready();
       expect(second.query('SELECT COUNT(*) FROM djmdContent').rows[0]![0]).toBe(first.query('SELECT COUNT(*) FROM djmdContent').rows[0]![0]);
     } finally {
+      await closeAll();
       rmSync(cacheDir, { recursive: true, force: true });
     }
   });
@@ -92,6 +99,7 @@ describe('snapshot cache', () => {
       expect(again.lastLoad?.mode).toBe('full');
       expect(again.lastLoad?.reused).toBe(again.size); // nothing actually changed, so every track is reused
     } finally {
+      await closeAll();
       rmSync(dir, { recursive: true, force: true });
     }
   });
@@ -117,6 +125,7 @@ describe('incremental refresh', () => {
       expect(l.stats().includesUncheckpointedChanges).toBe(true);
       expect(await l.refresh()).toBe(false);
     } finally {
+      await closeAll();
       rmSync(dir, { recursive: true, force: true });
     }
   });
