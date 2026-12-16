@@ -29,11 +29,21 @@
     { "name": "list_playlists", "description": "Your playlist tree" },
     { "name": "get_playlist", "description": "Tracks in a playlist with a summary" },
     { "name": "play_history", "description": "Past DJ sessions and what you played" },
-    { "name": "suggest_next_tracks", "description": "What mixes well after a track" },
-    { "name": "build_set", "description": "Plan a set that flows; optionally save it for Stream Deck and Rekordbox import" },
+    { "name": "suggest_next_tracks", "description": "What mixes well after a track, by key, tempo, energy and your own history" },
+    { "name": "build_set", "description": "Plan a set along an energy curve (warm-up, peak, journey, closing) or shaped like a past gig; save it for Stream Deck and Rekordbox import" },
+    { "name": "plan_transitions", "description": "Phrase-aware mix plan: when to mix out, where to cue, how many bars, which technique" },
+    { "name": "gig_insights", "description": "What your past gigs say: set shapes, signature transitions, go-to tracks, forgotten favourites" },
+    { "name": "smart_crates", "description": "Auto crates: fresh, forgotten gems, peak-time, warm-up, genre x BPM; export to Rekordbox" },
     { "name": "saved_sets", "description": "List, show or activate saved sets" },
-    { "name": "library_health", "description": "Duplicates, unanalysed tracks, missing keys and files" },
+    { "name": "library_health", "description": "Duplicates, versions, spelling variants, wrong BPM octave, low bitrate, missing keys and files" },
     { "name": "query_library", "description": "Advanced read-only SQL over Rekordbox tables" }
+  ],
+  "prompts": [
+    { "name": "plan-gig", "description": "Build a full set for an upcoming gig", "arguments": ["slot", "minutes", "vibe"], "text": "Help me plan my ${arguments.slot} set of ${arguments.minutes} minutes (vibe: ${arguments.vibe}) using my Rekordbox library. Use library_overview and gig_insights, then build_set, then plan_transitions." },
+    { "name": "next-track", "description": "What should I play next?", "arguments": ["track"], "text": "I'm playing ${arguments.track}. Use suggest_next_tracks and plan_transitions to tell me what to play next and where to mix." },
+    { "name": "review-last-gig", "description": "Review my last gig", "text": "Review my last DJ set with gig_insights (session last): shape of the night, roughest transitions and better alternatives." },
+    { "name": "tidy-library", "description": "Tidy my library", "text": "Run library_health and give me a prioritised cleanup plan with what to do in Rekordbox." },
+    { "name": "dig-crates", "description": "Dig through my crates", "text": "Use smart_crates and gig_insights to find forgotten gems and build a short set from them." }
   ],
   "compatibility": {
     "platforms": ["darwin", "win32"],

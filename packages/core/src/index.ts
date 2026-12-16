@@ -5,3 +5,4 @@ export * from './anlz.js';
 export * from './shared.js';
 export { decryptDatabase, rekordboxPassphrase, DecryptError } from './sqlcipher.js';
 export { MemoryDatabase, QueryTimeoutError } from './sqlite.js';
+export * from './dj.js';
