@@ -103,6 +103,21 @@ function viewOverview(d: Any): string {
     ${s.unanalysed || s.withoutKey ? `<p class="hint">${s.unanalysed} tracks still need analysing and ${s.withoutKey} have no key. Ask me for a library health check.</p>` : ''}`;
 }
 
+const MARK: Record<string, string> = { ok: '✓', warn: '!', fail: '✕' };
+
+function viewSetup(d: Any): string {
+  const checks = (d.checks as Any[]) ?? [];
+  return `
+    <header class="setup-head ${d.ok ? 'good' : 'bad'}"><span class="big">${d.ok ? '✓' : '!'}</span><div><h1>${esc(d.headline)}</h1>
+      <p class="sub">${d.ok ? 'You are all set. Try “What did I play at my last gig?”' : 'Rekordbox Companion can’t read your library yet.'}</p></div></header>
+    ${d.problem?.fix ? `<p class="hint"><b>What to do:</b> ${esc(d.problem.fix)}</p>` : ''}
+    <ul class="checks">${checks
+      .map((c) => `<li class="${esc(c.status)}"><span class="mark">${MARK[c.status] ?? ''}</span><span><b>${esc(c.label)}</b><span class="sub"> ${esc(c.detail)}</span></span></li>`)
+      .join('')}</ul>
+    ${d.ok ? '' : '<div class="actions"><button id="recheck">Check again</button></div>'}
+    <p class="sub foot">Read-only: nothing here changes your Rekordbox library.</p>`;
+}
+
 function viewTracks(d: Any): string {
   const tracks = d.tracks as Any[];
   const reasons = (d.reasons as Record<string, string>) ?? {};
@@ -178,12 +193,20 @@ function render(d: Any, push: boolean): void {
     case 'tracks': html = viewTracks(d); break;
     case 'track': html = viewTrack(d); break;
     case 'set': html = viewSet(d); break;
+    case 'setup': html = viewSetup(d); break;
     default: html = '<p class="sub">Nothing to show.</p>';
   }
   root.innerHTML = html;
   bindRows();
   bindBack();
   root.querySelectorAll<HTMLElement>('ol.set li[data-id]').forEach((li) => li.addEventListener('click', () => void openTrack(li.dataset.id!)));
+  document.getElementById('recheck')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget as HTMLButtonElement;
+    btn.disabled = true;
+    btn.textContent = 'Checking…';
+    const res = await app.callServerTool({ name: 'check_setup', arguments: {} });
+    if (res.structuredContent) render(res.structuredContent as Any, false);
+  });
   document.getElementById('save')?.addEventListener('click', async (e) => {
     const btn = e.currentTarget as HTMLButtonElement;
     btn.disabled = true;

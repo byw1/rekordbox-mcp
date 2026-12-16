@@ -31,6 +31,21 @@ export type ActionSettings = {
 };
 
 const HOLD_MS = 500;
+
+/** Two or three words that fit on a key; the settings panel has the full story. */
+const SHORT_ERRORS: Record<string, string> = {
+  'drive-not-connected': 'Plug in drive',
+  'not-installed': 'No Rekordbox',
+  'never-opened': 'Open Rekordbox',
+  'rekordbox-5': 'Needs RB 6/7',
+  'permission-denied': 'No access',
+  'busy-saving': 'Retrying…',
+  'cannot-unlock': 'Update needed',
+};
+
+function shortError(c: Companion): string {
+  return c.error ? (SHORT_ERRORS[c.errorCode ?? ''] ?? 'Library not found') : 'Loading library…';
+}
 const P = 'com.byw1.rekordbox-companion';
 
 function bpmText(b: number): string {
@@ -72,7 +87,7 @@ abstract class CompanionAction extends SingletonAction<ActionSettings> {
   }
 
   protected noLibrary(label: string): KeyFace {
-    return { label, title: this.c.error ?? 'Loading library…', muted: true };
+    return { label, title: shortError(this.c), muted: true };
   }
 
   protected get(id: string): Instance {
@@ -404,7 +419,7 @@ export class MixDialAction extends DialBase {
 
   override strip(i: Instance): StripFace {
     const mode = mixModeLabel(i.settings.mode ?? 'best');
-    if (!this.c.lib) return { label: 'Mix', title: this.c.error ?? 'Loading library…', muted: true };
+    if (!this.c.lib) return { label: 'Mix', title: shortError(this.c), muted: true };
     if (!this.c.lastPlayed) return { label: `Mix · ${mode}`, title: 'Play a track first', muted: true };
     const list = this.picks(i);
     if (!list.length) return { label: `Mix · ${mode}`, title: 'No match', sub: 'Push to change mode', muted: true };
@@ -489,7 +504,7 @@ export class BpmDialAction extends DialBase {
   }
 
   override strip(i: Instance): StripFace {
-    if (!this.c.lib) return { label: 'BPM', title: this.c.error ?? 'Loading library…', muted: true };
+    if (!this.c.lib) return { label: 'BPM', title: shortError(this.c), muted: true };
     const bpm = this.target(i);
     const r = this.results(i);
     const label = `${bpm} BPM${i.settings.keyLock ? ' · in key' : ''}`;

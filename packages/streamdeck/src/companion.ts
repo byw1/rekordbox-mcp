@@ -3,7 +3,7 @@
  * last played track, session stats and a set timer. Polls cheaply (the library
  * only reloads when Rekordbox saves) and tells actions when to redraw.
  */
-import { harmonicMove, parseKey, LibraryNotFoundError, RekordboxLibrary, SharedStore, type PublicTrack, type SavedSet, type SetTrack, type Suggestion, toPublic } from '@rekordbox-companion/core';
+import { explainError, harmonicMove, parseKey, RekordboxLibrary, SharedStore, type PublicTrack, type SavedSet, type SetTrack, type Suggestion, toPublic } from '@rekordbox-companion/core';
 
 export type MixMode = 'best' | 'up' | 'down' | 'same' | 'boost';
 
@@ -136,6 +136,8 @@ export type Logger = { info(m: string): void; warn(m: string): void; error(m: st
 export class Companion {
   lib: RekordboxLibrary | null = null;
   error: string | null = null;
+  errorFix: string | null = null;
+  errorCode: string | null = null;
   store: SharedStore;
   active: (SavedSet & { position: number }) | null = null;
   lastPlayed: PublicTrack | null = null;
@@ -200,10 +202,15 @@ export class Companion {
         .then((lib) => {
           this.lib = lib;
           this.error = null;
+          this.errorFix = null;
+          this.errorCode = null;
           this.log.info(`Loaded ${lib.size} tracks from ${lib.location.dbPath}`);
         })
         .catch((e: Error) => {
-          this.error = e instanceof LibraryNotFoundError ? 'No Rekordbox library found' : e.message;
+          const problem = explainError(e);
+          this.error = problem.title;
+          this.errorFix = problem.fix || null;
+          this.errorCode = problem.code;
           this.log.warn(`Library not loaded: ${e.message}`);
         })
         .finally(() => {
@@ -310,6 +317,7 @@ export class Companion {
       tracks: this.lib?.size ?? 0,
       path: this.lib?.location.dbPath ?? null,
       error: this.error,
+      fix: this.errorFix,
       autoFollow: this.autoFollow,
       activeSet: this.active ? { name: this.active.name, position: this.active.position + 1, total: this.active.tracks.length } : null,
       lastPlayed: this.lastPlayed ? `${this.lastPlayed.artist} – ${this.lastPlayed.title}` : null,

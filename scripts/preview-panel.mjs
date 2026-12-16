@@ -28,6 +28,7 @@ await client.connect(new StdioClientTransport({
 }));
 const call = (name, args = {}) => client.callTool({ name, arguments: args });
 const results = {
+  setup: await call('check_setup'),
   overview: await call('library_overview'),
   tracks: await call('suggest_next_tracks', { track: '1', limit: 8 }),
   track: await call('get_track', { track: '1' }),
