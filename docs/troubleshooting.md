@@ -38,4 +38,8 @@ If you moved your library to an external drive in Rekordbox's preferences, it's 
 
 ## Reporting a problem
 
-[Open an issue](https://github.com/byw1/rekordbox-mcp/issues/new) and paste what *"Check my Rekordbox setup"* shows. It includes file paths and counts, never track names or audio.
+Ask Claude to *"create a diagnostics report"*. It saves a file with versions, setup checks and recent errors (no track, playlist or file names; see [privacy](privacy.md)) and gives you a link to [open an issue](https://github.com/byw1/rekordbox-mcp/issues/new). Drag the file into the issue.
+
+## Rekordbox says the library is damaged, or the computer crashed during a change
+
+Ask Claude to *"check my library files"*. Rekordbox Companion keeps a journal of every change while it writes, so after a crash, power cut or full disk it either finishes the change or puts the library back exactly as it was the next time it starts. The check also tests the library's integrity seal and structure and lists the backups it keeps (one before every change). If something is damaged, Claude can restore a backup for you; your current files are backed up first, so that can be reverted too. Close Rekordbox before repairing.

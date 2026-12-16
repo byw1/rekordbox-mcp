@@ -19,7 +19,7 @@
     "mcp_config": {
       "command": "node",
       "args": ["${__dirname}/server/index.mjs"],
-      "env": { "RBC_LIBRARY_PATH": "${user_config.library_path}" }
+      "env": { "RBC_LIBRARY_PATH": "${user_config.library_path}", "RBC_USAGE_STATS": "${user_config.share_usage_stats}" }
     }
   },
   "tools": [
@@ -44,6 +44,8 @@
     { "name": "edit_history", "description": "Changes made and backups kept" },
     { "name": "export_rekordbox_xml", "description": "Export playlists to a rekordbox.xml file" },
     { "name": "import_rekordbox_xml", "description": "Import playlists from a rekordbox.xml file" },
+    { "name": "create_diagnostics_report", "description": "Save a redacted diagnostics report to attach to a bug report" },
+    { "name": "usage_stats", "description": "See or change the opt-in anonymous usage statistics (off by default)" },
     { "name": "repair_library", "description": "Check library files for damage or interrupted changes; recover, list or restore backups" }
   ],
   "prompts": [
@@ -63,6 +65,13 @@
       "title": "Rekordbox library folder (optional)",
       "description": "Leave empty to find it automatically. Only set this if your library lives somewhere unusual.",
       "required": false
+    },
+    "share_usage_stats": {
+      "type": "boolean",
+      "title": "Share anonymous usage statistics",
+      "description": "Off by default. Counts which features are used and whether they worked; never track, playlist or file names. Ask Claude what usage stats include for details.",
+      "required": false,
+      "default": false
     }
   }
 }

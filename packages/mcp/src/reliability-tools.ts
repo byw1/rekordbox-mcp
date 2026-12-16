@@ -1,24 +1,111 @@
 /**
  * Reliability tools: check and repair the library files (interrupted writes,
- * damage, backups).
+ * damage, backups), a redacted diagnostics report for bug reports, and the
+ * opt-in usage statistics switch.
  */
 import { basename } from 'node:path';
 import type { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
-import { checkLibraryFiles, EditError, type LibraryEditor, type RekordboxLibrary } from '@rekordbox-companion/core';
+import {
+  checkLibraryFiles,
+  createDiagnosticsReport,
+  EditError,
+  newIssueUrl,
+  TELEMETRY_POLICY,
+  type ErrorLog,
+  type LibraryEditor,
+  type RekordboxLibrary,
+  type Telemetry,
+} from '@rekordbox-companion/core';
 import { confirm } from './edit-tools.js';
 
 export interface ReliabilityToolDeps {
   getLibrary: () => Promise<RekordboxLibrary>;
-  getEditor: () => Promise<LibraryEditor>;
+  getEditor?: () => Promise<LibraryEditor>;
   log?: (msg: string) => void;
+  telemetry?: Telemetry;
+  errors?: ErrorLog;
+  libraryPath?: string | null;
+  version: string;
 }
+
+export const REPO = 'byw1/rekordbox-mcp';
 
 type ToolResult = { content: Array<{ type: 'text'; text: string }>; structuredContent?: Record<string, unknown>; isError?: boolean };
 const ok = (model: unknown): ToolResult => ({ content: [{ type: 'text', text: typeof model === 'string' ? model : JSON.stringify(model) }] });
 const fail = (message: string): ToolResult => ({ content: [{ type: 'text', text: message }], isError: true });
 
 export function registerReliabilityTools(server: McpServer, deps: ReliabilityToolDeps): void {
+  // ------------------------------------------------- create_diagnostics_report
+  server.registerTool(
+    'create_diagnostics_report',
+    {
+      title: 'Create a diagnostics report',
+      description:
+        'Saves a redacted diagnostics report (versions, OS, library size and database schema, setup and file checks, recent errors) to a file the user can attach to a bug report, ' +
+        'and returns a link to open a new GitHub issue. Contains no track, artist, playlist or file names. Use when the user wants to report a problem or asks for support.',
+      inputSchema: z.object({}),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    async () => {
+      let library: RekordboxLibrary | null = null;
+      let editor: LibraryEditor | null = null;
+      try {
+        library = await deps.getLibrary();
+        editor = deps.getEditor ? await deps.getEditor() : null;
+      } catch {
+        // the report explains why the library isn't available
+      }
+      const r = await createDiagnosticsReport({
+        app: { name: 'Rekordbox Companion', version: deps.version, component: 'Claude extension' },
+        library,
+        editor,
+        libraryPath: deps.libraryPath,
+        errors: deps.errors,
+        telemetry: deps.telemetry,
+      });
+      return ok({
+        file: r.file,
+        newIssue: newIssueUrl(REPO, { version: deps.version, component: 'Claude extension' }),
+        summary: r.markdown.split('\n').slice(2, 7).join('\n'),
+        next: 'Tell the user where the file is, that it contains no track or playlist names, and that they can open the link and drag the file into the issue. Nothing is sent automatically.',
+      });
+    },
+  );
+
+  // ------------------------------------------------------------- usage_stats
+  server.registerTool(
+    'usage_stats',
+    {
+      title: 'Anonymous usage statistics',
+      description:
+        'Shows or changes the opt-in anonymous usage statistics (off by default). "status" explains exactly what is and is not collected and shows everything waiting to be sent. ' +
+        'Only call "enable" or "disable" when the user explicitly asks to turn statistics on or off.',
+      inputSchema: z.object({ action: z.enum(['status', 'enable', 'disable']).optional() }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async ({ action }) => {
+      const t = deps.telemetry;
+      if (!t) return ok({ enabled: false, message: 'Usage statistics are not available in this build.' });
+      if (action === 'enable' || action === 'disable') {
+        const st = await t.status();
+        if (st.forcedBySetting) return ok({ enabled: st.enabled, message: 'This is controlled by the extension setting "Share anonymous usage statistics"; change it there.' });
+        await t.setEnabled(action === 'enable');
+      }
+      const st = await t.status();
+      return ok({
+        enabled: st.enabled,
+        whatItMeans: TELEMETRY_POLICY,
+        sending: st.endpoint ? `Sent once a day to ${st.endpoint}` : 'There is no statistics server yet, so nothing leaves this computer even when this is on.',
+        pendingFile: st.file,
+        pending: await t.preview(),
+      });
+    },
+  );
+
+  if (!deps.getEditor) return;
+  const getEditor = deps.getEditor;
+
   server.registerTool(
     'repair_library',
     {
@@ -36,7 +123,7 @@ export function registerReliabilityTools(server: McpServer, deps: ReliabilityToo
     },
     async ({ action, backup }, ctx) => {
       try {
-        const editor = await deps.getEditor();
+        const editor = await getEditor();
         switch (action ?? 'check') {
           case 'check': {
             const r = await checkLibraryFiles(editor);
