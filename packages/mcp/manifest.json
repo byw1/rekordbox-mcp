@@ -43,7 +43,8 @@
     { "name": "undo_library_edit", "description": "Undo a change" },
     { "name": "edit_history", "description": "Changes made and backups kept" },
     { "name": "export_rekordbox_xml", "description": "Export playlists to a rekordbox.xml file" },
-    { "name": "import_rekordbox_xml", "description": "Import playlists from a rekordbox.xml file" }
+    { "name": "import_rekordbox_xml", "description": "Import playlists from a rekordbox.xml file" },
+    { "name": "repair_library", "description": "Check library files for damage or interrupted changes; recover, list or restore backups" }
   ],
   "prompts": [
     { "name": "plan-gig", "description": "Build a full set for an upcoming gig", "arguments": ["slot", "minutes", "vibe"], "text": "Help me plan my ${arguments.slot} set of ${arguments.minutes} minutes (vibe: ${arguments.vibe}) using my Rekordbox library. Use library_overview and gig_insights, then build_set, then plan_transitions." },

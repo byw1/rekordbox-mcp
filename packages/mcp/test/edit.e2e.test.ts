@@ -104,4 +104,13 @@ describe.skipIf(!existsSync(SERVER))('write tools over stdio', () => {
     const restored = tree.find((p: { name: string }) => p.name === 'Restored');
     expect(restored.children.map((c: { name: string }) => c.name)).toEqual(['Friday Warmup']);
   });
+
+  it('checks library files and lists backups', async () => {
+    const r = json(await call('repair_library'));
+    expect(r.ok).toBe(true);
+    expect(r.checks.join('\n')).toMatch(/Interrupted change: None/);
+    const b = json(await call('repair_library', { action: 'list_backups' }));
+    expect(b.backups.length).toBeGreaterThan(0);
+    expect(json(await call('repair_library', { action: 'recover' })).outcome).toBe('clean');
+  });
 });

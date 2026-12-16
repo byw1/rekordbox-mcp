@@ -39,7 +39,15 @@ let editor: LibraryEditor | null = null;
 
 async function getEditor(): Promise<LibraryEditor> {
   const lib = await getLibrary();
-  if (!editor || editor.location.dbPath !== lib.location.dbPath) editor = new LibraryEditor(lib.location);
+  if (!editor || editor.location.dbPath !== lib.location.dbPath) {
+    editor = new LibraryEditor(lib.location);
+    // Finish or undo a change that a crash interrupted last time.
+    const r = await editor.recover().catch((e: Error) => ({ outcome: 'error', message: e.message }));
+    if (r.outcome !== 'clean') {
+      log(`write recovery: ${r.outcome}: ${r.message}`);
+      await lib.refresh();
+    }
+  }
   return editor;
 }
 
@@ -59,5 +67,6 @@ serveStdio(
   { onerror: (e) => log(`transport error: ${e.message}`) },
 );
 
-// Warm up in the background so the first question is instant.
-getLibrary().catch((e: Error) => log(`library not loaded yet: ${e.message}`));
+// Warm up in the background so the first question is instant, and recover
+// any interrupted write before the user starts asking.
+getEditor().catch((e: Error) => log(`library not loaded yet: ${e.message}`));

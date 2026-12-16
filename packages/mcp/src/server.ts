@@ -8,6 +8,7 @@ import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from '@model
 import * as z from 'zod/v4';
 import { registerEditTools } from './edit-tools.js';
 import { registerDjTools } from './dj-tools.js';
+import { registerReliabilityTools } from './reliability-tools.js';
 import {
   diagnoseSetup,
   explainError,
@@ -373,6 +374,7 @@ export function createServer(deps: ServerDeps): McpServer {
 
   registerDjTools(server, { withLibrary, ok, fail, brief, resolveTrack, uiMeta, store: deps.store, exportDir: deps.exportDir });
   if (deps.getEditor) registerEditTools(server, { getLibrary: deps.getLibrary, getEditor: deps.getEditor, exportDir: deps.exportDir, log: deps.log }, PANEL_URI);
+  if (deps.getEditor) registerReliabilityTools(server, { getLibrary: deps.getLibrary, getEditor: deps.getEditor, log: deps.log });
 
   return server;
 }
