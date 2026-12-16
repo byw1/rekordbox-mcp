@@ -7,14 +7,14 @@
   "heapMb": 161,
   "metrics": {
     "decrypt": {
-      "ms": 72.97,
+      "ms": 83.16,
       "note": "unlock 16.3 MB master.db (key cached)",
-      "units": 3.928
+      "units": 4.476
     },
     "open": {
-      "ms": 496.03,
+      "ms": 524.89,
       "note": "decrypt + load + index 20080 tracks",
-      "units": 26.701
+      "units": 28.25
     },
     "refresh_noop": {
       "ms": 0.29,
@@ -22,14 +22,14 @@
       "units": 0.016
     },
     "refresh_saved": {
-      "ms": 386.81,
+      "ms": 453.33,
       "note": "refresh after Rekordbox saves (unchanged tracks reused)",
-      "units": 20.822
+      "units": 24.399
     },
     "open_cached": {
-      "ms": 83.53,
+      "ms": 142.01,
       "note": "reopen an unchanged library from the snapshot cache",
-      "units": 4.496
+      "units": 7.643
     },
     "open_worker_block": {
       "ms": 4.2,
@@ -42,24 +42,24 @@
       "units": 0.311
     },
     "search_typo_p95": {
-      "ms": 3.94,
+      "ms": 6.74,
       "note": "free-text search with typos",
-      "units": 0.212
+      "units": 0.363
     },
     "search_filters_p95": {
-      "ms": 4.4,
+      "ms": 6.86,
       "note": "BPM + key + rating + genre filter",
-      "units": 0.237
+      "units": 0.369
     },
     "suggest_next_p95": {
-      "ms": 10.94,
+      "ms": 14.66,
       "note": "what to play next",
-      "units": 0.589
+      "units": 0.789
     },
     "playlist_tracks": {
-      "ms": 0.08,
+      "ms": 0.09,
       "note": "open a 100-track playlist",
-      "units": 0.004
+      "units": 0.005
     },
     "history_tracks": {
       "ms": 0.05,
@@ -67,9 +67,9 @@
       "units": 0.003
     },
     "dj_brain": {
-      "ms": 4.86,
+      "ms": 6.78,
       "note": "energy + gig model (built once per library load)",
-      "units": 0.262
+      "units": 0.365
     },
     "plan_set_60min": {
       "ms": 480.71,
@@ -77,24 +77,25 @@
       "units": 25.876
     },
     "find_duplicates": {
-      "ms": 58.25,
+      "ms": 82.16,
       "note": "duplicate scan",
-      "units": 3.136
+      "units": 4.422
     },
     "smart_crates": {
-      "ms": 38.65,
+      "ms": 57.3,
       "note": "auto crates",
-      "units": 2.08
+      "units": 3.084
     },
     "export_xml_all": {
-      "ms": 143.82,
+      "ms": 199.75,
       "note": "Rekordbox XML export of everything",
-      "units": 7.742
+      "units": 10.751
     },
     "edit_preview": {
-      "ms": 395.84,
+      "ms": 553.03,
       "note": "preview rating 500 tracks",
-      "units": 21.308
+      "units": 29.765
     }
-  }
+  },
+  "source": "max of a local run and the CI bench-results artifact (ubuntu-latest)"
 }
