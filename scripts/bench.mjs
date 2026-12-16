@@ -16,6 +16,11 @@
  *   node scripts/bench.mjs --tracks 50000  bigger library
  *
  * Needs `npm run build` first (uses packages/core/dist).
+ *
+ * The baseline should reflect CI hardware: some workloads (string-heavy XML
+ * export) scale differently between machines than the calibration does. To
+ * refresh it after an intended change, download the "bench-results" artifact
+ * from the CI run and commit it as bench/baseline.json.
  */
 import { createHash } from 'node:crypto';
 import { appendFileSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';

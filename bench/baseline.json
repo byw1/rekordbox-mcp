@@ -17,9 +17,9 @@
       "units": 55.222
     },
     "refresh_noop": {
-      "ms": 0.12,
+      "ms": 0.18,
       "note": "refresh when nothing changed",
-      "units": 0.009
+      "units": 0.012
     },
     "search_text_p95": {
       "ms": 6.27,
@@ -32,24 +32,24 @@
       "units": 0.152
     },
     "suggest_next_p95": {
-      "ms": 12.01,
+      "ms": 14.11,
       "note": "what to play next",
-      "units": 0.911
+      "units": 0.924
     },
     "playlist_tracks": {
-      "ms": 0.03,
+      "ms": 0.04,
       "note": "open a 100-track playlist",
-      "units": 0.002
+      "units": 0.003
     },
     "history_tracks": {
-      "ms": 0.26,
+      "ms": 0.45,
       "note": "open a gig from history",
-      "units": 0.02
+      "units": 0.029
     },
     "dj_brain": {
-      "ms": 3.5,
+      "ms": 5.49,
       "note": "energy + gig model (built once per library load)",
-      "units": 0.266
+      "units": 0.359
     },
     "plan_set_60min": {
       "ms": 312.41,
@@ -57,24 +57,25 @@
       "units": 23.7
     },
     "find_duplicates": {
-      "ms": 51.13,
+      "ms": 62.69,
       "note": "duplicate scan",
-      "units": 3.879
+      "units": 4.104
     },
     "smart_crates": {
-      "ms": 27.94,
+      "ms": 33.6,
       "note": "auto crates",
-      "units": 2.12
+      "units": 2.2
     },
     "export_xml_all": {
-      "ms": 602.83,
+      "ms": 1157.71,
       "note": "Rekordbox XML export of everything",
-      "units": 45.732
+      "units": 75.788
     },
     "edit_preview": {
-      "ms": 381.05,
+      "ms": 449.26,
       "note": "preview rating 500 tracks",
-      "units": 28.907
+      "units": 29.41
     }
-  }
+  },
+  "source": "max of a local run and the CI bench-results artifact (ubuntu-latest)"
 }
