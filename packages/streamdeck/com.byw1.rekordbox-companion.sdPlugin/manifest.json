@@ -1,0 +1,96 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "UUID": "com.byw1.rekordbox-companion",
+  "Name": "Rekordbox Companion",
+  "Version": "0.1.0.0",
+  "Author": "byw1",
+  "URL": "https://github.com/byw1/rekordbox-mcp",
+  "Description": "See what you just played, what mixes next, and step through sets you planned with Claude. Reads your Rekordbox library; never changes it. Unofficial.",
+  "Category": "Rekordbox Companion",
+  "CategoryIcon": "imgs/plugin/category-icon",
+  "Icon": "imgs/plugin/icon",
+  "CodePath": "bin/plugin.js",
+  "SDKVersion": 3,
+  "Software": {
+    "MinimumVersion": "7.1"
+  },
+  "OS": [
+    {
+      "Platform": "mac",
+      "MinimumVersion": "12"
+    },
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Nodejs": {
+    "Version": "24"
+  },
+  "Actions": [
+    {
+      "Name": "Last Played",
+      "UUID": "com.byw1.rekordbox-companion.now",
+      "Icon": "imgs/actions/now/icon",
+      "Tooltip": "The last track in your Rekordbox history: BPM, key and title. Press to refresh.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/now/icon",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Next Up",
+      "UUID": "com.byw1.rekordbox-companion.next",
+      "Icon": "imgs/actions/next/icon",
+      "Tooltip": "Next track in your active set, or the best mix after your last played track. Press to move forward.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/next/icon",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Step Back",
+      "UUID": "com.byw1.rekordbox-companion.prev",
+      "Icon": "imgs/actions/prev/icon",
+      "Tooltip": "Go back one track in your active set.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/prev/icon",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Set Progress",
+      "UUID": "com.byw1.rekordbox-companion.set",
+      "Icon": "imgs/actions/set/icon",
+      "Tooltip": "Where you are in your active set. Press to restart it from the top.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/set/icon",
+          "ShowTitle": false
+        }
+      ]
+    }
+  ]
+}

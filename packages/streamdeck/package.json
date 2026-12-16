@@ -1,0 +1,16 @@
+{
+  "name": "@rekordbox-companion/streamdeck",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@elgato/streamdeck": "^3.0.8",
+    "@rekordbox-companion/core": "0.1.0"
+  },
+  "devDependencies": {
+    "@elgato/cli": "^1.10.7"
+  }
+}

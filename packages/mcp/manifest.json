@@ -1,0 +1,50 @@
+{
+  "$schema": "https://raw.githubusercontent.com/modelcontextprotocol/mcpb/main/schemas/mcpb-manifest-v0.3.schema.json",
+  "manifest_version": "0.3",
+  "name": "rekordbox-companion",
+  "display_name": "Rekordbox Companion",
+  "version": "0.1.0",
+  "description": "Let Claude search your Rekordbox library, dig through playlists and history, and plan sets that mix. Read-only.",
+  "long_description": "Rekordbox Companion gives Claude fast, read-only access to your Rekordbox 6/7 library on this computer: tracks, keys, BPM, playlists, play history, hot cues and phrases. Ask things like \"find 124–128 BPM tracks that mix with Glue\", \"what did I play last Friday?\" or \"build me a 90-minute warm-up from my House playlist\". Your library is never modified: the extension reads a private in-memory copy. Sets you save appear on the Rekordbox Companion Stream Deck plugin and as a playlist file you can import into Rekordbox. Unofficial; not affiliated with AlphaTheta or Pioneer DJ.",
+  "author": { "name": "byw1", "url": "https://github.com/byw1" },
+  "repository": { "type": "git", "url": "https://github.com/byw1/rekordbox-mcp" },
+  "homepage": "https://github.com/byw1/rekordbox-mcp",
+  "support": "https://github.com/byw1/rekordbox-mcp/issues",
+  "icon": "icon.png",
+  "license": "MIT",
+  "keywords": ["rekordbox", "dj", "music", "playlists", "stream deck"],
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/index.mjs"],
+      "env": { "RBC_LIBRARY_PATH": "${user_config.library_path}" }
+    }
+  },
+  "tools": [
+    { "name": "library_overview", "description": "Size and shape of your library" },
+    { "name": "search_tracks", "description": "Search and filter tracks by text, BPM, key, genre, rating, tags and more" },
+    { "name": "get_track", "description": "Full details for a track: cues, phrases, beat grid, playlists" },
+    { "name": "list_playlists", "description": "Your playlist tree" },
+    { "name": "get_playlist", "description": "Tracks in a playlist with a summary" },
+    { "name": "play_history", "description": "Past DJ sessions and what you played" },
+    { "name": "suggest_next_tracks", "description": "What mixes well after a track" },
+    { "name": "build_set", "description": "Plan a set that flows; optionally save it for Stream Deck and Rekordbox import" },
+    { "name": "saved_sets", "description": "List, show or activate saved sets" },
+    { "name": "library_health", "description": "Duplicates, unanalysed tracks, missing keys and files" },
+    { "name": "query_library", "description": "Advanced read-only SQL over Rekordbox tables" }
+  ],
+  "compatibility": {
+    "platforms": ["darwin", "win32"],
+    "runtimes": { "node": ">=18.0.0" }
+  },
+  "user_config": {
+    "library_path": {
+      "type": "directory",
+      "title": "Rekordbox library folder (optional)",
+      "description": "Leave empty to find it automatically. Only set this if your library lives somewhere unusual.",
+      "required": false
+    }
+  }
+}

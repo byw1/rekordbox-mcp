@@ -1,0 +1,120 @@
+/**
+ * End-to-end: runs the *built* extension (dist/bundle/server/index.mjs) the way
+ * Claude Desktop does, over stdio, against the encrypted test library.
+ */
+import { existsSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Client } from '@modelcontextprotocol/client';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+const ROOT = join(import.meta.dirname, '..', '..', '..');
+const SERVER = join(ROOT, 'packages', 'mcp', 'dist', 'bundle', 'server', 'index.mjs');
+const LIB = join(ROOT, 'packages', 'core', 'test', 'fixtures', 'small');
+
+type Res = { content: Array<{ type: string; text?: string }>; structuredContent?: Record<string, unknown>; isError?: boolean };
+
+describe.skipIf(!existsSync(SERVER))('built MCP server over stdio', () => {
+  let client: Client;
+  const home = mkdtempSync(join(tmpdir(), 'rbc-home-'));
+
+  beforeAll(async () => {
+    client = new Client({ name: 'e2e', version: '1.0.0' });
+    const stderr: string[] = [];
+    const transport = new StdioClientTransport({
+      command: process.execPath,
+      args: [SERVER],
+      env: { ...process.env, RBC_LIBRARY_PATH: LIB, HOME: home, USERPROFILE: home, APPDATA: home } as Record<string, string>,
+      stderr: 'pipe',
+    });
+    transport.stderr?.on('data', (d) => stderr.push(String(d)));
+    await client.connect(transport);
+  });
+
+  afterAll(async () => {
+    await client?.close();
+  });
+
+  const call = async (name: string, args: Record<string, unknown> = {}): Promise<Res> =>
+    (await client.callTool({ name, arguments: args })) as unknown as Res;
+  const json = (r: Res): any => JSON.parse(r.content[0]!.text!); // eslint-disable-line @typescript-eslint/no-explicit-any
+
+  it('lists the tools with UI metadata and read-only hints', async () => {
+    const { tools } = await client.listTools();
+    const names = tools.map((t) => t.name).sort();
+    expect(names).toEqual(['build_set', 'get_playlist', 'get_track', 'library_health', 'library_overview', 'list_playlists', 'play_history', 'query_library', 'saved_sets', 'search_tracks', 'suggest_next_tracks']);
+    const get = tools.find((t) => t.name === 'get_track')!;
+    expect((get._meta as any)?.ui?.resourceUri).toBe('ui://rekordbox-companion/panel.html'); // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(get.annotations?.readOnlyHint).toBe(true);
+  });
+
+  it('serves the panel as an MCP App resource', async () => {
+    const r = await client.readResource({ uri: 'ui://rekordbox-companion/panel.html' });
+    const c = r.contents[0] as { mimeType: string; text: string };
+    expect(c.mimeType).toBe('text/html;profile=mcp-app');
+    expect(c.text).toContain('<div id="root">');
+    expect(c.text.length).toBeGreaterThan(10_000);
+  });
+
+  it('library_overview', async () => {
+    const r = await call('library_overview');
+    expect(r.isError).toBeFalsy();
+    expect(json(r).tracks).toBe(399);
+    expect(r.structuredContent?.view).toBe('overview');
+  });
+
+  it('search_tracks with filters and playlist name', async () => {
+    const r = json(await call('search_tracks', { compatibleWithKey: '8A', bpmMin: 118, bpmMax: 126, limit: 5 }));
+    expect(r.total).toBeGreaterThan(0);
+    expect(r.tracks.length).toBeLessThanOrEqual(5);
+    const p = json(await call('search_tracks', { playlist: 'Friday Warmup' }));
+    expect(p.total).toBe(4);
+  });
+
+  it('get_track by fuzzy text', async () => {
+    const r = await call('get_track', { track: 'Bicep - Glue' });
+    const t = json(r);
+    expect(t.title).toBe('Glue');
+    expect(r.structuredContent?.view).toBe('track');
+  });
+
+  it('get_track by id returns cues', async () => {
+    const t = json(await call('get_track', { track: '1' }));
+    expect(t.cues.map((c: { slot: string | null }) => c.slot)).toEqual([null, 'A', 'D']);
+    expect(t.playlists).toEqual(['Friday Warmup']);
+  });
+
+  it('playlists, history and suggestions', async () => {
+    expect(json(await call('list_playlists')).some((p: { name: string }) => p.name === 'Gigs')).toBe(true);
+    const pl = json(await call('get_playlist', { playlist: 'friday' }));
+    expect(pl.tracks.map((t: { id: string }) => t.id)).toEqual(['5', '3', '9', '1']);
+    const h = json(await call('play_history', { session: 'last' }));
+    expect(h.session.date).toBe('2024-12-01');
+    const s = json(await call('suggest_next_tracks', { track: '1', limit: 5 }));
+    expect(s.suggestions.length).toBeGreaterThan(0);
+  });
+
+  it('build_set and save it for the Stream Deck', async () => {
+    const r = await call('build_set', { seed: '1', length: 6, name: 'Test Set', save: true });
+    const j = json(r);
+    expect(j.tracks).toHaveLength(6);
+    expect(j.saved.playlistFile).toMatch(/test-set\.m3u8$/);
+    const sets = json(await call('saved_sets'));
+    expect(sets.activeSetId).toBe(j.saved.id);
+  });
+
+  it('library_health and query_library', async () => {
+    expect(json(await call('library_health')).duplicates.length).toBeGreaterThan(0);
+    const q = json(await call('query_library', { sql: 'SELECT COUNT(*) AS n FROM djmdContent WHERE rb_local_deleted = 0' }));
+    expect(q.rows[0][0]).toBe(399);
+    const bad = await call('query_library', { sql: 'DELETE FROM djmdContent' });
+    expect(bad.isError).toBe(true);
+  });
+
+  it('friendly error for unknown things', async () => {
+    const r = await call('get_track', { track: 'zzzz no such track qqq' });
+    expect(r.isError).toBe(true);
+    expect(r.content[0]!.text).toMatch(/No track matches/);
+  });
+});

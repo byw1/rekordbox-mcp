@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.tsbuildinfo
+*.mcpb
+*.streamDeckPlugin
+.DS_Store
+/out/
+packages/streamdeck/*.sdPlugin/bin/
+packages/streamdeck/*.sdPlugin/logs/

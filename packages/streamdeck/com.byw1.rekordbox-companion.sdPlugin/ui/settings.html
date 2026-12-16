@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rekordbox Companion</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 12px 14px; font: 13px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color: #d8d8d8; background: #2d2d2d; }
+  .status { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 8px; background: #252525; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #e5484d; flex: none; }
+  .dot.ok { background: #2fbf71; }
+  .status b { display: block; color: #fff; font-size: 13.5px; }
+  .muted { color: #9a9a9a; font-size: 12px; }
+  .row { margin-top: 12px; }
+  .row .k { color: #9a9a9a; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 3px; }
+  details { margin-top: 16px; }
+  summary { cursor: pointer; color: #9a9a9a; }
+  input { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 6px 8px; border-radius: 4px; border: 1px solid #3d3d3d; background: #3d3d3d; color: #fff; font: inherit; }
+  button { margin-top: 8px; padding: 5px 12px; border: 0; border-radius: 4px; background: #3d3d3d; color: #fff; font: inherit; cursor: pointer; }
+  button:hover { background: #4a4a4a; }
+  code { font-size: 11px; word-break: break-all; color: #bdbdbd; }
+</style>
+</head>
+<body>
+  <div class="status">
+    <span class="dot" id="dot"></span>
+    <div><b id="headline">Looking for your Rekordbox library…</b><span class="muted" id="detail"></span></div>
+  </div>
+  <div class="row"><div class="k">Last played</div><div id="last">–</div></div>
+  <div class="row"><div class="k">Active set</div><div id="set">None yet. Ask Claude to build a set and save it.</div></div>
+  <div class="row muted">Read-only: this plugin never changes your Rekordbox library.</div>
+  <details id="adv">
+    <summary>Library location (advanced)</summary>
+    <div class="muted" style="margin-top:6px">Leave empty to find it automatically. Otherwise paste the folder that contains <code>master.db</code>.</div>
+    <input id="path" placeholder="Automatic" spellcheck="false">
+    <button id="save">Save</button> <button id="refresh">Check again</button>
+  </details>
+<script>
+  let ws, ctx, actionUUID;
+  const $ = (id) => document.getElementById(id);
+  const send = (payload) => ws && ws.readyState === 1 && ws.send(JSON.stringify({ event: 'sendToPlugin', action: actionUUID, context: ctx, payload }));
+
+  function show(s) {
+    $('dot').className = 'dot' + (s.connected ? ' ok' : '');
+    $('headline').textContent = s.connected ? `Library connected · ${Number(s.tracks).toLocaleString()} tracks` : (s.error || 'Looking for your Rekordbox library…');
+    $('detail').textContent = s.connected ? '' : ' Open Rekordbox once, then press “Check again”.';
+    $('last').textContent = s.lastPlayed || 'Nothing in your history yet';
+    $('set').textContent = s.activeSet ? `${s.activeSet.name} · track ${s.activeSet.position} of ${s.activeSet.total}` : 'None yet. Ask Claude to build a set and save it.';
+    if (!s.connected) $('adv').open = true;
+  }
+
+  window.connectElgatoStreamDeckSocket = (port, uuid, registerEvent, info, actionInfo) => {
+    ctx = uuid;
+    actionUUID = JSON.parse(actionInfo).action;
+    ws = new WebSocket('ws://127.0.0.1:' + port);
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ event: registerEvent, uuid }));
+      ws.send(JSON.stringify({ event: 'getGlobalSettings', context: uuid }));
+      send({ type: 'status' });
+    };
+    ws.onmessage = (m) => {
+      const msg = JSON.parse(m.data);
+      if (msg.event === 'sendToPropertyInspector') show(msg.payload || {});
+      if (msg.event === 'didReceiveGlobalSettings') $('path').value = (msg.payload && msg.payload.settings && msg.payload.settings.libraryPath) || '';
+    };
+  };
+
+  $('save').onclick = () => send({ type: 'setLibraryPath', path: $('path').value.trim() });
+  $('refresh').onclick = () => send({ type: 'refresh' });
+</script>
+</body>
+</html>

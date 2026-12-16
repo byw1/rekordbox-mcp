@@ -1,0 +1,50 @@
+/**
+ * Entry point for the Claude Desktop extension. Speaks MCP over stdio.
+ * Everything human-readable goes to stderr; stdout is reserved for MCP.
+ */
+import { serveStdio } from '@modelcontextprotocol/server/stdio';
+import { RekordboxLibrary, SharedStore } from '@rekordbox-companion/core';
+import { createServer, defaultPanelLoader } from './server.js';
+
+const log = (msg: string): void => {
+  process.stderr.write(`[rekordbox-companion] ${msg}\n`);
+};
+
+let libraryPromise: Promise<RekordboxLibrary> | null = null;
+
+async function getLibrary(): Promise<RekordboxLibrary> {
+  if (!libraryPromise) {
+    const override = process.env.RBC_LIBRARY_PATH?.trim() || null;
+    libraryPromise = RekordboxLibrary.open({ path: override && !override.startsWith('${') ? override : null }).then(
+      (lib) => {
+        const s = lib.stats();
+        log(`loaded ${s.tracks} tracks from ${s.dbPath} in ${s.loadMs}ms`);
+        return lib;
+      },
+      (e: unknown) => {
+        libraryPromise = null; // retry next call (e.g. after Rekordbox is installed)
+        throw e;
+      },
+    );
+  }
+  const lib = await libraryPromise;
+  if (await lib.refresh()) log('library changed on disk; reloaded');
+  return lib;
+}
+
+const panelUrl = new URL('./panel.html', import.meta.url);
+const store = new SharedStore();
+
+serveStdio(
+  () =>
+    createServer({
+      getLibrary,
+      store,
+      loadPanel: () => defaultPanelLoader(panelUrl),
+      log,
+    }),
+  { onerror: (e) => log(`transport error: ${e.message}`) },
+);
+
+// Warm up in the background so the first question is instant.
+getLibrary().catch((e: Error) => log(`library not loaded yet: ${e.message}`));
