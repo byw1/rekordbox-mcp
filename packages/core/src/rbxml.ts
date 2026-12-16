@@ -30,10 +30,15 @@ function x(s: unknown): string {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]!);
 }
 
+/** Replaces lone UTF-16 surrogates (which encodeURIComponent rejects) with U+FFFD. */
+function wellFormed(s: string): string {
+  return s.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '\uFFFD');
+}
+
 /** File path → Rekordbox XML Location URI. */
 export function pathToLocation(path: string): string {
   const p = path.replace(/\\/g, '/');
-  const parts = p.split('/').map((seg, i) => (i === 0 && /^[A-Za-z]:$/.test(seg) ? seg : encodeURIComponent(seg)));
+  const parts = p.split('/').map((seg, i) => (i === 0 && /^[A-Za-z]:$/.test(seg) ? seg : encodeURIComponent(wellFormed(seg))));
   const joined = parts.join('/');
   return `file://localhost${joined.startsWith('/') ? '' : '/'}${joined}`;
 }

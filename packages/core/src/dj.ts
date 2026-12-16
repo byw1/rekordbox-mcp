@@ -227,7 +227,7 @@ export interface ScoreOptions {
 }
 
 /** Fast numeric part of scoreTransition (no allocations); null when unmixable. */
-function transitionValue(brain: DjBrain, a: Track, b: Track, max: number, want: number, allowClash: boolean): number | null {
+export function transitionValue(brain: DjBrain, a: Track, b: Track, max: number, want: number, allowClash: boolean): number | null {
   const shift = tempoDistance(a.bpm, b.bpm);
   if (!(shift <= max)) return null;
   const h = harmonicScore(a._key, b._key);
@@ -320,6 +320,8 @@ export interface SetPlanOptions {
   excludeIds?: Set<string>;
   /** Wider search = better sets, slower. Default 8. */
   beamWidth?: number;
+  /** 0–1: favour crowd-pleasers (tracks the DJ plays often and rates highly). Default 0. */
+  familiarity?: number;
 }
 
 export interface PlannedStep {
@@ -390,13 +392,16 @@ export function planSet(brain: DjBrain, opts: SetPlanOptions): SetPlan {
     return b == null ? 1 : 1 - Math.min(1, tempoDistance(b, t.bpm) / 8);
   };
 
+  const fam = clamp(opts.familiarity ?? 0, 0, 1);
+  const popularity = (t: Track): number => clamp((brain.sessionsPlayed(t.id) * 2 + t.playCount / 5 + t.rating) / 10, 0, 1);
+
   // Starting points
   let beam: BeamState[];
   if (opts.seed) {
     beam = [{ seq: [opts.seed], used: new Set([opts.seed.id]), trans: [null], total: energyMatch(opts.seed, 0) }];
   } else {
     beam = pool
-      .map((t) => ({ t, s: energyMatch(t, 0) * 0.6 + bpmMatch(t, 0) * 0.3 + (t.rating / 5) * 0.1 }))
+      .map((t) => ({ t, s: energyMatch(t, 0) * 0.6 + bpmMatch(t, 0) * 0.3 + (t.rating / 5) * 0.1 + fam * 0.2 * popularity(t) }))
       .sort((a, b) => b.s - a.s)
       .slice(0, opts.beamWidth ?? 8)
       .map(({ t, s }) => ({ seq: [t], used: new Set([t.id]), trans: [null], total: s }));
@@ -442,6 +447,7 @@ export function planSet(brain: DjBrain, opts: SetPlanOptions): SetPlan {
         if (v === null) continue;
         let s = v * 0.55 + energyMatch(t, i) * 0.35 + bpmMatch(t, i) * 0.1;
         if (t.artist && recentArtists.has(t.artist)) s -= 0.15;
+        if (fam) s += fam * 0.15 * popularity(t);
         if (top.length < branch || s > top[top.length - 1]!.s) {
           top.push({ t, s });
           top.sort((a, b) => b.s - a.s);
@@ -814,14 +820,16 @@ export function artistKey(artist: string): string {
     .join(' ');
 }
 
-function keepScore(t: Track, playlists: (id: string) => number): number {
+function keepScore(t: Track, playlists: (id: string) => number, cues: (id: string) => number = () => 0): number {
   const lossless = /wav|aiff|aif|flac|alac/i.test(t.path) ? 1 : 0;
-  return t.playCount * 2 + t.rating * 3 + playlists(t.id) * 4 + Math.min(t.bitrate, 1411) / 320 + lossless * 2 + (t.analysed ? 1 : 0);
+  // Cues can't be moved between copies, so the copy with cues wins by a wide margin.
+  return t.playCount * 2 + t.rating * 3 + playlists(t.id) * 4 + Math.min(t.bitrate, 1411) / 320 + lossless * 2 + (t.analysed ? 1 : 0) + (cues(t.id) > 0 ? 1000 + cues(t.id) : 0);
 }
 
 /** Finds the same song imported more than once, and multiple versions of one song. */
-export function findDuplicates(tracks: readonly Track[], opts: { playlistCount?: (id: string) => number } = {}): DuplicateGroup[] {
+export function findDuplicates(tracks: readonly Track[], opts: { playlistCount?: (id: string) => number; cueCount?: (id: string) => number } = {}): DuplicateGroup[] {
   const pc = opts.playlistCount ?? (() => 0);
+  const cc = opts.cueCount ?? (() => 0);
   const groups = new Map<string, Track[]>();
   for (const t of tracks) {
     if (t.isSample || !t.title) continue;
@@ -837,7 +845,7 @@ export function findDuplicates(tracks: readonly Track[], opts: { playlistCount?:
   const seen = new Set<string>();
   for (const g of byPath.values()) {
     if (g.length < 2) continue;
-    const keep = [...g].sort((a, b) => keepScore(b, pc) - keepScore(a, pc))[0]!;
+    const keep = [...g].sort((a, b) => keepScore(b, pc, cc) - keepScore(a, pc, cc))[0]!;
     g.forEach((t) => seen.add(t.id));
     out.push({ kind: 'exact', artist: g[0]!.artist, title: g[0]!.title, tracks: g, keepId: keep.id, why: 'Same file imported more than once.' });
   }
@@ -853,8 +861,8 @@ export function findDuplicates(tracks: readonly Track[], opts: { playlistCount?:
     }
     for (const c of clusters) {
       if (c.length < 2) continue;
-      const keep = [...c].sort((a, b) => keepScore(b, pc) - keepScore(a, pc))[0]!;
-      const why = [`Keep the copy with ${keep.playCount} plays`, keep.bitrate ? `${keep.bitrate} kbps` : '', pc(keep.id) ? `in ${pc(keep.id)} playlist(s)` : ''].filter(Boolean).join(', ');
+      const keep = [...c].sort((a, b) => keepScore(b, pc, cc) - keepScore(a, pc, cc))[0]!;
+      const why = [cc(keep.id) ? `Keep the copy with your cues (${cc(keep.id)})` : `Keep the copy with ${keep.playCount} plays`, keep.bitrate ? `${keep.bitrate} kbps` : '', pc(keep.id) ? `in ${pc(keep.id)} playlist(s)` : ''].filter(Boolean).join(', ');
       out.push({ kind: 'exact', artist: c[0]!.artist, title: c[0]!.title, tracks: c, keepId: keep.id, why: `Same length, same song. ${why}.` });
     }
     if (clusters.length > 1) {

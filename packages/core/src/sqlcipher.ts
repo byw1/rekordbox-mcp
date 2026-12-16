@@ -146,7 +146,7 @@ interface WalFrame {
  * database size in pages after the last commit, or `null` if the WAL is empty
  * or not valid.
  */
-function readWal(wal: Buffer, pageSize: number): { frames: Map<number, WalFrame>; nPages: number } | null {
+function readWal(wal: Buffer, pageSize: number, filePages: number): { frames: Map<number, WalFrame>; nPages: number } | null {
   if (wal.length < 32) return null;
   const magic = wal.readUInt32BE(0);
   if (magic !== 0x377f0682 && magic !== 0x377f0683) return null;
@@ -168,9 +168,16 @@ function readWal(wal: Buffer, pageSize: number): { frames: Map<number, WalFrame>
     ck = walChecksum(wal, off + 24, off + frameSize, bigEndian, ck);
     if (ck[0] !== wal.readUInt32BE(off + 16) || ck[1] !== wal.readUInt32BE(off + 20)) break;
     const pgno = wal.readUInt32BE(off);
+    if (pgno < 1) break;
     pending.set(pgno, { pgno, offset: off + 24 });
     const commit = wal.readUInt32BE(off + 4);
     if (commit > 0) {
+      // A commit can only grow the database by pages it actually wrote; anything
+      // else is damage (or a forgery) and must not size our allocation.
+      let maxPg = filePages;
+      for (const k of committed.keys()) if (k > maxPg) maxPg = k;
+      for (const k of pending.keys()) if (k > maxPg) maxPg = k;
+      if (commit > maxPg) break;
       for (const [k, v] of pending) committed.set(k, v);
       pending.clear();
       nPages = commit;
@@ -210,8 +217,8 @@ export function decryptDatabase(
   const salt = Buffer.from(db.subarray(0, SALT_LEN));
   const keys = deriveKeys(passphrase, salt);
 
-  const walInfo = wal && wal.length ? readWal(wal, pageSize) : null;
   const filePages = Math.floor(db.length / pageSize);
+  const walInfo = wal && wal.length ? readWal(wal, pageSize, filePages) : null;
   const pageCount = walInfo ? walInfo.nPages : filePages;
   const out = Buffer.alloc(pageCount * pageSize);
 

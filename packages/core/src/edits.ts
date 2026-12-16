@@ -22,7 +22,9 @@ export type EditOp =
   | { op: 'setColor'; trackIds: string[]; color: string | null }
   | { op: 'setComment'; trackIds: string[]; comment: string }
   | { op: 'addMyTag'; trackIds: string[]; tag: string; group?: string }
-  | { op: 'removeMyTag'; trackIds: string[]; tag: string };
+  | { op: 'removeMyTag'; trackIds: string[]; tag: string }
+  /** Folds duplicate copies into one track: playlists, play history, My Tags, play count, rating, comment and colour move to `keep`. The other copies stay in the collection, out of every playlist. */
+  | { op: 'mergeTracks'; keep: string; remove: string[] };
 
 export interface Change {
   area: 'playlist' | 'track' | 'tag';
@@ -251,6 +253,7 @@ export class EditRunner {
       case 'setComment': return this.setComment(op.trackIds, op.comment);
       case 'addMyTag': return this.addMyTag(op.trackIds, op.tag, op.group);
       case 'removeMyTag': return this.removeMyTag(op.trackIds, op.tag);
+      case 'mergeTracks': return this.mergeTracks(op.keep, op.remove);
       default: throw new EditError(`Unknown change "${(op as { op: string }).op}".`);
     }
   }
@@ -482,6 +485,87 @@ export class EditRunner {
     let n = have.size;
     for (const t of add) this.insert('djmdSongMyTag', { ID: randomUUID(), MyTagID: tag.id, ContentID: t.id, TrackNo: ++n, UUID: randomUUID(), rb_local_usn: usn });
     for (const t of add) this.changes.push({ area: 'track', action: 'add My Tag', target: t.label, after: tag.name });
+  }
+
+  private cueCount(id: string): number {
+    if (!this.cols('djmdCue').size) return 0;
+    return num(this.db.get(`SELECT COUNT(*) AS N FROM djmdCue c WHERE ContentID=? AND ${this.alive('c', 'djmdCue')}`, [id])?.N);
+  }
+
+  private mergeTracks(keepId: string, removeIds: string[]): void {
+    const keep = this.tracks([keepId])[0]!;
+    const drop = this.tracks(removeIds.filter((id) => String(id) !== keep.id));
+    if (!drop.length) throw new EditError('Give at least one other copy to merge into the one you keep.');
+    // Cues live in the analysis files too, so they are never moved between tracks: keep the copy that has them.
+    const keepCues = this.cueCount(keep.id);
+    const cued = drop.filter((d) => this.cueCount(d.id) > 0);
+    if (!keepCues && cued.length) throw new EditError(`"${cued[0]!.label}" (id ${cued[0]!.id}) has cues and the copy you're keeping has none. Keep that copy instead so your cues stay.`);
+    if (cued.length) this.warnings.push(`${cued.length} merged cop${cued.length > 1 ? 'ies have' : 'y has'} cues of ${cued.length > 1 ? 'their' : 'its'} own; only the cues of the kept copy remain in use.`);
+
+    const row = (id: string) => this.db.get('SELECT Rating, DJPlayCount, Commnt, ColorID FROM djmdContent WHERE ID=?', [id]) ?? {};
+    const k = row(keep.id);
+    let rating = num(k.Rating);
+    let plays = num(k.DJPlayCount);
+    let comment = str(k.Commnt);
+    let color = k.ColorID ?? null;
+    const usn = this.bump();
+
+    for (const d of drop) {
+      // Playlists: point the copy's entries at the kept track (or drop them where it's already there).
+      const entries = this.db.all(`SELECT s.ID AS ID, s.PlaylistID AS P FROM djmdSongPlaylist s WHERE ContentID=? AND ${this.alive('s', 'djmdSongPlaylist')}`, [d.id]);
+      const names: string[] = [];
+      for (const e of entries) {
+        const pid = str(e.P);
+        const has = this.db.get(`SELECT 1 FROM djmdSongPlaylist s WHERE PlaylistID=? AND ContentID=? AND ${this.alive('s', 'djmdSongPlaylist')}`, [pid, keep.id]);
+        if (has) {
+          this.db.run('DELETE FROM djmdSongPlaylist WHERE ID=?', [str(e.ID)]);
+          this.renumberSongs(this.songs(pid));
+        } else this.touch('djmdSongPlaylist', [str(e.ID)], { ContentID: keep.id }, usn);
+        this.xml.push({ kind: 'update', id: pid, ms: this.playlistMs() });
+        names.push(str(this.db.get('SELECT Name FROM djmdPlaylist WHERE ID=?', [pid])?.Name));
+      }
+      if (names.length) this.changes.push({ area: 'playlist', action: 'merge duplicate', target: d.label, before: `in ${names.length} playlist${names.length > 1 ? 's' : ''}`, after: `kept copy takes its place in ${names.slice(0, 5).join('; ')}${names.length > 5 ? '; …' : ''}` });
+
+      // Play history
+      if (this.cols('djmdSongHistory').size) {
+        const hist = this.db.all(`SELECT ID FROM djmdSongHistory s WHERE ContentID=? AND ${this.alive('s', 'djmdSongHistory')}`, [d.id]).map((r) => str(r.ID));
+        if (hist.length) {
+          this.touch('djmdSongHistory', hist, { ContentID: keep.id }, usn);
+          this.changes.push({ area: 'track', action: 'move play history', target: d.label, after: `${hist.length} play${hist.length > 1 ? 's' : ''} now count for the kept copy` });
+        }
+      }
+
+      // My Tags
+      if (this.cols('djmdSongMyTag').size) {
+        const keepTags = new Set(this.db.all(`SELECT MyTagID FROM djmdSongMyTag s WHERE ContentID=? AND ${this.alive('s', 'djmdSongMyTag')}`, [keep.id]).map((r) => str(r.MyTagID)));
+        for (const r of this.db.all(`SELECT MyTagID FROM djmdSongMyTag s WHERE ContentID=? AND ${this.alive('s', 'djmdSongMyTag')}`, [d.id])) {
+          const tag = str(r.MyTagID);
+          if (keepTags.has(tag)) continue;
+          const n = num(this.db.get('SELECT COUNT(*) AS N FROM djmdSongMyTag WHERE MyTagID=?', [tag])?.N);
+          this.insert('djmdSongMyTag', { ID: randomUUID(), MyTagID: tag, ContentID: keep.id, TrackNo: n + 1, UUID: randomUUID(), rb_local_usn: usn });
+          keepTags.add(tag);
+          this.changes.push({ area: 'track', action: 'add My Tag', target: keep.label, after: str(this.db.get('SELECT Name FROM djmdMyTag WHERE ID=?', [tag])?.Name) });
+        }
+      }
+
+      const r = row(d.id);
+      rating = Math.max(rating, num(r.Rating));
+      plays += num(r.DJPlayCount);
+      if (!comment && str(r.Commnt)) comment = str(r.Commnt);
+      if ((color === null || color === '' || color === 0) && r.ColorID) color = r.ColorID;
+    }
+
+    const before = row(keep.id);
+    const updates: Record<string, BindValue> = {};
+    if (rating !== num(before.Rating)) updates.Rating = rating;
+    if (plays !== num(before.DJPlayCount)) updates.DJPlayCount = plays;
+    if (comment !== str(before.Commnt)) updates.Commnt = comment;
+    if (str(color) !== str(before.ColorID)) updates.ColorID = color as BindValue;
+    if (Object.keys(updates).length) {
+      this.touch('djmdContent', [keep.id], updates, usn);
+      this.changes.push({ area: 'track', action: 'merge details', target: keep.label, after: Object.entries({ rating: updates.Rating !== undefined ? `${rating}★` : '', plays: updates.DJPlayCount !== undefined ? `${plays} plays` : '', comment: updates.Commnt !== undefined ? 'comment' : '', colour: updates.ColorID !== undefined ? 'colour' : '' }).map(([, v]) => v).filter(Boolean).join(', ') });
+    }
+    this.warnings.push(`The merged cop${drop.length > 1 ? 'ies stay' : 'y stays'} in your collection but in no playlist. Delete ${drop.length > 1 ? 'them' : 'it'} in Rekordbox (right-click → Remove from Collection) when you're happy.`);
   }
 
   private removeMyTag(ids: string[], tagName: string): void {

@@ -8,6 +8,8 @@ import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from '@model
 import * as z from 'zod/v4';
 import { registerEditTools } from './edit-tools.js';
 import { registerDjTools } from './dj-tools.js';
+import { registerReliabilityTools } from './reliability-tools.js';
+import { registerGigTools } from './gig-tools.js';
 import {
   diagnoseSetup,
   explainError,
@@ -20,6 +22,8 @@ import {
   type PublicTrack,
   type Track,
   type SearchQuery,
+  type ErrorLog,
+  type Telemetry,
   type UpdateInfo,
 } from '@rekordbox-companion/core';
 
@@ -39,6 +43,10 @@ export interface ServerDeps {
   /** The library location override from settings, if any (for setup diagnostics). */
   libraryPath?: string | null;
   log?: (msg: string) => void;
+  /** Opt-in usage statistics (does nothing unless the user turned them on). */
+  telemetry?: Telemetry;
+  /** Recent errors, kept (redacted) for diagnostics reports. */
+  errors?: ErrorLog;
   /** Optional "is there a newer version?" check (off when not given). */
   checkUpdate?: () => Promise<UpdateInfo | null>;
 }
@@ -114,6 +122,8 @@ export function createServer(deps: ServerDeps): McpServer {
       logger: { debug: () => {}, info: () => {}, warn: (...a: unknown[]) => deps.log?.(a.join(' ')), error: (...a: unknown[]) => deps.log?.(a.join(' ')) },
     } as never,
   );
+
+  instrument(server, deps);
 
   async function withLibrary(fn: (lib: RekordboxLibrary) => Promise<ToolResult> | ToolResult): Promise<ToolResult> {
     try {
@@ -396,10 +406,44 @@ export function createServer(deps: ServerDeps): McpServer {
     },
   );
 
-  registerDjTools(server, { withLibrary, ok, fail, brief, resolveTrack, uiMeta, store: deps.store, exportDir: deps.exportDir });
+  const djCtx = { withLibrary, ok, fail, brief, resolveTrack, uiMeta, store: deps.store, exportDir: deps.exportDir };
+  registerDjTools(server, djCtx);
+  registerGigTools(server, djCtx);
   if (deps.getEditor) registerEditTools(server, { getLibrary: deps.getLibrary, getEditor: deps.getEditor, exportDir: deps.exportDir, log: deps.log }, PANEL_URI);
+  registerReliabilityTools(server, { getLibrary: deps.getLibrary, getEditor: deps.getEditor, log: deps.log, telemetry: deps.telemetry, errors: deps.errors, libraryPath: deps.libraryPath, version: VERSION });
 
   return server;
+}
+
+/**
+ * Wraps every tool handler (including MCP App tools, which register through
+ * server.registerTool) to count calls for opt-in usage statistics and to keep
+ * recent errors for diagnostics. Never changes a result.
+ */
+function instrument(server: McpServer, deps: ServerDeps): void {
+  if (!deps.telemetry && !deps.errors) return;
+  const original = server.registerTool.bind(server) as (...a: unknown[]) => unknown;
+  (server as unknown as { registerTool: (...a: unknown[]) => unknown }).registerTool = (name: unknown, config: unknown, handler: unknown) => {
+    const fn = handler as (...a: unknown[]) => Promise<ToolResult>;
+    const wrapped = async (...args: unknown[]): Promise<ToolResult> => {
+      const t0 = performance.now();
+      try {
+        const res = await fn(...args);
+        const pendingInput = !!(res as { inputRequests?: unknown } | undefined)?.inputRequests;
+        if (!pendingInput) {
+          const err = res?.isError ? (res.content?.[0]?.text ?? '') : undefined;
+          void deps.telemetry?.record(String(name), !res?.isError, performance.now() - t0, err);
+          if (err !== undefined) void deps.errors?.add(String(name), err);
+        }
+        return res;
+      } catch (e) {
+        void deps.telemetry?.record(String(name), false, performance.now() - t0, (e as Error).message);
+        void deps.errors?.add(String(name), (e as Error).message);
+        throw e;
+      }
+    };
+    return original(name, config, wrapped);
+  };
 }
 
 export async function defaultPanelLoader(url: URL): Promise<string> {

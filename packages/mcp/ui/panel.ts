@@ -54,7 +54,129 @@ function trackRow(t: Any, i: number, reason?: string): string {
     <td>${keyChip(t)}</td>
     <td class="num">${dur(t.durationSec)}</td>
     <td class="stars">${stars(t.rating)}</td>
+    <td class="play">${playButton(t.id)}</td>
   </tr>`;
+}
+
+function playButton(id: string): string {
+  return `<button class="pv" data-play="${esc(id)}" title="Preview" aria-label="Play a preview">▶</button>`;
+}
+
+// ------------------------------------------------------------------ previews
+
+let audioCtx: AudioContext | null = null;
+let playing: { id: string; src: AudioBufferSourceNode; btn: HTMLElement; raf: number } | null = null;
+
+function stopPreview(): void {
+  if (!playing) return;
+  const p = playing;
+  playing = null;
+  cancelAnimationFrame(p.raf);
+  try {
+    p.src.stop();
+  } catch {
+    /* already stopped */
+  }
+  p.btn.textContent = p.btn.dataset.label ?? '▶';
+  p.btn.classList.remove('on');
+}
+
+function miniWave(d: Any): string {
+  const total = (d.durationSec as number) * 1000 || 1;
+  const pct = (ms: number): string => `${Math.max(0, Math.min(100, (ms / total) * 100))}%`;
+  const wf = (d.waveform as number[]) ?? [];
+  return `<div class="miniwave" data-start="${d.startMs}" data-total="${total}">
+    ${wf.map((h) => `<i style="height:${Math.max(6, h * 100)}%"></i>`).join('')}
+    ${(d.phrases as Any[]).map((p) => (p.endMs !== null ? `<span class="phrase" style="left:${pct(p.startMs)};width:calc(${pct(p.endMs)} - ${pct(p.startMs)});background:${phraseColor(p.label)}" title="${esc(p.label)}"></span>` : '')).join('')}
+    ${(d.cues as Any[]).map((c) => `<span class="cue ${c.kind}" style="left:${pct(c.timeMs)}"></span>`).join('')}
+    <span class="head" style="left:${pct(d.startMs)}"></span>
+  </div><p class="sub small">${d.audio ? `Playing ${d.audio.seconds}s from ${esc(d.from)}` : esc(d.note ?? 'No audio preview')}</p>`;
+}
+
+function previewSlot(btn: HTMLElement): HTMLElement {
+  const own = btn.closest('.pvbar')?.nextElementSibling as HTMLElement | null;
+  if (own?.classList.contains('pvslot')) return own;
+  const row = btn.closest('tr, li') as HTMLElement;
+  const next = row.nextElementSibling as HTMLElement | null;
+  if (next?.classList.contains('pvslot')) return row.tagName === 'TR' ? (next.firstElementChild as HTMLElement) : next;
+  if (row.tagName === 'TR') {
+    const tr = document.createElement('tr');
+    tr.className = 'pvslot';
+    tr.innerHTML = `<td colspan="${row.children.length}"></td>`;
+    row.after(tr);
+    return tr.firstElementChild as HTMLElement;
+  }
+  const div = document.createElement('div');
+  div.className = 'pvslot';
+  row.appendChild(div);
+  return div;
+}
+
+async function playPreview(id: string, btn: HTMLElement): Promise<void> {
+  const key = `${id}@${btn.dataset.at ?? 'cue'}`;
+  const same = playing?.id === key;
+  stopPreview();
+  if (same) return;
+  btn.textContent = '…';
+  try {
+    const res = await app.callServerTool({ name: 'track_preview', arguments: { track: id, ...(btn.dataset.at ? { at: btn.dataset.at } : {}) } });
+    const d = res.structuredContent as Any | undefined;
+    if (!d) throw new Error('no preview');
+    const slot = previewSlot(btn);
+    slot.innerHTML = miniWave(d);
+    if (!d.audio) {
+      btn.textContent = '▶';
+      return;
+    }
+    const bin = atob(d.audio.base64 as string);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    audioCtx ??= new AudioContext();
+    if (audioCtx.state === 'suspended') await audioCtx.resume();
+    const buffer = await audioCtx.decodeAudioData(bytes.buffer);
+    const src = audioCtx.createBufferSource();
+    const gain = audioCtx.createGain();
+    const now = audioCtx.currentTime;
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(0.9, now + 0.05);
+    gain.gain.setValueAtTime(0.9, now + Math.max(0.1, buffer.duration - 0.6));
+    gain.gain.linearRampToValueAtTime(0, now + buffer.duration);
+    src.buffer = buffer;
+    src.connect(gain).connect(audioCtx.destination);
+    src.start();
+    btn.dataset.label ??= btn.textContent ?? '▶';
+    btn.textContent = '■';
+    btn.classList.add('on');
+    const head = slot.querySelector<HTMLElement>('.head');
+    const wave = slot.querySelector<HTMLElement>('.miniwave');
+    const startMs = Number(wave?.dataset.start ?? 0);
+    const totalMs = Number(wave?.dataset.total ?? 1);
+    const t0 = audioCtx.currentTime;
+    const tick = (): void => {
+      if (!playing || playing.src !== src || !audioCtx) return;
+      const ms = startMs + (audioCtx.currentTime - t0) * 1000;
+      if (head) head.style.left = `${Math.min(100, (ms / totalMs) * 100)}%`;
+      playing.raf = requestAnimationFrame(tick);
+    };
+    playing = { id: key, src, btn, raf: requestAnimationFrame(tick) };
+    src.onended = () => {
+      if (playing?.src === src) stopPreview();
+    };
+  } catch {
+    btn.textContent = '▶';
+    const slot = previewSlot(btn);
+    slot.innerHTML = '<p class="sub small">Preview could not be played here.</p>';
+  }
+}
+
+function bindPreviews(): void {
+  root.querySelectorAll<HTMLElement>('[data-play]').forEach((b) => {
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      void playPreview(b.dataset.play!, b);
+    });
+    b.addEventListener('keydown', (e) => e.stopPropagation());
+  });
 }
 
 /** Enter or Space activates a custom control, like a button. */
@@ -146,7 +268,7 @@ function viewSetup(d: Any): string {
 
 function trackTable(rows: string, head = true): string {
   const th = head
-    ? `<thead><tr><th scope="col">#</th><th scope="col">${esc(t('col.track'))}</th><th scope="col">${esc(t('col.bpm'))}</th><th scope="col">${esc(t('col.key'))}</th><th scope="col">${esc(t('col.time'))}</th><th scope="col"><span class="sr">${esc(t('col.rating'))}</span></th></tr></thead>`
+    ? `<thead><tr><th scope="col">#</th><th scope="col">${esc(t('col.track'))}</th><th scope="col">${esc(t('col.bpm'))}</th><th scope="col">${esc(t('col.key'))}</th><th scope="col">${esc(t('col.time'))}</th><th scope="col"><span class="sr">${esc(t('col.rating'))}</span></th><th scope="col"><span class="sr">Preview</span></th></tr></thead>`
     : '';
   return `<table>${th}<tbody>${rows}</tbody></table>`;
 }
@@ -189,6 +311,7 @@ function viewTrack(d: Any): string {
       <span class="chip">${esc(tn('track.plays', trk.playCount))}</span>${(trk.myTags as string[]).map((x) => `<span class="chip tag">${esc(x)}</span>`).join('')}
     </div>
     ${bars}
+    <div class="pvbar">${[['cue', '▶ From cue'], ['drop', '▶ The drop'], ['outro', '▶ Outro']].map(([at, l]) => `<button class="pv wide" data-play="${esc(trk.id)}" data-at="${at}">${l}</button>`).join('')}</div><div class="pvslot"></div>
     ${a?.phrases?.length ? `<div class="legend">${[...new Set((a.phrases as Any[]).map((p) => p.label.split(' ')[0]))].map((l) => `<span><i style="background:${phraseColor(l)}"></i>${esc(l)}</span>`).join('')}${a.mood ? `<span class="sub">${esc(t('track.mood', { mood: a.mood }))}</span>` : ''}</div>` : ''}
     <section><h2>${esc(t('track.cues'))}</h2>${cues.map((c) => `<div class="line"><span>${c.slot ? `<b class="slot" aria-label="${esc(t('track.hotCue', { n: c.slot }))}">${c.slot}</b>` : `<b class="slot mem" aria-label="${esc(t('track.memoryCue'))}">M</b>`} ${dur(c.timeMs / 1000)}${c.loopEndMs ? ` → ${dur(c.loopEndMs / 1000)} ${esc(t('track.loop'))}` : ''}</span><span class="sub">${esc(c.comment)}</span></div>`).join('') || `<p class="sub">${esc(t('track.noCues'))}</p>`}</section>
     ${(d.playlists as string[]).length ? `<section><h2>${esc(t('track.inPlaylists'))}</h2><p>${(d.playlists as string[]).map(esc).join(' · ')}</p></section>` : ''}`;
@@ -244,6 +367,8 @@ function viewSet(d: Any): string {
     <header><h1>${esc(d.name)} ${fitBadge(d.fit)}</h1><p class="sub">${esc(d.subtitle ?? `${tn('tracks', tracks.length)} · ${d.playTime ?? d.summary?.duration ?? ''}${d.shape ? ` · ${d.shape}` : ''}${d.basedOn ? ` · ${t('set.shapedLike', { name: d.basedOn.session })}` : ''}`)}</p></header>
     ${energyChart(d)}
     ${(d.warnings as string[] | undefined)?.length ? `<div class="hint">${(d.warnings as string[]).map(esc).join('<br>')}</div>` : ''}
+    ${d.recap ? `<section class="recap"><h2>Recap</h2><ul class="habits">${(d.recap.highlights as string[]).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>${d.recap.card ? `<div class="card">${d.recap.card}</div>` : ''}${d.recap.cardFile ? `<p class="ok">Recap card saved: <code>${esc(d.recap.cardFile)}</code></p>` : ''}</section>` : ''}
+    ${d.venue ? `<div class="hint venue"><b>${esc(d.venue.name)}</b><ul>${(d.venue.tips as string[]).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
     ${editable ? `<p class="sub tip">${esc(t('set.dragTip'))}</p>` : ''}
     <ol class="set${editable ? ' editable' : ''}">${tracks
       .map((trk, i) => {
@@ -252,7 +377,7 @@ function viewSet(d: Any): string {
         return `<li data-id="${esc(trk.id)}" data-i="${i}" tabindex="0" aria-label="${esc(`${i + 1}. ${trk.artist} – ${trk.title}, ${bpm(trk.bpm)} BPM${trk.camelot ? `, ${trk.camelot}` : ''}`)}"${editable ? ' draggable="true"' : ''}>
           ${editable ? '<span class="grip" aria-hidden="true">⋮⋮</span>' : ''}
           <span class="title"><b>${esc(trk.title)}</b><span class="sub"> ${esc(trk.artist)}</span></span>
-          ${st ? `<span class="en" title="${esc(t('energy.energy'))} ${st.energy}">${energyBar(st.energy)}</span>` : ''}${keyChip(trk)}<span class="num">${bpm(trk.bpm)}</span>
+          ${st ? `<span class="en" title="${esc(t('energy.energy'))} ${st.energy}">${energyBar(st.energy)}</span>` : ''}${keyChip(trk)}<span class="num">${bpm(trk.bpm)}</span>${playButton(trk.id)}
           ${editable ? `<span class="moves"><button class="mv" data-dir="-1" data-i="${i}" title="${esc(t('set.up'))}" aria-label="${esc(`${t('set.up')}: ${trk.title}`)}"${i === 0 ? ' disabled' : ''}>↑</button><button class="mv" data-dir="1" data-i="${i}" title="${esc(t('set.down'))}" aria-label="${esc(`${t('set.down')}: ${trk.title}`)}"${i === tracks.length - 1 ? ' disabled' : ''}>↓</button></span>` : ''}
           ${i < tracks.length - 1 && tr ? `<div class="trans sub${steps[i + 1]?.move === 'clash' ? ' clash' : ''}"><span aria-hidden="true">↓ </span>${esc(tr)}</div>` : ''}</li>`;
       })
@@ -288,6 +413,7 @@ function viewTransitions(d: Any): string {
         </dl>
         <p>${esc(m.technique)}</p>
         ${(m.tips as string[]).length ? `<ul>${(m.tips as string[]).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+        ${(m.whyItWorks as string[] | undefined)?.length ? `<details class="teach"${list.length === 1 ? ' open' : ''}><summary>Why this mix works</summary><ul>${(m.whyItWorks as string[]).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
       </article>`,
       )
       .join('')}`;
@@ -323,6 +449,41 @@ function viewCrates(d: Any): string {
         (c) => `<button class="crate" data-crate="${esc(c.id)}"><b>${esc(c.name)}</b><span class="sub">${esc(t('crates.line', { n: c.count, e: c.energy }))}</span>${energyBar(c.energy)}<span class="sub small">${esc(c.description)}</span></button>`,
       )
       .join('')}</div>`;
+}
+
+const LEVEL_MARK: Record<string, string> = { ok: '✓', warn: '!', fail: '✕' };
+
+function viewPrep(d: Any): string {
+  const rows = d.rows as Any[];
+  return `
+    ${backButton()}
+    <header><h1>${esc(d.name)}</h1><p class="sub">${rows.length} tracks · ${esc(d.playTime)}${d.venue ? ` · ${esc(d.venue.name)}` : ''}</p></header>
+    <p class="verdict ${rows.some((r) => r.level === 'fail') ? 'bad' : rows.some((r) => r.level === 'warn') ? 'meh' : 'good'}">${esc(d.verdict)}</p>
+    ${d.usb ? `<p class="sub">USB “${esc(d.usb.drive)}”: ${d.usb.onUsb}/${rows.length} on it${d.usb.missing ? ` · <b>${d.usb.missing} missing</b>` : ''}${d.usb.outdated ? ` · ${d.usb.outdated} to re-export` : ''}</p>` : d.usbNote ? `<p class="hint">${esc(d.usbNote)}</p>` : ''}
+    <ol class="prep">${rows
+      .map(
+        (r) => `<li class="${esc(r.level)}" data-id="${esc(r.track.id)}"><span class="mark" aria-label="${esc(r.level)}">${LEVEL_MARK[r.level]}</span>
+          <span class="t sub">${esc(r.startsAt)}</span><span class="title"><b>${esc(r.track.title)}</b><span class="sub"> ${esc(r.track.artist)}</span></span>
+          ${keyChip(r.track)}<span class="num">${bpm(r.track.bpm)}</span><span class="sub">${r.hotCues}H ${r.memoryCues}M</span>
+          ${(r.issues as string[]).length ? `<ul class="issues">${(r.issues as string[]).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+          ${r.mixNote ? `<div class="trans sub">↓ ${esc(r.mixNote)}</div>` : ''}</li>`,
+      )
+      .join('')}</ol>
+    ${d.sheetFile ? `<p class="ok">Printable set sheet: <code>${esc(d.sheetFile)}</code></p>` : ''}`;
+}
+
+function viewUsb(d: Any): string {
+  const pls = (d.playlists as Any[]) ?? [];
+  return `
+    ${backButton()}
+    <header><h1>USB “${esc(d.drive)}”</h1><p class="sub">${d.tracks} tracks · ${d.hours} h${d.exportedAt ? ` · last export ${esc(String(d.exportedAt).slice(0, 10))}` : ''}</p></header>
+    ${d.compared ? `<div class="tiles">
+      <div class="tile"><b>${(d.missing as Any[]).length}</b><span>missing on stick</span></div>
+      <div class="tile"><b>${d.changed}</b><span>grid changed</span></div>
+      <div class="tile"><b>${d.onlyOnStick}</b><span>only on stick</span></div></div>
+      ${(d.missing as Any[]).length ? `<section><h2>Not on the stick</h2><table><tbody>${(d.missing as Any[]).map((t, i) => trackRow(t, i)).join('')}</tbody></table></section>` : '<p class="ok">Everything compared is on the stick.</p>'}` : ''}
+    <section><h2>Playlists on the stick</h2>${pls.map((p) => `<div class="line"><span>${esc(p.name)}</span><span class="sub">${p.tracks} tracks</span></div>`).join('') || '<p class="sub">No playlists.</p>'}</section>
+    ${d.unanalysed ? `<p class="hint">${d.unanalysed} tracks on the stick have no analysis (no waveform or beat grid on CDJs).</p>` : ''}`;
 }
 
 const AREA_ICON: Record<string, string> = { playlist: '♫', track: '●', tag: '#' };
@@ -401,11 +562,15 @@ function render(d: Any, push: boolean): void {
     case 'transitions': html = viewTransitions(d); break;
     case 'gigs': html = viewGigs(d); break;
     case 'crates': html = viewCrates(d); break;
+    case 'prep': html = viewPrep(d); break;
+    case 'usb': html = viewUsb(d); break;
     case 'setup': html = viewSetup(d); break;
     default: html = `<p class="sub">${esc(t('nothing'))}</p>`;
   }
+  stopPreview();
   root.innerHTML = html;
   bindRows();
+  bindPreviews();
   bindBack();
   announce();
   const h1 = root.querySelector<HTMLElement>('h1');

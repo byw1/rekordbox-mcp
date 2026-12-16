@@ -81,7 +81,7 @@ export function companionDir(): string {
 export function cleanUserPath(input: string): string {
   let p = input.trim().replace(/^["']|["']$/g, '').trim();
   if (/^file:\/\//i.test(p)) {
-    try { p = fileURLToPath(p); } catch { p = decodeURIComponent(p.replace(/^file:\/\/(localhost)?/i, '')); }
+    try { p = fileURLToPath(p); } catch { p = safeDecode(p.replace(/^file:\/\/(localhost)?/i, '')); }
   }
   return p.replace(/^~(?=$|[\\/])/, homedir());
 }
@@ -94,9 +94,20 @@ export function toLocalPath(stored: string, os: string = platform()): string {
   if (!stored) return stored;
   let p = stored;
   if (/^file:\/\//i.test(p)) {
-    p = decodeURIComponent(p.replace(/^file:\/\/(localhost)?/i, ''));
+    p = safeDecode(p.replace(/^file:\/\/(localhost)?/i, ''));
     if (/^\/[A-Za-z]:[\\/]/.test(p)) p = p.slice(1);
   }
   if (os === 'win32' && /^[A-Za-z]:[\\/]/.test(p)) p = p.replace(/\//g, '\\');
   return p;
+}
+
+/** decodeURIComponent that leaves malformed escapes (e.g. "%ZZ") as they are. */
+export function safeDecode(s: string): string {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s.replace(/%[0-9A-Fa-f]{2}/g, (m) => {
+      try { return decodeURIComponent(m); } catch { return m; }
+    });
+  }
 }

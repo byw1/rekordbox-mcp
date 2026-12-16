@@ -3,12 +3,23 @@
  * Everything human-readable goes to stderr; stdout is reserved for MCP.
  */
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
-import { checkForUpdate, LibraryEditor, RekordboxLibrary, SharedStore } from '@rekordbox-companion/core';
+import { checkForUpdate, ErrorLog, LibraryEditor, RekordboxLibrary, SharedStore, Telemetry } from '@rekordbox-companion/core';
 import { createServer, defaultPanelLoader, VERSION } from './server.js';
 
 const log = (msg: string): void => {
   process.stderr.write(`[rekordbox-companion] ${msg}\n`);
 };
+
+const setting = (v: string | undefined): string | null => (v && !v.trim().startsWith('${') ? v.trim().toLowerCase() : null);
+// Usage statistics are off unless the user turns them on (setting or usage_stats tool).
+// RBC_TELEMETRY=off is a hard off switch (e.g. for managed machines and CI).
+const statsSetting = setting(process.env.RBC_USAGE_STATS);
+const telemetry = new Telemetry({
+  app: 'claude-extension',
+  version: VERSION,
+  forced: setting(process.env.RBC_TELEMETRY) === 'off' ? false : statsSetting === 'true' ? true : undefined,
+});
+const errors = new ErrorLog();
 
 let libraryPromise: Promise<RekordboxLibrary> | null = null;
 
@@ -21,6 +32,7 @@ async function getLibrary(): Promise<RekordboxLibrary> {
     libraryPromise = RekordboxLibrary.open({ path: libraryPath }).then(
       (lib) => {
         const s = lib.stats();
+        telemetry.setContext({ rekordboxDbVersion: s.rekordboxDbVersion, tracks: s.tracks });
         log(`loaded ${s.tracks} tracks from ${s.dbPath} in ${s.loadMs}ms`);
         return lib;
       },
@@ -39,7 +51,15 @@ let editor: LibraryEditor | null = null;
 
 async function getEditor(): Promise<LibraryEditor> {
   const lib = await getLibrary();
-  if (!editor || editor.location.dbPath !== lib.location.dbPath) editor = new LibraryEditor(lib.location);
+  if (!editor || editor.location.dbPath !== lib.location.dbPath) {
+    editor = new LibraryEditor(lib.location);
+    // Finish or undo a change that a crash interrupted last time.
+    const r = await editor.recover().catch((e: Error) => ({ outcome: 'error', message: e.message }));
+    if (r.outcome !== 'clean') {
+      log(`write recovery: ${r.outcome}: ${r.message}`);
+      await lib.refresh();
+    }
+  }
   return editor;
 }
 
@@ -58,6 +78,8 @@ serveStdio(
       getEditor,
       store,
       libraryPath,
+      telemetry,
+      errors,
       checkUpdate,
       loadPanel: () => defaultPanelLoader(panelUrl),
       log,
@@ -65,5 +87,9 @@ serveStdio(
   { onerror: (e) => log(`transport error: ${e.message}`) },
 );
 
-// Warm up in the background so the first question is instant.
-getLibrary().catch((e: Error) => log(`library not loaded yet: ${e.message}`));
+// Warm up in the background so the first question is instant, and recover
+// any interrupted write before the user starts asking.
+getEditor().catch((e: Error) => log(`library not loaded yet: ${e.message}`));
+
+// Send finished days of opted-in statistics (no-op when off or with no endpoint).
+setTimeout(() => void telemetry.flush().catch(() => 0), 60_000).unref();

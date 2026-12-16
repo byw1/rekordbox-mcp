@@ -7,3 +7,4 @@ dist/
 /out/
 packages/streamdeck/*.sdPlugin/bin/
 packages/streamdeck/*.sdPlugin/logs/
+bench/results.json

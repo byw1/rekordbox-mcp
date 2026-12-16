@@ -11,10 +11,18 @@
  *     file in.
  *  3. undo: put the backed-up files back (after backing up the current state
  *     too), so any edit can be reverted.
+ *
+ * Crash safety: before the first library file is touched, a write journal
+ * (write-journal.json in the companion folder) records the backup and the
+ * hashes of the files before and after. If the computer dies, the app is
+ * killed or the disk fills up mid-write, the next start finds the journal and
+ * `recover()` either confirms the write finished or puts the backup back, so
+ * the library is never left half-written (e.g. a new master.db next to a stale
+ * WAL that Rekordbox would replay on top of it).
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, promises as fsp } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { applyPlaylistXml, EditError, EditRunner, type Change, type EditOp } from './edits.js';
 import { companionDir, type LibraryLocation } from './locate.js';
 import { isRekordboxRunning } from './process.js';
@@ -61,6 +69,55 @@ export class StalePlanError extends EditError {
   }
 }
 
+/** What a write in progress was doing, saved before touching any library file. */
+export interface WriteJournal {
+  version: 1;
+  kind: 'edit' | 'undo' | 'restore';
+  id: string;
+  startedAt: string;
+  library: string;
+  /** Verified backup of the library as it was before this write */
+  backupDir: string;
+  before: { db: string; wal: string | null; xml: string | null };
+  after: { db: string; xml: string | null };
+  /** For edits: the history record to save once the write is confirmed */
+  record?: EditRecord;
+  /** For undo: the history ids being undone */
+  undoIds?: string[];
+  undoBackupDir?: string;
+}
+
+export type RecoveryOutcome =
+  /** No interrupted write was found */
+  | 'clean'
+  /** The interrupted write had finished; its bookkeeping was completed */
+  | 'completed'
+  /** The write had not started on disk; nothing needed doing */
+  | 'not-started'
+  /** The write was cut off part way; the backup was put back */
+  | 'rolled-back'
+  /** The library changed since (Rekordbox saved), so it was left alone */
+  | 'needs-attention';
+
+export interface RecoveryReport {
+  outcome: RecoveryOutcome;
+  journal: WriteJournal | null;
+  message: string;
+  removedTempFiles: string[];
+}
+
+export interface BackupInfo {
+  name: string;
+  dir: string;
+  createdAt: string | null;
+  label: string | null;
+  editId: string | null;
+  bytes: number;
+}
+
+/** Thrown by the test-only crash hook; skips every cleanup, like a real crash. */
+export class SimulatedCrash extends Error {}
+
 export interface EditorOptions {
   /** Folder for backups and the edit history (default: the Rekordbox Companion folder). */
   dir?: string;
@@ -68,6 +125,8 @@ export interface EditorOptions {
   isRunning?: () => Promise<boolean>;
   /** How many backups to keep (default 30). */
   keepBackups?: number;
+  /** Tests only: called at each step of a write; throw SimulatedCrash to simulate a crash there. */
+  crashAt?: (step: string) => void;
 }
 
 interface DiskState {
@@ -87,17 +146,40 @@ function summarise(changes: Change[]): string {
   return [...counts.entries()].map(([a, n]) => (n > 1 ? `${a} ×${n}` : a)).join(', ');
 }
 
+const TMP_RE = /\.rbc-\d+-\d+\.tmp$/;
+
+/** Flushes a directory entry (rename) to disk where the OS allows it. */
+async function syncDir(dir: string): Promise<void> {
+  if (process.platform === 'win32') return; // directories can't be opened for fsync on Windows
+  try {
+    const fh = await fsp.open(dir, 'r');
+    try {
+      await fh.sync();
+    } finally {
+      await fh.close();
+    }
+  } catch {
+    // best effort
+  }
+}
+
 async function writeAtomic(path: string, data: Buffer | string): Promise<void> {
   const tmp = `${path}.rbc-${process.pid}-${Date.now()}.tmp`;
   const fh = await fsp.open(tmp, 'w');
   try {
     await fh.writeFile(data);
     await fh.sync();
-  } finally {
-    await fh.close();
+  } catch (e) {
+    await fh.close().catch(() => undefined);
+    await fsp.rm(tmp, { force: true });
+    throw e;
   }
+  await fh.close();
   await fsp.rename(tmp, path);
+  await syncDir(dirname(path));
 }
+
+const shaOpt = (b: Buffer | string | null): string | null => (b === null ? null : sha(b));
 
 async function readOpt(path: string): Promise<Buffer | null> {
   try {
@@ -112,6 +194,7 @@ export class LibraryEditor {
   private readonly plans = new Map<string, { plan: EditPlan; baseHash: string; at: number }>();
   private readonly isRunning: () => Promise<boolean>;
   private readonly keep: number;
+  private readonly crashAt: (step: string) => void;
   private lock: Promise<unknown> = Promise.resolve();
 
   constructor(
@@ -121,6 +204,31 @@ export class LibraryEditor {
     this.dir = opts.dir ?? companionDir();
     this.isRunning = opts.isRunning ?? isRekordboxRunning;
     this.keep = opts.keepBackups ?? 30;
+    this.crashAt = opts.crashAt ?? (() => {});
+  }
+
+  get journalFile(): string {
+    return join(this.dir, 'write-journal.json');
+  }
+
+  /** The write journal of an interrupted write, if there is one. */
+  async pendingJournal(): Promise<WriteJournal | null> {
+    try {
+      const j = JSON.parse(await fsp.readFile(this.journalFile, 'utf8')) as WriteJournal;
+      return j && j.version === 1 && j.backupDir ? j : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async writeJournal(j: WriteJournal): Promise<void> {
+    await fsp.mkdir(this.dir, { recursive: true });
+    await writeAtomic(this.journalFile, JSON.stringify(j, null, 2));
+  }
+
+  private async clearJournal(): Promise<void> {
+    await fsp.rm(this.journalFile, { force: true });
+    await syncDir(this.dir);
   }
 
   get backupsDir(): string {
@@ -167,6 +275,8 @@ export class LibraryEditor {
 
   /** Works out what the ops would change, without touching any file. */
   async preview(ops: EditOp[]): Promise<EditPlan> {
+    // Never preview on top of a half-finished write.
+    if (await this.pendingJournal()) await this.recover();
     const state = await this.readState();
     const { runner } = await this.build(state, ops);
     const plan: EditPlan = {
@@ -191,6 +301,7 @@ export class LibraryEditor {
   /** Writes a previewed plan to the library. */
   apply(planId: string): Promise<EditRecord> {
     return this.exclusive(async () => {
+      await this.recoverLocked();
       const entry = this.plans.get(planId);
       if (!entry) throw new EditError(`No pending preview "${planId}". Preview the changes again.`);
       if (!entry.plan.changes.length) throw new EditError('That preview has no changes to apply.');
@@ -219,24 +330,7 @@ export class LibraryEditor {
       const backupDir = await this.backup(state, id, 'before-edit');
       const p = this.paths;
       const newXml = state.xml !== null && runner.xml.length ? applyPlaylistXml(state.xml, runner.xml) : null;
-      try {
-        if (await this.isRunning()) throw new RekordboxRunningError();
-        await writeAtomic(p.db, encrypted);
-        // The WAL's committed pages are already merged into the new file; a stale WAL
-        // would be replayed on top of it, so it must go.
-        await fsp.rm(p.wal, { force: true });
-        await fsp.rm(p.shm, { force: true });
-        if (newXml !== null && newXml !== state.xml) await writeAtomic(p.xml, newXml);
-      } catch (e) {
-        await this.restoreFrom(backupDir).catch(() => undefined);
-        throw e;
-      }
-      const written = await fsp.readFile(p.db);
-      if (!written.equals(encrypted)) {
-        await this.restoreFrom(backupDir).catch(() => undefined);
-        throw new EditError('The library file did not read back as written; the previous version was restored.');
-      }
-
+      const xmlAfter = newXml !== null && newXml !== state.xml ? newXml : state.xml;
       const record: EditRecord = {
         id,
         appliedAt: new Date().toISOString(),
@@ -244,11 +338,44 @@ export class LibraryEditor {
         changes: runner.changes,
         ops: entry.plan.ops,
         backupDir,
-        resultHash: sha(written),
+        resultHash: sha(encrypted),
       };
+      await this.writeJournal({
+        version: 1,
+        kind: 'edit',
+        id,
+        startedAt: record.appliedAt,
+        library: p.db,
+        backupDir,
+        before: { db: sha(state.db), wal: shaOpt(state.wal), xml: shaOpt(state.xml) },
+        after: { db: record.resultHash, xml: shaOpt(xmlAfter) },
+        record,
+      });
+      try {
+        this.crashAt('journal-written');
+        if (await this.isRunning()) throw new RekordboxRunningError();
+        await writeAtomic(p.db, encrypted);
+        this.crashAt('db-written');
+        // The WAL's committed pages are already merged into the new file; a stale WAL
+        // would be replayed on top of it, so it must go.
+        await fsp.rm(p.wal, { force: true });
+        await fsp.rm(p.shm, { force: true });
+        this.crashAt('wal-removed');
+        if (newXml !== null && newXml !== state.xml) await writeAtomic(p.xml, newXml);
+        this.crashAt('xml-written');
+        const written = await fsp.readFile(p.db);
+        if (!written.equals(encrypted)) throw new EditError('The library file did not read back as written; the previous version was restored.');
+      } catch (e) {
+        if (e instanceof SimulatedCrash) throw e;
+        await this.restoreFrom(backupDir).then(() => this.clearJournal(), () => undefined);
+        throw e;
+      }
+
       const history = await this.history();
       history.push(record);
       await this.saveHistory(history);
+      this.crashAt('history-saved');
+      await this.clearJournal();
       this.plans.delete(planId);
       await this.prune(history);
       return record;
@@ -256,7 +383,7 @@ export class LibraryEditor {
   }
 
   /** Copies the current library files into a new, verified backup folder. */
-  private async backup(state: DiskState, id: string, label: string): Promise<string> {
+  private async backup(state: DiskState, id: string, label: string, opts: { requireReadable?: boolean } = {}): Promise<string> {
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const dir = join(this.backupsDir, `${stamp}-${label}-${id}`);
     await fsp.mkdir(dir, { recursive: true });
@@ -271,8 +398,9 @@ export class LibraryEditor {
       const back = await fsp.readFile(join(dir, name));
       if (sha(back) !== sha(data)) throw new EditError('Could not make a verified backup, so nothing was changed.');
     }
-    // Make sure the backup is a readable library before relying on it.
-    decryptDatabase(state.db, state.wal);
+    // Make sure the backup is a readable library before relying on it. (A copy
+    // of a damaged library taken before restoring over it is kept regardless.)
+    if (opts.requireReadable !== false) decryptDatabase(state.db, state.wal);
     await writeAtomic(join(dir, 'backup.json'), JSON.stringify({ createdAt: new Date().toISOString(), source: this.location.dbPath, label, editId: id }, null, 2));
     return dir;
   }
@@ -285,6 +413,7 @@ export class LibraryEditor {
     decryptDatabase(db, wal); // refuse to restore something unreadable
     await fsp.rm(p.shm, { force: true });
     await writeAtomic(p.db, db);
+    this.crashAt('restore-db-written');
     if (wal) await writeAtomic(p.wal, wal);
     else await fsp.rm(p.wal, { force: true });
     if (xml) await writeAtomic(p.xml, xml);
@@ -325,6 +454,7 @@ export class LibraryEditor {
    */
   undo(opts: { id?: string; force?: boolean } = {}): Promise<{ undone: EditRecord[]; safetyBackup: string }> {
     return this.exclusive(async () => {
+      await this.recoverLocked();
       const history = await this.history();
       const live = history.filter((h) => !h.undoneAt);
       if (!live.length) throw new EditError('There are no edits to undo.');
@@ -341,15 +471,206 @@ export class LibraryEditor {
         );
       }
       const safetyBackup = await this.backup(state, target.id, 'before-undo');
-      await this.restoreFrom(target.backupDir);
-      const now = new Date().toISOString();
       const undone = live.slice(live.indexOf(target));
+      const target_ = await this.backupHashes(target.backupDir);
+      await this.writeJournal({
+        version: 1,
+        kind: 'undo',
+        id: target.id,
+        startedAt: new Date().toISOString(),
+        library: this.paths.db,
+        backupDir: safetyBackup,
+        before: { db: sha(state.db), wal: shaOpt(state.wal), xml: shaOpt(state.xml) },
+        after: { db: target_.db, xml: target_.xml ?? shaOpt(state.xml) },
+        undoIds: undone.map((h) => h.id),
+        undoBackupDir: target.backupDir,
+      });
+      try {
+        await this.restoreFrom(target.backupDir);
+      } catch (e) {
+        if (e instanceof SimulatedCrash) throw e;
+        await this.restoreFrom(safetyBackup).then(() => this.clearJournal(), () => undefined);
+        throw e;
+      }
+      this.crashAt('undo-restored');
+      const now = new Date().toISOString();
       for (const h of undone) {
         h.undoneAt = now;
         h.undoBackupDir = safetyBackup;
       }
       await this.saveHistory(history);
+      await this.clearJournal();
       return { undone, safetyBackup };
+    });
+  }
+
+  private async backupHashes(dir: string): Promise<{ db: string; xml: string | null }> {
+    const [db, xml] = await Promise.all([fsp.readFile(join(dir, 'master.db')), readOpt(join(dir, 'masterPlaylists6.xml'))]);
+    return { db: sha(db), xml: shaOpt(xml) };
+  }
+
+  /**
+   * Finishes or reverts a write that was interrupted (crash, power cut, killed
+   * app, full disk), and removes temporary files it left behind. Safe to call
+   * any time; does nothing when there is nothing to recover.
+   */
+  recover(): Promise<RecoveryReport> {
+    return this.exclusive(() => this.recoverLocked());
+  }
+
+  private async recoverLocked(): Promise<RecoveryReport> {
+    const removedTempFiles = await this.removeTempFiles();
+    const j = await this.pendingJournal();
+    if (!j) return { outcome: 'clean', journal: null, message: 'No interrupted writes.', removedTempFiles };
+    if (j.library !== this.location.dbPath) {
+      return { outcome: 'needs-attention', journal: j, message: `An interrupted write for another library (${j.library}) is pending; open that library to recover it.`, removedTempFiles };
+    }
+    const p = this.paths;
+    const [db, wal, xml] = await Promise.all([readOpt(p.db), readOpt(p.wal), readOpt(p.xml)]);
+    const dbHash = shaOpt(db);
+    const walHash = wal?.length ? sha(wal) : null;
+    const xmlHash = shaOpt(xml);
+
+    const finishBookkeeping = async (): Promise<void> => {
+      const history = await this.history();
+      if (j.kind === 'edit' && j.record && !history.some((h) => h.id === j.record!.id)) history.push(j.record);
+      if (j.kind === 'undo' && j.undoIds) {
+        const now = new Date().toISOString();
+        for (const h of history) if (j.undoIds.includes(h.id) && !h.undoneAt) Object.assign(h, { undoneAt: now, undoBackupDir: j.backupDir });
+      }
+      await this.saveHistory(history);
+      await this.clearJournal();
+    };
+
+    const blocked = async (): Promise<RecoveryReport | null> =>
+      (await this.isRunning())
+        ? { outcome: 'needs-attention', journal: j, message: `A ${j.kind} started ${j.startedAt} was interrupted. Close Rekordbox so it can be finished or undone safely.`, removedTempFiles }
+        : null;
+
+    const done = dbHash === j.after.db && (j.kind !== 'edit' || walHash === null) && (j.after.xml === null || xmlHash === j.after.xml);
+    if (done) {
+      await finishBookkeeping();
+      return { outcome: 'completed', journal: j, message: `The ${j.kind} started ${j.startedAt} had finished writing; its record was saved.`, removedTempFiles };
+    }
+    const untouched = dbHash === j.before.db && walHash === j.before.wal && xmlHash === j.before.xml;
+    if (untouched) {
+      await this.clearJournal();
+      return { outcome: 'not-started', journal: j, message: `The ${j.kind} started ${j.startedAt} never reached the library files; nothing was changed.`, removedTempFiles };
+    }
+    const partOfThisWrite = (dbHash === j.before.db || dbHash === j.after.db) && (xmlHash === j.before.xml || xmlHash === j.after.xml || xmlHash === null);
+    if (partOfThisWrite && existsSync(join(j.backupDir, 'master.db'))) {
+      const wait = await blocked();
+      if (wait) return wait;
+      if (j.kind === 'undo' && j.undoBackupDir && existsSync(join(j.undoBackupDir, 'master.db'))) {
+        // Finish the undo (restoring the same backup again is idempotent).
+        await this.restoreFrom(j.undoBackupDir);
+        await finishBookkeeping();
+        return { outcome: 'completed', journal: j, message: `The undo started ${j.startedAt} was cut off part way; it has now been finished.`, removedTempFiles };
+      }
+      await this.restoreFrom(j.backupDir);
+      await this.clearJournal();
+      return { outcome: 'rolled-back', journal: j, message: `The ${j.kind} started ${j.startedAt} was cut off part way, so the library was put back exactly as it was before it.`, removedTempFiles };
+    }
+    // Keep the journal for reference, but out of the way of future writes.
+    const kept = join(this.dir, `write-journal-${j.id}-interrupted.json`);
+    await fsp.rename(this.journalFile, kept).catch(() => undefined);
+    return {
+      outcome: 'needs-attention',
+      journal: j,
+      message:
+        `A ${j.kind} started ${j.startedAt} was interrupted, and the library has changed since (Rekordbox probably saved). ` +
+        `It was left as it is. If Rekordbox shows problems, restore the backup "${basename(j.backupDir)}" with repair_library. Details: ${kept}`,
+      removedTempFiles,
+    };
+  }
+
+  /** Deletes temporary files left by an interrupted write. Returns their paths. */
+  private async removeTempFiles(): Promise<string[]> {
+    const removed: string[] = [];
+    for (const dir of [this.location.dataDir, this.dir]) {
+      let names: string[];
+      try {
+        names = await fsp.readdir(dir);
+      } catch {
+        continue;
+      }
+      for (const n of names) {
+        if (!TMP_RE.test(n)) continue;
+        // A fresh temp file may belong to a write still running in another
+        // process (e.g. the Stream Deck plugin); only sweep stale ones.
+        const st = await fsp.stat(join(dir, n)).catch(() => null);
+        if (!st || Date.now() - st.mtimeMs < 10 * 60_000) continue;
+        await fsp.rm(join(dir, n), { force: true });
+        removed.push(join(dir, n));
+      }
+    }
+    return removed;
+  }
+
+  /** Backups on disk, newest first. */
+  async listBackups(): Promise<BackupInfo[]> {
+    let names: string[];
+    try {
+      names = await fsp.readdir(this.backupsDir);
+    } catch {
+      return [];
+    }
+    const out: BackupInfo[] = [];
+    for (const name of names.sort().reverse()) {
+      const dir = join(this.backupsDir, name);
+      const db = join(dir, 'master.db');
+      const st = await fsp.stat(db).catch(() => null);
+      if (!st) continue;
+      let meta: { createdAt?: string; label?: string; editId?: string } = {};
+      try {
+        meta = JSON.parse(await fsp.readFile(join(dir, 'backup.json'), 'utf8'));
+      } catch {
+        // older or partial backup
+      }
+      out.push({ name, dir, createdAt: meta.createdAt ?? null, label: meta.label ?? null, editId: meta.editId ?? null, bytes: st.size });
+    }
+    return out;
+  }
+
+  /**
+   * Puts a backup back as the live library (Rekordbox must be closed). The
+   * current library is backed up first, so this can be reverted too.
+   */
+  restoreBackup(name: string): Promise<{ restored: BackupInfo; safetyBackup: string }> {
+    return this.exclusive(async () => {
+      await this.recoverLocked();
+      const b = (await this.listBackups()).find((x) => x.name === name);
+      if (!b) throw new EditError(`No backup called "${name}".`);
+      if (await this.isRunning()) throw new RekordboxRunningError();
+      const [db, wal] = await Promise.all([fsp.readFile(join(b.dir, 'master.db')), readOpt(join(b.dir, 'master.db-wal'))]);
+      try {
+        decryptDatabase(db, wal);
+      } catch {
+        throw new EditError('That backup cannot be read, so it was not restored. Nothing was changed.');
+      }
+      const state = await this.readState();
+      const id = randomUUID().slice(0, 8);
+      const safetyBackup = await this.backup(state, id, 'before-restore', { requireReadable: false });
+      const after = await this.backupHashes(b.dir);
+      await this.writeJournal({
+        version: 1,
+        kind: 'restore',
+        id,
+        startedAt: new Date().toISOString(),
+        library: this.paths.db,
+        backupDir: safetyBackup,
+        before: { db: sha(state.db), wal: shaOpt(state.wal), xml: shaOpt(state.xml) },
+        after: { db: after.db, xml: after.xml ?? shaOpt(state.xml) },
+      });
+      try {
+        await this.restoreFrom(b.dir);
+      } catch (e) {
+        if (e instanceof SimulatedCrash) throw e;
+        await this.restoreFrom(safetyBackup).then(() => this.clearJournal(), () => undefined);
+        throw e;
+      }
+      await this.clearJournal();
+      return { restored: b, safetyBackup };
     });
   }
 
