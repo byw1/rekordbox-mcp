@@ -8,7 +8,10 @@ import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from '@model
 import * as z from 'zod/v4';
 import { registerDjTools } from './dj-tools.js';
 import {
-  LibraryNotFoundError,
+  diagnoseSetup,
+  explainError,
+  problemText,
+  reportText,
   RekordboxLibrary,
   SharedStore,
   toPublic,
@@ -28,6 +31,8 @@ export interface ServerDeps {
   loadPanel: () => Promise<string>;
   /** Folder for exported playlists (defaults to ~/Music/Rekordbox Companion). */
   exportDir?: string;
+  /** The library location override from settings, if any (for setup diagnostics). */
+  libraryPath?: string | null;
   log?: (msg: string) => void;
 }
 
@@ -95,6 +100,7 @@ export function createServer(deps: ServerDeps): McpServer {
         'Nothing here can change the Rekordbox library. Track ids returned by one tool can be passed to others. ' +
         'Keys are Camelot codes (8A = A minor). Energy is 1–10 (from the DJ\'s own Energy tags when present, otherwise estimated from genre and BPM). ' +
         'For sets use build_set (energy-curve planning), then plan_transitions for exact mix points. gig_insights learns from past gigs; smart_crates and library_health help dig and tidy. ' +
+        'If a tool says the library could not be found or opened, or the user asks whether setup worked, call check_setup and relay its "what to do" in plain words. ' +
         'Prefer search_tracks filters over query_library; use query_library only for questions the other tools cannot answer.',
       logger: { debug: () => {}, info: () => {}, warn: (...a: unknown[]) => deps.log?.(a.join(' ')), error: (...a: unknown[]) => deps.log?.(a.join(' ')) },
     } as never,
@@ -105,9 +111,9 @@ export function createServer(deps: ServerDeps): McpServer {
       const lib = await deps.getLibrary();
       return await fn(lib);
     } catch (e) {
-      if (e instanceof LibraryNotFoundError) return fail(e.message);
-      deps.log?.(`tool error: ${(e as Error).stack ?? e}`);
-      return fail(`Something went wrong reading the Rekordbox library: ${(e as Error).message}`);
+      const problem = explainError(e);
+      if (problem.code === 'unexpected') deps.log?.(`tool error: ${(e as Error).stack ?? e}`);
+      return fail(`${problemText(problem)} (Call check_setup to show the user a setup checklist.)`);
     }
   }
 
@@ -333,6 +339,30 @@ export function createServer(deps: ServerDeps): McpServer {
           return fail(`Query failed: ${(e as Error).message}`);
         }
       }),
+  );
+
+  // ---------------------------------------------------------------- check_setup
+  registerAppTool(
+    server,
+    'check_setup',
+    {
+      title: 'Check setup',
+      description:
+        'Checks that Rekordbox Companion can find and read the Rekordbox library and shows a setup checklist (library found, unlocked, track count, analysis, saved-sets folder). Use it on first run, when the user asks if things are working, or after any tool reports a library problem. Its "what to do" text is written for the user.',
+      inputSchema: z.object({}),
+      annotations: readOnly,
+      _meta: uiMeta,
+    },
+    async () => {
+      let lib = null;
+      try {
+        lib = await deps.getLibrary();
+      } catch {
+        // diagnoseSetup explains why
+      }
+      const report = await diagnoseSetup({ library: lib, path: deps.libraryPath ?? null, companionDir: deps.store.dir });
+      return ok(reportText(report), { view: 'setup', ...report });
+    },
   );
 
   registerDjTools(server, { withLibrary, ok, fail, brief, resolveTrack, uiMeta, store: deps.store, exportDir: deps.exportDir });

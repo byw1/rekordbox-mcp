@@ -57,6 +57,16 @@ td.stars { color: #e9a23b; font-size: 11px; white-space: nowrap; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
 .slot { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; background: #2fbf71; color: #fff; font-size: 11px; margin-right: 6px; }
 .slot.mem { background: #e5484d; }
+ul.checks { list-style: none; padding: 0; margin: 10px 0 0; }
+ul.checks li { display: flex; gap: 10px; align-items: baseline; padding: 7px 0; border-bottom: 1px solid var(--line); }
+ul.checks .mark { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font-size: 12px; font-weight: 700; color: #fff; background: #2fbf71; }
+ul.checks li.ok, ul.checks li.ok b { color: var(--fg); }
+ul.checks .warn .mark { background: #e9a23b; }
+ul.checks .fail .mark { background: #e5484d; }
+.setup-head { display: flex; gap: 12px; align-items: center; }
+.setup-head .big { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; font-size: 22px; font-weight: 700; color: #fff; background: #2fbf71; }
+.setup-head.bad .big { background: #e5484d; }
+.foot { margin-top: 12px; }
 ol.set { list-style: none; padding: 0; margin: 8px 0 0; counter-reset: n; }
 ol.set li { counter-increment: n; display: grid; grid-template-columns: 22px 1fr auto 52px; align-items: center; gap: 8px; padding: 6px 0; cursor: pointer; }
 ol.set li::before { content: counter(n); color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }

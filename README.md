@@ -47,10 +47,12 @@ You need Rekordbox 6 or 7 on a Mac or Windows PC, plus the **Claude desktop app*
 2. **Claude:** double-click `Rekordbox-Companion.mcpb`. Claude opens and shows an **Install** button. Click it. That's it: it finds your library by itself.
 3. **Stream Deck:** double-click the `.streamDeckPlugin` file. Stream Deck installs it. Drag the **Rekordbox Companion** keys onto your deck. The settings panel shows **Library connected ✓**.
 
-Then ask Claude: *"What's in my Rekordbox library?"*
+Then ask Claude: *"Check my Rekordbox setup."* You get a checklist ending in **✓ Library connected · 12,431 tracks**,
+or a plain-English fix if something's off (drive not plugged in, Rekordbox never opened, Rekordbox 5, Mac privacy settings…).
 
-> If your library lives somewhere unusual (an external drive, for example), set the folder in Claude under
-> Settings → Extensions → Rekordbox Companion, or in the Stream Deck key's settings under "Library location".
+> Libraries on external drives are found automatically while the drive is connected. If yours lives somewhere unusual,
+> set the folder in Claude under Settings → Extensions → Rekordbox Companion, or in the Stream Deck key's settings under "Library location".
+> More help: [troubleshooting guide](docs/troubleshooting.md).
 
 ## Safe by design
 
@@ -70,14 +72,14 @@ Then ask Claude: *"What's in my Rekordbox library?"*
                  └──────┬───────────────┬───────┘
                         │               │
         Claude extension (.mcpb)   Stream Deck plugin
-        11 tools + in-chat panel   4 keys + settings panel
+        12 tools + in-chat panel   4 keys + settings panel
                         │               │
                         └── shared sets folder ──┘
 ```
 
 - **No native code.** Decryption uses Node's built-in crypto, and SQLite runs as WebAssembly, so one build works on every Mac and PC, inside Claude's and Stream Deck's own Node runtimes.
 - **Fast.** A 30,000-track library loads in under a second, and searches take about 1–2 ms.
-- **Tools:** `library_overview`, `search_tracks`, `get_track`, `list_playlists`, `get_playlist`, `play_history`, `suggest_next_tracks`, `build_set` (energy-curve set planner), `plan_transitions` (phrase-aware mix points), `gig_insights`, `smart_crates`, `saved_sets`, `library_health` and `query_library` (read-only SQL for anything else).
+- **Tools:** `check_setup`, `library_overview`, `search_tracks`, `get_track`, `list_playlists`, `get_playlist`, `play_history`, `suggest_next_tracks`, `build_set` (energy-curve set planner), `plan_transitions` (phrase-aware mix points), `gig_insights`, `smart_crates`, `saved_sets`, `library_health` and `query_library` (read-only SQL for anything else).
 - **Prompts:** `plan-gig`, `next-track`, `review-last-gig`, `tidy-library`, `dig-crates`.
 - **DJ brain:** `packages/core/src/dj.ts` (energy, transition scoring, set planning, duplicates, cleanup, crates). Plans a 3-hour set from a 30,000-track library in about a second.
 
@@ -90,6 +92,9 @@ npm test           # unit + end-to-end tests (real SQLCipher fixtures, stdio MCP
 node scripts/preview-panel.mjs   # screenshots of the in-chat panel (needs Chrome)
 ```
 
+Website: `docs/` is the download page, published to GitHub Pages by `.github/workflows/pages.yml`
+(turn on once: Settings → Pages → Source "GitHub Actions", then set repository variable `PAGES_ENABLED=true`).
+
 Layout: `packages/core` (library reader), `packages/mcp` (Claude extension), `packages/streamdeck` (Stream Deck plugin).
 Test fixtures are regenerated with `python3 scripts/make_fixtures.py <pyrekordbox master_unlocked.db>` (needs `sqlcipher3-binary`).
 
@@ -98,7 +103,8 @@ Test fixtures are regenerated with `python3 scripts/make_fixtures.py <pyrekordbo
 - Smart playlist contents
 - Write support, done carefully: staged changes you approve in the chat panel, applied only while Rekordbox is closed, with an automatic backup and undo
 - Stream Deck + dials (scroll suggestions, nudge set position)
-- Listing in the Elgato Marketplace and Claude's plugin directory
+- Listing in the Elgato Marketplace and Claude's extension directory (copy and images ready in [docs/listing](docs/listing/README.md))
+- Code-signed installers
 
 ## Credits
 

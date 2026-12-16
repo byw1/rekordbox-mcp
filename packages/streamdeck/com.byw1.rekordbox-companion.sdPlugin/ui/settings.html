@@ -43,7 +43,7 @@
   function show(s) {
     $('dot').className = 'dot' + (s.connected ? ' ok' : '');
     $('headline').textContent = s.connected ? `Library connected · ${Number(s.tracks).toLocaleString()} tracks` : (s.error || 'Looking for your Rekordbox library…');
-    $('detail').textContent = s.connected ? '' : ' Open Rekordbox once, then press “Check again”.';
+    $('detail').textContent = s.connected ? '' : ' ' + (s.fix || 'Open Rekordbox once, then press “Check again”.');
     $('last').textContent = s.lastPlayed || 'Nothing in your history yet';
     $('set').textContent = s.activeSet ? `${s.activeSet.name} · track ${s.activeSet.position} of ${s.activeSet.total}` : 'None yet. Ask Claude to build a set and save it.';
     if (!s.connected) $('adv').open = true;
