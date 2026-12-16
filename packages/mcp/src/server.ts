@@ -252,7 +252,7 @@ export function createServer(deps: ServerDeps): McpServer {
     'get_playlist',
     {
       title: 'Playlist tracks',
-      description: 'Tracks of a playlist in order, with a summary (duration, BPM range, common keys). Smart playlist contents are not computed yet.',
+      description: 'Tracks of a playlist in order, with a summary (duration, BPM range, common keys). Smart playlists are evaluated from their rules.',
       inputSchema: z.object({ playlist: z.string().describe('Playlist id or name'), limit: z.number().min(1).max(500).optional() }),
       annotations: readOnly,
       _meta: uiMeta,
@@ -264,7 +264,7 @@ export function createServer(deps: ServerDeps): McpServer {
         if (p.kind === 'folder') return ok({ folder: p.name, contains: lib.playlistList().filter((x) => x.parentId === p.id) });
         const tracks = lib.playlistTracks(p.id).map(toPublic);
         const shown = tracks.slice(0, limit ?? 200);
-        const note = p.kind === 'smart' ? 'This is a smart playlist; its rules are evaluated inside Rekordbox, so tracks are not listed here yet.' : undefined;
+        const note = p.kind === 'smart' ? 'Smart playlist: tracks were computed from its rules and may differ slightly from Rekordbox for rare conditions.' : undefined;
         return ok({ id: p.id, name: p.name, summary: summarise(tracks), note, tracks: shown.map(brief) }, { view: 'tracks', title: p.name, total: tracks.length, tracks: shown });
       }),
   );

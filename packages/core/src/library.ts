@@ -13,6 +13,7 @@ import { camelotCode, harmonicMove, harmonicScore, keyName, parseKey, tempoDista
 import { locateLibrary, type LibraryLocation } from './locate.js';
 import { decryptDatabase } from './sqlcipher.js';
 import { MemoryDatabase, type BindValue } from './sqlite.js';
+import { matchesSmartList, parseSmartList, type SmartFields, type SmartListDef } from './smartlist.js';
 
 export interface Track {
   id: string;
@@ -42,15 +43,19 @@ export interface Track {
   analysed: boolean;
   /** Built-in Rekordbox sampler sounds */
   isSample: boolean;
+  /** Local file, or a streaming service track (Beatport, SoundCloud, TIDAL…) */
+  source: 'local' | 'streaming';
   /** Internal: ANLZ .DAT path relative to the share folder */
   anlzPath: string | null;
   /** Internal: parsed key for scoring */
   _key: CamelotKey | null;
   /** Internal: normalised search text */
   _text: string;
+  /** Internal: fields for smart playlist rules */
+  _smart: SmartFields;
 }
 
-export type PublicTrack = Omit<Track, '_key' | '_text' | 'anlzPath' | 'isSample'>;
+export type PublicTrack = Omit<Track, '_key' | '_text' | '_smart' | 'anlzPath' | 'isSample'>;
 
 export interface PlaylistNode {
   id: string;
@@ -162,8 +167,8 @@ function dateOnly(v: unknown): string | null {
 }
 
 export function toPublic(t: Track): PublicTrack {
-  const { _key, _text, anlzPath, isSample, ...rest } = t;
-  void _key; void _text; void anlzPath; void isSample;
+  const { _key, _text, _smart, anlzPath, isSample, ...rest } = t;
+  void _key; void _text; void _smart; void anlzPath; void isSample;
   return rest;
 }
 
@@ -208,6 +213,7 @@ export class RekordboxLibrary {
   private byId = new Map<string, Track>();
   private playlistsFlat: PlaylistNode[] = [];
   private playlistMembers = new Map<string, string[]>();
+  private smartDefs = new Map<string, SmartListDef>();
   private historyList: HistorySession[] = [];
   private refreshing: Promise<boolean> | null = null;
 
@@ -305,11 +311,19 @@ export class RekordboxLibrary {
     const labels = lookup('djmdLabel');
     const keys = lookup('djmdKey');
     const colors = lookup('djmdColor');
+    const albumArtist = new Map<string, string>();
+    if (this.hasTable('djmdAlbum') && this.db.columns('djmdAlbum').includes('AlbumArtistID')) {
+      for (const r of db.all<{ ID: unknown; A: unknown }>('SELECT ID, AlbumArtistID AS A FROM djmdAlbum')) albumArtist.set(str(r.ID), artists.get(str(r.A)) ?? '');
+    }
 
     const myTagNames = lookup('djmdMyTag');
     const tagsByTrack = new Map<string, string[]>();
+    const tagIdsByTrack = new Map<string, string[]>();
     if (this.hasTable('djmdSongMyTag')) {
       for (const r of db.all<{ C: unknown; T: unknown }>(`SELECT ContentID AS C, MyTagID AS T FROM djmdSongMyTag s WHERE ${this.notDeleted('s', 'djmdSongMyTag')}`)) {
+        const ids = tagIdsByTrack.get(str(r.C)) ?? [];
+        ids.push(str(r.T));
+        tagIdsByTrack.set(str(r.C), ids);
         const name = myTagNames.get(str(r.T));
         if (!name) continue;
         const list = tagsByTrack.get(str(r.C)) ?? [];
@@ -318,7 +332,7 @@ export class RekordboxLibrary {
       }
     }
 
-    const wanted = ['ID', 'Title', 'ArtistID', 'AlbumID', 'GenreID', 'LabelID', 'RemixerID', 'KeyID', 'BPM', 'Length', 'Rating', 'ColorID', 'Commnt', 'ReleaseYear', 'DateCreated', 'StockDate', 'created_at', 'DJPlayCount', 'FolderPath', 'FileType', 'BitRate', 'Analysed', 'AnalysisDataPath'];
+    const wanted = ['ID', 'Title', 'ArtistID', 'AlbumID', 'GenreID', 'LabelID', 'RemixerID', 'KeyID', 'BPM', 'Length', 'Rating', 'ColorID', 'Commnt', 'ReleaseYear', 'DateCreated', 'StockDate', 'created_at', 'DJPlayCount', 'FolderPath', 'FileType', 'BitRate', 'Analysed', 'AnalysisDataPath', 'OrgArtistID', 'ComposerID', 'FileNameL', 'ReleaseDate', 'ServiceID'];
     const c = this.cols('djmdContent', wanted);
     const rows = db.all(`SELECT ${c.join(',')} FROM djmdContent t WHERE ${this.notDeleted('t', 'djmdContent')}`);
     const tracks: Track[] = [];
@@ -327,6 +341,10 @@ export class RekordboxLibrary {
       const keyRaw = keys.get(str(r.KeyID)) ?? '';
       const k = parseKey(keyRaw);
       const path = str(r.FolderPath);
+      const streaming = num(r.ServiceID) > 0 || /^(soundcloud|beatport|tidal|spotify|applemusic|beatsource)[:/]/i.test(path);
+      // Rating is 0–5 in master.db; tolerate 0–255 (POPM-style) values from other sources.
+      const rawRating = num(r.Rating);
+      const rating = rawRating > 5 ? Math.round(rawRating / 51) : rawRating;
       const t: Track = {
         id,
         title: str(r.Title),
@@ -339,7 +357,7 @@ export class RekordboxLibrary {
         camelot: camelotCode(k),
         bpm: Math.round(num(r.BPM)) / 100,
         durationSec: num(r.Length),
-        rating: Math.min(5, Math.max(0, num(r.Rating))),
+        rating: Math.min(5, Math.max(0, rating)),
         color: colors.get(str(r.ColorID)) || null,
         comment: str(r.Commnt),
         year: num(r.ReleaseYear) || null,
@@ -351,9 +369,34 @@ export class RekordboxLibrary {
         myTags: tagsByTrack.get(id) ?? [],
         analysed: r.Analysed === undefined ? true : num(r.Analysed) > 0,
         isSample: /[\\/]PioneerDJ[\\/]Sampler[\\/]/i.test(path),
+        source: streaming ? 'streaming' : 'local',
         anlzPath: str(r.AnalysisDataPath) || null,
         _key: k,
         _text: '',
+        _smart: {
+          title: str(r.Title),
+          artist: artists.get(str(r.ArtistID)) ?? '',
+          album: albums.get(str(r.AlbumID)) ?? '',
+          albumArtist: albumArtist.get(str(r.AlbumID)) ?? '',
+          originalArtist: artists.get(str(r.OrgArtistID)) ?? '',
+          composer: artists.get(str(r.ComposerID)) ?? '',
+          remixer: artists.get(str(r.RemixerID)) ?? '',
+          genre: genres.get(str(r.GenreID)) ?? '',
+          label: labels.get(str(r.LabelID)) ?? '',
+          key: keyRaw,
+          comment: str(r.Commnt),
+          fileName: str(r.FileNameL) || path.split(/[\\/]/).pop() || '',
+          bpm100: num(r.BPM),
+          rating,
+          playCount: num(r.DJPlayCount),
+          durationSec: num(r.Length),
+          year: num(r.ReleaseYear),
+          colorId: str(r.ColorID),
+          myTagIds: tagIdsByTrack.get(id) ?? [],
+          stockDate: dateOnly(r.StockDate),
+          createdAt: dateOnly(r.created_at) ?? dateOnly(r.DateCreated),
+          releaseDate: dateOnly(r.ReleaseDate),
+        },
       };
       t._text = normalise([t.title, t.artist, t.album, t.genre, t.label, t.remixer, t.comment, ...t.myTags].join(' \u0001 '));
       tracks.push(t);
@@ -371,12 +414,21 @@ export class RekordboxLibrary {
       }
     }
     this.playlistsFlat = [];
+    this.smartDefs = new Map();
     if (this.hasTable('djmdPlaylist')) {
-      for (const r of db.all(`SELECT ID, Name, Attribute, ParentID, Seq FROM djmdPlaylist p WHERE ${this.notDeleted('p', 'djmdPlaylist')} ORDER BY Seq`)) {
+      const smartCol = this.db.columns('djmdPlaylist').includes('SmartList') ? 'SmartList' : 'NULL';
+      for (const r of db.all(`SELECT ID, Name, Attribute, ParentID, Seq, ${smartCol} AS SmartList FROM djmdPlaylist p WHERE ${this.notDeleted('p', 'djmdPlaylist')} ORDER BY Seq`)) {
         const attr = num(r.Attribute);
         if (attr !== 0 && attr !== 1 && attr !== 4) continue; // skip system/hidden lists
         const id = str(r.ID);
         const parent = str(r.ParentID);
+        if (attr === 4) {
+          const def = parseSmartList(str(r.SmartList));
+          if (def) {
+            this.smartDefs.set(id, def);
+            this.playlistMembers.set(id, tracks.filter((t) => !t.isSample && matchesSmartList(def, t._smart)).map((t) => t.id));
+          }
+        }
         this.playlistsFlat.push({
           id,
           name: str(r.Name),
@@ -694,7 +746,7 @@ export class RekordboxLibrary {
     let missing: PublicTrack[] | null = null;
     if (opts.checkFiles) {
       missing = [];
-      const checks = await Promise.all(real.map(async (t) => ({ t, ok: !!t.path && (await fsp.access(t.path).then(() => true, () => false)) })));
+      const checks = await Promise.all(real.filter((t) => t.source !== 'streaming').map(async (t) => ({ t, ok: !!t.path && (await fsp.access(t.path).then(() => true, () => false)) })));
       missing = checks.filter((c) => !c.ok).slice(0, limit).map((c) => toPublic(c.t));
     }
     return {
