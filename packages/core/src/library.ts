@@ -704,16 +704,26 @@ export class RekordboxLibrary {
     });
   }
 
-  /** Beat grid, phrases and waveform from the track's analysis files (if present). */
-  async analysis(trackId: string): Promise<AnlzData | null> {
-    const t = this.byId.get(trackId);
+  /**
+   * Paths of the track's analysis files (.DAT, .EXT and Rekordbox 7's .2EX),
+   * or null when it has none or the stored path points outside the analysis folder.
+   */
+  anlzFiles(trackId: string): { dat: string; ext: string; ex2: string } | null {
+    const t = this.byId.get(String(trackId));
     if (!t?.anlzPath) return null;
     const rel = t.anlzPath.replace(/^[\\/]+/, '');
     const share = resolve(this.location.dataDir, 'share');
     const dat = resolve(share, rel);
     // Never follow a stored path outside the analysis folder.
     if (!dat.startsWith(share + sep)) return null;
-    const ext = dat.replace(/\.DAT$/i, '.EXT');
+    return { dat, ext: dat.replace(/\.DAT$/i, '.EXT'), ex2: dat.replace(/\.DAT$/i, '.2EX') };
+  }
+
+  /** Beat grid, phrases and waveform from the track's analysis files (if present). */
+  async analysis(trackId: string): Promise<AnlzData | null> {
+    const files = this.anlzFiles(trackId);
+    if (!files) return null;
+    const { dat, ext } = files;
     const [d, e] = await Promise.all([fsp.readFile(dat).catch(() => null), fsp.readFile(ext).catch(() => null)]);
     if (!d && !e) return null;
     return parseAnlz(d, e);
