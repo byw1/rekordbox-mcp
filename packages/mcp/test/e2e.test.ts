@@ -53,7 +53,7 @@ describe.skipIf(!existsSync(SERVER))('built MCP server over stdio', () => {
     const r = await client.readResource({ uri: 'ui://rekordbox-companion/panel.html' });
     const c = r.contents[0] as { mimeType: string; text: string };
     expect(c.mimeType).toBe('text/html;profile=mcp-app');
-    expect(c.text).toContain('<div id="root">');
+    expect(c.text).toContain('<main id="root"');
     expect(c.text.length).toBeGreaterThan(10_000);
   });
 
