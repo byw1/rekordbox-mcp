@@ -70,13 +70,13 @@ Where Rekordbox Companion is going, and what's already done. Every open item lin
 
 | # | Idea | Status |
 |---|---|---|
-| 33 | Windows installer and tested Windows flows | 🚧 [#35](https://github.com/byw1/rekordbox-mcp/issues/35) |
-| 34 | Localisation (Spanish, Japanese, German, Portuguese) | 🚧 [#36](https://github.com/byw1/rekordbox-mcp/issues/36) |
-| 35 | Remote mode so phone or web Claude can see a library summary | 📋 [#37](https://github.com/byw1/rekordbox-mcp/issues/37) |
-| 36 | Accessibility pass on panels and key art | 🚧 [#38](https://github.com/byw1/rekordbox-mcp/issues/38) |
-| 37 | Landing page demo video and GIFs | 🚧 [#39](https://github.com/byw1/rekordbox-mcp/issues/39) |
+| 33 | Windows installer and tested Windows flows | ✅ [#35](https://github.com/byw1/rekordbox-mcp/issues/35) |
+| 34 | Localisation (Spanish, Japanese, German, Portuguese) | ✅ [#36](https://github.com/byw1/rekordbox-mcp/issues/36) |
+| 35 | Remote mode so phone or web Claude can see a library summary | 🙋 design in [remote-mode.md](docs/remote-mode.md), needs decisions: [#37](https://github.com/byw1/rekordbox-mcp/issues/37) |
+| 36 | Accessibility pass on panels and key art | ✅ [#38](https://github.com/byw1/rekordbox-mcp/issues/38) |
+| 37 | Landing page demo video and GIFs | ✅ [#39](https://github.com/byw1/rekordbox-mcp/issues/39) |
 | 38 | Claude extension directory and Elgato Marketplace submissions | 🙋 [#40](https://github.com/byw1/rekordbox-mcp/issues/40) |
-| 39 | Auto-update check in both apps | 🚧 [#41](https://github.com/byw1/rekordbox-mcp/issues/41) |
+| 39 | Auto-update check in both apps | ✅ [#41](https://github.com/byw1/rekordbox-mcp/issues/41) |
 | 40 | GitHub Discussions / Discord community | 🙋 [#42](https://github.com/byw1/rekordbox-mcp/issues/42) |
 
 ## Longer term

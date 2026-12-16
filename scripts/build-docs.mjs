@@ -18,9 +18,9 @@ const REPO = 'https://github.com/byw1/rekordbox-mcp';
 const TOP = ['README.md', 'CONTRIBUTING.md', 'ROADMAP.md', 'CHANGELOG.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md', 'RELEASING.md'];
 
 const NAV = [
-  ['For DJs', [['Get started', 'README.md'], ['Recipes', 'docs/guide/recipes.md'], ['Stream Deck', 'docs/guide/streamdeck.md'], ['Troubleshooting', 'docs/troubleshooting.md'], ['Privacy', 'docs/privacy.md']]],
+  ['For DJs', [['Get started', 'README.md'], ['Recipes', 'docs/guide/recipes.md'], ['Stream Deck', 'docs/guide/streamdeck.md'], ['Windows', 'docs/windows.md'], ['Troubleshooting', 'docs/troubleshooting.md'], ['Accessibility', 'docs/accessibility.md'], ['Privacy', 'docs/privacy.md']]],
   ['Reference', [['Claude tools', 'docs/reference/tools.md'], ['Changelog', 'CHANGELOG.md']]],
-  ['Contribute', [['Contributing', 'CONTRIBUTING.md'], ['Architecture', 'docs/guide/architecture.md'], ['Roadmap', 'ROADMAP.md'], ['Plugin API RFC', 'docs/rfcs/0001-plugin-api.md'], ['Releasing', 'RELEASING.md'], ['Security', 'SECURITY.md'], ['Code of conduct', 'CODE_OF_CONDUCT.md']]],
+  ['Contribute', [['Contributing', 'CONTRIBUTING.md'], ['Architecture', 'docs/guide/architecture.md'], ['Roadmap', 'ROADMAP.md'], ['Plugin API RFC', 'docs/rfcs/0001-plugin-api.md'], ['Translating', 'docs/translating.md'], ['Remote mode design', 'docs/remote-mode.md'], ['Community setup', 'docs/community-setup.md'], ['Releasing', 'RELEASING.md'], ['Security', 'SECURITY.md'], ['Code of conduct', 'CODE_OF_CONDUCT.md']]],
 ];
 
 /** Repo path of a Markdown page → its path on the site. */

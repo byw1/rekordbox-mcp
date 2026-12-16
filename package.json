@@ -23,7 +23,8 @@
     "docs:tools": "node scripts/gen-tool-docs.mjs",
     "version:bump": "node scripts/version.mjs",
     "version:check": "node scripts/version.mjs --check",
-    "docs:build": "node scripts/build-docs.mjs"
+    "docs:build": "node scripts/build-docs.mjs",
+    "demo": "node scripts/make-demo.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

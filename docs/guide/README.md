@@ -3,7 +3,9 @@
 **For DJs**
 - [Get started](../../README.md#set-up-about-a-minute): install in about a minute
 - [Recipes](recipes.md): things to ask Claude and keys to put on your deck, by situation
+- [Windows guide](../windows.md)
 - [Troubleshooting](../troubleshooting.md)
+- [Accessibility](../accessibility.md)
 - [Privacy](../privacy.md)
 
 **Reference**
@@ -15,4 +17,7 @@
 - [Architecture tour](architecture.md)
 - [Roadmap](../../ROADMAP.md)
 - [RFC 0001: Plugin API](../rfcs/0001-plugin-api.md)
+- [Remote mode design](../remote-mode.md)
+- [Translating](../translating.md)
+- [Community setup](../community-setup.md)
 - [Releasing](../../RELEASING.md)

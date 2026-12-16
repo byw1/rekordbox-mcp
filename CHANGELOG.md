@@ -7,6 +7,7 @@ Add a line under **Unreleased** in every user-facing PR. `npm run version:bump` 
 ## [Unreleased]
 
 ### Added
+- Reach and polish: Claude panel in Spanish, German, Japanese and Portuguese; Stream Deck keys, dials, settings and action names in Spanish, German and Japanese; accessibility pass (keyboard, screen readers, contrast); optional daily update check in both apps; Windows guide; scripted demo GIFs and videos; store submission packet; remote-mode design; community setup guide ([#63](https://github.com/byw1/rekordbox-mcp/pull/63)).
 - Smart DJ features: `build_set` plans sets along an energy curve with harmonic, in-tempo transitions; `plan_transitions` gives phrase-aware mix points; `gig_insights`, `smart_crates` and `library_health`; five ready-made prompts ([#6](https://github.com/byw1/rekordbox-mcp/pull/6)).
 - Safe library editing: previewed, backed-up and undoable changes to playlists, ratings, colours, comments and My Tags, plus Rekordbox XML export and import ([#5](https://github.com/byw1/rekordbox-mcp/pull/5)).
 - Stream Deck: five new keys (Step Back, Mix Pick, Key Wheel, Set Timer, Session Stats, Set Picker), three Stream Deck + dials, auto-follow and a new settings panel ([#4](https://github.com/byw1/rekordbox-mcp/pull/4)).
