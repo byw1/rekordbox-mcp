@@ -44,7 +44,17 @@ results.changes = await call('edit_library', { changes: [
   { op: 'addMyTag', trackIds: ['2'], tag: 'Warm up' },
 ] });
 results.applied = await call('apply_library_edit', { planId: JSON.parse(results.changes.content[0].text).planId });
+// Ease of use: welcome tour, library picker, undo timeline, settings, a one-click fix
+results.welcome = await call('welcome');
+results.libraries = await call('switch_library');
+results.history = await call('edit_history');
+results.settings = await call('companion_settings', { shortReplies: true });
+results.problem = await call('switch_library', { use: 'Gig SSD' });
+await call('companion_settings', { shortReplies: false });
+const booth = await call('companion_settings', { theme: 'booth' });
 await client.close();
+// Booth theme versions of a few views (the panel reads the saved look on load)
+for (const v of ['welcome', 'set', 'tracks', 'history']) results[`${v}-booth`] = { ...results[v], booth: true, structuredContent: { ...results[v].structuredContent, ...(v === 'welcome' ? { prefs: { ...results[v].structuredContent.prefs, theme: 'booth' } } : {}) } };
 
 const panel = readFileSync(join(root, 'packages/mcp/dist/bundle/server/panel.html'), 'utf8');
 const harnessJs = (await build({
@@ -58,7 +68,7 @@ const harnessJs = (await build({
       });
       bridge.oninitialized = () => bridge.sendToolResult(RESULT);
       bridge.onsizechange = ({ height }) => { if (height) iframe.style.height = height + 'px'; };
-      bridge.oncalltool = async () => window.__TRACK__;
+      bridge.oncalltool = async (req) => (req?.name === 'companion_settings' ? window.__SETTINGS__ : window.__TRACK__);
       bridge.connect(new PostMessageTransport(iframe.contentWindow, iframe.contentWindow));
     `,
     resolveDir: root,
@@ -72,7 +82,7 @@ for (const theme of ['light', 'dark']) {
   for (const [name, res] of Object.entries(results)) {
     const html = `<!doctype html><html><body style="margin:0;background:${theme === 'dark' ? '#262624' : '#faf9f5'};color-scheme:${theme}">
       <iframe style="width:640px;height:900px;border:0;display:block" srcdoc="${panel.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"></iframe>
-      <script>window.__RESULT__=${JSON.stringify(res)};window.__TRACK__=${JSON.stringify(results.track)};window.__THEME__=${JSON.stringify(theme)};window.__LOCALE__=${JSON.stringify(process.env.LOCALE ?? 'en-US')};</script>
+      <script>window.__RESULT__=${JSON.stringify(res)};window.__TRACK__=${JSON.stringify(results.track)};window.__THEME__=${JSON.stringify(theme)};window.__SETTINGS__=${JSON.stringify(res.booth ? booth : results.settings)};window.__LOCALE__=${JSON.stringify(process.env.LOCALE ?? 'en-US')};</script>
       <script type="module">${harnessJs}</script></body></html>`;
     const file = join(out, `${name}-${theme}.html`);
     writeFileSync(file, html);

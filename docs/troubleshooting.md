@@ -14,6 +14,14 @@ On Stream Deck, select any Rekordbox Companion key: the settings panel shows the
 | **Retrying…** / "Rekordbox was saving the library at that exact moment" | Normal while Rekordbox writes. | Nothing. It retries by itself within seconds. |
 | **Update needed** / "can't unlock this library" | A new Rekordbox version may have changed how the library is stored. | [Open an issue](https://github.com/byw1/rekordbox-mcp/issues/new) with your Rekordbox version. |
 
+## Every problem comes with a button
+
+When something goes wrong, the panel says what happened in plain words and offers a button that fixes it or checks again: **I closed Rekordbox, apply now**, **It's plugged in, check again**, **Choose another library**, **Try again**. Nothing is ever changed until you press **Apply**.
+
+## More than one library, or a USB stick
+
+Ask Claude *"switch library"*. The panel lists every library this computer can see: the one on this computer, libraries on external drives, and USB sticks exported for CDJs. Tap **Use this** to switch (Claude and the Stream Deck both remember it), **Browse stick** to look at a USB export, or **Find it automatically** to go back.
+
 ## Setting the library location by hand
 
 Only needed if your library is somewhere unusual. Point it at the folder that contains `master.db`:

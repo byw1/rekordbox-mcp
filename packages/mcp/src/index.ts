@@ -4,7 +4,7 @@
  */
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { join } from 'node:path';
-import { checkForUpdate, companionDir, ErrorLog, LibraryEditor, RekordboxLibrary, SharedStore, Telemetry } from '@rekordbox-companion/core';
+import { checkForUpdate, companionDir, effectiveLibraryPath, ErrorLog, LibraryEditor, RekordboxLibrary, SharedStore, Telemetry } from '@rekordbox-companion/core';
 import { createServer, defaultPanelLoader, VERSION } from './server.js';
 
 const log = (msg: string): void => {
@@ -28,9 +28,16 @@ const rawOverride = process.env.RBC_LIBRARY_PATH?.trim() || null;
 // Claude leaves the placeholder in place when the optional setting is empty.
 const libraryPath = rawOverride && !rawOverride.startsWith('${') ? rawOverride : null;
 
+const store = new SharedStore();
+
+/** The library to open: the one picked in the panel (if still there), else the setting, else automatic. */
+function libraryToOpen(): string | null {
+  return effectiveLibraryPath(libraryPath, store.dir).path;
+}
+
 async function getLibrary(): Promise<RekordboxLibrary> {
   if (!libraryPromise) {
-    libraryPromise = RekordboxLibrary.open({ path: libraryPath, cacheDir: join(companionDir(), 'cache'), worker: true }).then(
+    libraryPromise = RekordboxLibrary.open({ path: libraryToOpen(), cacheDir: join(companionDir(), 'cache'), worker: true }).then(
       (lib) => {
         const s = lib.stats();
         telemetry.setContext({ rekordboxDbVersion: s.rekordboxDbVersion, tracks: s.tracks });
@@ -70,7 +77,13 @@ const updatesOn = updateSetting !== 'false' && updateSetting !== '0';
 const checkUpdate = updatesOn ? () => checkForUpdate({ current: VERSION }) : undefined;
 
 const panelUrl = new URL('./panel.html', import.meta.url);
-const store = new SharedStore();
+
+/** Called after the DJ picks another library: the next question opens it. */
+async function switchLibrary(): Promise<void> {
+  libraryPromise = null;
+  editor = null;
+  await getLibrary().catch((e: Error) => log(`could not open the chosen library: ${e.message}`));
+}
 
 serveStdio(
   () =>
@@ -82,6 +95,7 @@ serveStdio(
       telemetry,
       errors,
       checkUpdate,
+      switchLibrary,
       loadPanel: () => defaultPanelLoader(panelUrl),
       log,
     }),
