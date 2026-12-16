@@ -14,7 +14,7 @@ Which Rekordbox versions, computers and apps Rekordbox Companion works with, and
 | Rekordbox 6.5 – 6.8 | 🧪 Tested | The real Rekordbox 6 schema (pyrekordbox's test library), SQLCipher 4. <br>Evidence: CI golden test `rb6` |
 | Rekordbox 7.0.x | 🧪 Tested | Rekordbox 6 layout plus extra 7.x tables and columns, DB version 7000. <br>Evidence: CI golden test `rb7.0` |
 | Rekordbox 7.1.x – 7.2.x | 🟡 Expected | No database changes the reader depends on. |
-| Rekordbox 7.3.x | 🧪 Tested | Changes held in master.db-wal while Rekordbox is open, as 7.3 does. Real-library verification pending. <br>Evidence: CI golden test `rb7.3-wal` |
+| Rekordbox 7.3.x | ✅ Verified | Real 7.3 libraries still report DB version 6000 and add seven tables (cloud export, shared playlists, agent notifications) that the reader safely ignores. Changes held in master.db-wal while Rekordbox is open are read too. <br>Evidence: real library: 7.3 on macOS (Apple Silicon) (956 tracks, 2026-12-16) · CI golden test `rb7.3-wal` |
 
 Reading works whether Rekordbox is open or closed (changes still in `master.db-wal` are included). Changing your library only happens while Rekordbox is closed.
 
@@ -31,11 +31,10 @@ Reading works whether Rekordbox is open or closed (changes still in `master.db-w
 
 ## Real-library reports
 
-None yet. Every row above is tested on synthetic libraries that copy each version's database layout. Help close the gap: run the check on a copy of your own library (it never changes the original and the report holds no track names or paths), then open a pull request adding `report.json` to `docs/data/verified/`:
+| Rekordbox | Computer | Library | Result | Open time | Date |
+|---|---|---|---|---|---|
+| 7.3 | macOS (Apple Silicon) | 956 tracks, 5 playlists | ✅ 29 checks | 316 ms | 2026-12-16 |
 
-```bash
-npm ci && npm run build
-node scripts/verify-library.mjs ~/Library/Pioneer/rekordbox --rekordbox 7.3.0 --os "macOS 15"
-```
+Seen in real libraries but not in Rekordbox 6: table `agentNotification`, table `agentNotificationLog`, table `djmdCloudExportPlaylist`, table `djmdCloudExportSongPlaylist`, table `djmdCloudFilterPlaylist`, table `djmdSharedPlaylist`, table `djmdSharedPlaylistUser`, table `sqlite_sequence`.
 
 Something not working on your setup? [Open an issue](https://github.com/byw1/rekordbox-mcp/issues/new/choose) with a diagnostics report (ask Claude to "create a diagnostics report").

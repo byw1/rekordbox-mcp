@@ -176,7 +176,7 @@ if (existsSync(server)) {
   timings.serverStart = Math.round(performance.now() - t0);
   const first = lib.allTracks().find((t) => t.analysed) ?? lib.allTracks()[0];
   const ids = lib.allTracks().slice(0, 8).map((t) => t.id);
-  const pl = lib.playlistList().find((p) => p.kind === 'playlist' && p.trackCount > 0);
+  const pl = [...lib.playlistList()].filter((p) => p.kind !== 'folder' && p.trackCount > 0).sort((a, b) => (a.kind === 'playlist' ? -1 : 0) - (b.kind === 'playlist' ? -1 : 0))[0];
   const calls = {
     check_setup: {},
     library_overview: {},

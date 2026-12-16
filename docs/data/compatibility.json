@@ -39,7 +39,7 @@
       "version": "7.3.x",
       "level": "tested",
       "fixture": "rb7.3-wal",
-      "notes": "Changes held in master.db-wal while Rekordbox is open, as 7.3 does. Real-library verification pending."
+      "notes": "Real 7.3 libraries still report DB version 6000 and add seven tables (cloud export, shared playlists, agent notifications) that the reader safely ignores. Changes held in master.db-wal while Rekordbox is open are read too."
     }
   ],
   "apps": [

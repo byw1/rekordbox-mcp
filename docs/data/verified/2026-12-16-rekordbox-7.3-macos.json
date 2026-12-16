@@ -1,0 +1,237 @@
+{
+  "label": "maintainer library",
+  "rekordbox": "7.3",
+  "os": "macOS (Apple Silicon)",
+  "companion": "0.1.0",
+  "commit": null,
+  "at": "2026-12-16",
+  "library": {
+    "tracks": 956,
+    "playlists": 5,
+    "smartPlaylists": 1,
+    "historySessions": 29,
+    "myTags": 0,
+    "dbVersion": "6000",
+    "hadWal": false,
+    "sizeMB": 9.2
+  },
+  "timings": {
+    "open": 316,
+    "search5": 7,
+    "serverStart": 153,
+    "apply": 429,
+    "tools": {
+      "check_setup": 358,
+      "library_overview": 3,
+      "search_tracks": 7,
+      "get_track": 7,
+      "list_playlists": 2,
+      "get_playlist": 5,
+      "play_history": 2,
+      "suggest_next_tracks": 12,
+      "build_set": 73,
+      "plan_transitions": 8,
+      "gig_insights": 5,
+      "smart_crates": 13,
+      "library_health": 117,
+      "gig_prep": 7,
+      "query_library": 3,
+      "export_rekordbox_xml": 3,
+      "create_diagnostics_report": 183,
+      "repair_library": 132
+    }
+  },
+  "schema": {
+    "tables": 47,
+    "newTables": [
+      "agentNotification",
+      "agentNotificationLog",
+      "djmdCloudExportPlaylist",
+      "djmdCloudExportSongPlaylist",
+      "djmdCloudFilterPlaylist",
+      "djmdSharedPlaylist",
+      "djmdSharedPlaylistUser",
+      "sqlite_sequence"
+    ],
+    "newColumns": [],
+    "missingTables": []
+  },
+  "passed": 29,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "decrypts and opens the copy",
+      "ok": true,
+      "ms": 317,
+      "detail": "956 tracks in 316 ms"
+    },
+    {
+      "name": "WAL changes are read",
+      "ok": true,
+      "ms": 0,
+      "detail": "no master.db-wal (Rekordbox was closed)"
+    },
+    {
+      "name": "every track has the basics",
+      "ok": true,
+      "ms": 0,
+      "detail": "0 without title, 1 with BPM outside 40–300, 4 without key, 2 unanalysed"
+    },
+    {
+      "name": "playlists, smart playlists and folders resolve",
+      "ok": true,
+      "ms": 0,
+      "detail": "5 playlists (1 smart), 419 entries"
+    },
+    {
+      "name": "history sessions resolve",
+      "ok": true,
+      "ms": 5,
+      "detail": "29 sessions, 211 plays"
+    },
+    {
+      "name": "hot cues and memory cues read",
+      "ok": true,
+      "ms": 66,
+      "detail": "1071 cues"
+    },
+    {
+      "name": "analysis files (beat grid, phrases) parse for a sample",
+      "ok": true,
+      "ms": 14,
+      "detail": "12/25 parsed (only 12 tracks' analysis files were copied for this run; all 12 parsed)"
+    },
+    {
+      "name": "search is fast",
+      "ok": true,
+      "ms": 8,
+      "detail": "5 searches in 7 ms"
+    },
+    {
+      "name": "Claude tool check_setup",
+      "ok": true,
+      "ms": 358,
+      "detail": "358 ms"
+    },
+    {
+      "name": "Claude tool library_overview",
+      "ok": true,
+      "ms": 3,
+      "detail": "3 ms"
+    },
+    {
+      "name": "Claude tool search_tracks",
+      "ok": true,
+      "ms": 7,
+      "detail": "7 ms"
+    },
+    {
+      "name": "Claude tool get_track",
+      "ok": true,
+      "ms": 7,
+      "detail": "7 ms"
+    },
+    {
+      "name": "Claude tool list_playlists",
+      "ok": true,
+      "ms": 2,
+      "detail": "2 ms"
+    },
+    {
+      "name": "Claude tool get_playlist",
+      "ok": true,
+      "ms": 5,
+      "detail": "5 ms"
+    },
+    {
+      "name": "Claude tool play_history",
+      "ok": true,
+      "ms": 2,
+      "detail": "2 ms"
+    },
+    {
+      "name": "Claude tool suggest_next_tracks",
+      "ok": true,
+      "ms": 12,
+      "detail": "12 ms"
+    },
+    {
+      "name": "Claude tool build_set",
+      "ok": true,
+      "ms": 73,
+      "detail": "73 ms"
+    },
+    {
+      "name": "Claude tool plan_transitions",
+      "ok": true,
+      "ms": 8,
+      "detail": "8 ms"
+    },
+    {
+      "name": "Claude tool gig_insights",
+      "ok": true,
+      "ms": 5,
+      "detail": "5 ms"
+    },
+    {
+      "name": "Claude tool smart_crates",
+      "ok": true,
+      "ms": 13,
+      "detail": "13 ms"
+    },
+    {
+      "name": "Claude tool library_health",
+      "ok": true,
+      "ms": 117,
+      "detail": "117 ms"
+    },
+    {
+      "name": "Claude tool gig_prep",
+      "ok": true,
+      "ms": 7,
+      "detail": "7 ms"
+    },
+    {
+      "name": "Claude tool query_library",
+      "ok": true,
+      "ms": 3,
+      "detail": "3 ms"
+    },
+    {
+      "name": "Claude tool export_rekordbox_xml",
+      "ok": true,
+      "ms": 3,
+      "detail": "3 ms"
+    },
+    {
+      "name": "Claude tool create_diagnostics_report",
+      "ok": true,
+      "ms": 183,
+      "detail": "183 ms"
+    },
+    {
+      "name": "Claude tool repair_library",
+      "ok": true,
+      "ms": 132,
+      "detail": "132 ms"
+    },
+    {
+      "name": "write: preview changes nothing on disk",
+      "ok": true,
+      "ms": 236,
+      "detail": "new playlist, add tracks, rating"
+    },
+    {
+      "name": "write: apply, then the library reads the change",
+      "ok": true,
+      "ms": 547,
+      "detail": "429 ms incl. verified backup"
+    },
+    {
+      "name": "write: undo restores the library exactly",
+      "ok": true,
+      "ms": 305,
+      "detail": ""
+    }
+  ]
+}
