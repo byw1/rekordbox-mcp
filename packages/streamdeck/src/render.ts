@@ -17,6 +17,12 @@ export interface KeyFace {
   muted?: boolean;
   /** Small tag in the top-right corner, e.g. a mix mode */
   badge?: string;
+  /** Overrides the accent colour (progress bar, badge, big text tint) */
+  accent?: string;
+  /** Coloured frame around the key, e.g. amber when a mix is coming up */
+  frame?: string;
+  /** Fill the whole key with the frame colour (used to flash "mix now") */
+  flash?: boolean;
 }
 
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -52,10 +58,12 @@ export function wrap(text: string, width: number, lines: number): string[] {
 
 export function renderKey(face: KeyFace): string {
   const hue = camelotHue(face.camelot);
-  const accent = hue === null ? '#ff5a36' : `hsl(${hue} 75% 55%)`;
+  const accent = face.accent ?? (hue === null ? '#ff5a36' : `hsl(${hue} 75% 55%)`);
   const parts: string[] = [];
   parts.push(`<rect width="144" height="144" fill="#121216"/>`);
   if (hue !== null) parts.push(`<rect width="144" height="144" fill="hsl(${hue} 70% 45%)" opacity="0.18"/>`);
+  if (face.frame && face.flash) parts.push(`<rect width="144" height="144" fill="${face.frame}" opacity="0.45"/>`);
+  if (face.frame) parts.push(`<rect x="3" y="3" width="138" height="138" rx="10" fill="none" stroke="${face.frame}" stroke-width="6"/>`);
   parts.push(`<text x="10" y="22" font-size="13" font-weight="700" letter-spacing="1" fill="#8a8f98">${esc(face.label.toUpperCase())}</text>`);
   if (face.badge) parts.push(`<text x="134" y="22" font-size="12" font-weight="700" text-anchor="end" fill="${accent}">${esc(face.badge)}</text>`);
   if (face.big) {
@@ -167,5 +175,58 @@ export function renderStrip(f: StripFace): string {
     const w = Math.round(184 * Math.min(1, Math.max(0, f.progress)));
     parts.push(`<rect x="8" y="94" width="184" height="3" rx="1.5" fill="#2a2a31"/><rect x="8" y="94" width="${w}" height="3" rx="1.5" fill="${accent}"/>`);
   }
+  return svgUrl(200, 100, parts, true);
+}
+
+export interface TimelineFace {
+  label: string;
+  index?: string;
+  /** One bar per track: height 0–1 and Camelot code for its colour */
+  bars: Array<{ height: number; camelot: string | null }>;
+  /** Index of the track playing now */
+  current: number;
+  /** Index under the cursor (where the dial points) */
+  cursor: number;
+  /** 0–1 through the current track, drawn inside its bar */
+  trackProgress?: number;
+  title?: string;
+  sub?: string;
+  /** Colour of the "now" marker, e.g. amber when a mix is due */
+  nowColour?: string;
+}
+
+/**
+ * Stream Deck + touch strip: the whole set as a bar chart of energy, played
+ * tracks dimmed, the current track marked and a cursor you move with the dial.
+ */
+export function renderTimeline(f: TimelineFace): string {
+  const parts: string[] = [`<rect width="200" height="100" fill="#121216"/>`];
+  parts.push(`<text x="8" y="14" font-size="11" font-weight="700" letter-spacing="1" fill="#8a8f98">${esc(f.label.toUpperCase())}</text>`);
+  if (f.index) parts.push(`<text x="192" y="14" font-size="11" font-weight="700" text-anchor="end" fill="#8a8f98">${esc(f.index)}</text>`);
+  const n = f.bars.length;
+  const x0 = 8, w = 184, top = 20, base = 60;
+  if (n) {
+    const slot = w / n;
+    const bw = Math.max(1, slot - (slot > 4 ? 1.5 : 0.5));
+    f.bars.forEach((b, i) => {
+      const hue = camelotHue(b.camelot);
+      const h = Math.max(3, Math.round((base - top) * Math.min(1, Math.max(0, b.height))));
+      const x = (x0 + i * slot).toFixed(1);
+      const col = hue === null ? '#8a8f98' : `hsl(${hue} 70% 55%)`;
+      const op = i < f.current ? 0.35 : 1;
+      parts.push(`<rect x="${x}" y="${base - h}" width="${bw.toFixed(1)}" height="${h}" fill="${col}" opacity="${op}"/>`);
+      if (i === f.current && f.trackProgress !== undefined) {
+        parts.push(`<rect x="${x}" y="${base - h}" width="${(bw * Math.min(1, Math.max(0, f.trackProgress))).toFixed(1)}" height="${h}" fill="#ffffff" opacity="0.35"/>`);
+      }
+    });
+    const cx = (x0 + (f.current + 0.5) * slot).toFixed(1);
+    parts.push(`<path d="M${cx} ${base + 1}l-4 6h8z" fill="${f.nowColour ?? '#ffffff'}"/>`);
+    if (f.cursor !== f.current) {
+      const kx = (x0 + (f.cursor + 0.5) * slot).toFixed(1);
+      parts.push(`<line x1="${kx}" y1="${top - 2}" x2="${kx}" y2="${base}" stroke="#ffffff" stroke-width="1.5" stroke-dasharray="3 2"/>`);
+    }
+  }
+  if (f.title) parts.push(`<text x="8" y="80" font-size="13" font-weight="700" fill="#ffffff">${esc(wrap(f.title, 25, 1)[0] ?? '')}</text>`);
+  if (f.sub) parts.push(`<text x="8" y="95" font-size="11" fill="#a6abb4">${esc(wrap(f.sub, 30, 1)[0] ?? '')}</text>`);
   return svgUrl(200, 100, parts, true);
 }

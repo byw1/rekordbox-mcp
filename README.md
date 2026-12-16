@@ -29,13 +29,13 @@ Claude also gets ready-made workflows: **Plan a gig**, **What should I play next
 
 **How the smarts work:** every track gets an energy level from 1 to 10. If you tag energy yourself (a My Tag like "Peak time", or "Energy 7" in the comment, as Mixed In Key writes it), that wins; otherwise it's estimated from genre and BPM. Sets are planned with a beam search that follows an energy curve while keeping every mix harmonic and in tempo, and gives a bonus to transitions you've actually played before in your Rekordbox history.
 
-**On your Stream Deck**, nine keys and three Stream Deck + dials:
+**On your Stream Deck**, eleven keys and four Stream Deck + dials:
 
 <p align="center"><img src="docs/img/streamdeck-keys.png" width="640" alt="Rekordbox Companion keys and touch strip"></p>
 
 | Key | Shows | Tap | Hold |
 |---|---|---|---|
-| **Last Played** | Last track in your Rekordbox history, BPM and key | Refresh | |
+| **Last Played** | Last track in your Rekordbox history, BPM and key. While it's playing it switches to **On Air** with a countdown | Refresh | |
 | **Next Up** | Next track of the set you saved in Claude, or the best mix after your last track | Move forward | |
 | **Step Back** | The track you're on in the set | Go back one | |
 | **Set Progress** | Set name, track 3/12, minutes left | Refresh | Restart the set |
@@ -44,16 +44,21 @@ Claude also gets ready-made workflows: **Plan a gig**, **What should I play next
 | **Set Timer** | Stopwatch for your set, plus minutes of set left | Start / pause | Reset |
 | **Session Stats** | Tonight's tracks played, BPM journey and % of mixes in key | Flip view | |
 | **Set Picker** | Sets you saved from Claude | Next set | Load it |
+| **Track Clock** | Time left on the track on air; amber when a mix is coming up, flashing red when it's due | Refresh | Re-sync ("I just started this track") |
+| **Ask Claude** | One press opens Claude with your favourite prompt, filled in with what you're playing | Ask | |
 
 | Dial (Stream Deck +) | Turn | Push | Touch |
 |---|---|---|---|
 | **Mix Dial** | Scroll picks for the track you just played | Change mode | Back to top |
 | **Set Dial** | Step through your set | Sync to what you last played | Long-touch: restart |
 | **BPM Finder** | Change BPM, see matching tracks | Only tracks in key | Next result (long-touch: reset) |
+| **Set Timeline** | Your whole set as energy bars; move the cursor | Jump the set to the cursor | Back to now |
 
 **Auto-follow:** when you play the next track of your set in Rekordbox, every key moves along by itself. Turn it off in any key's settings.
 
 Keys are coloured like the Camelot wheel, so compatible keys look alike at a glance.
+
+**Mix cues:** Rekordbox logs a track to its history about 30 seconds after it starts, and the plugin picks that up the moment it's written. From there it counts down to the end of the track, so Track Clock, Last Played, Next Up and the Set Timeline warn you when it's time to mix. Suggested layouts, cue settings and the MIDI groundwork are in [docs/streamdeck.md](docs/streamdeck.md).
 
 ## Set up (about a minute)
 
@@ -95,7 +100,7 @@ or a plain-English fix if something's off (drive not plugged in, Rekordbox never
                  └──────┬───────────────┬───────┘
                         │               │
         Claude extension (.mcpb)   Stream Deck plugin
-        12 tools + in-chat panel   4 keys + settings panel
+        12 tools + in-chat panel   11 keys, 4 dials + panel
                         │               │
                         └── shared sets folder ──┘
 ```

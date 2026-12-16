@@ -2,10 +2,10 @@
   "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
   "UUID": "com.byw1.rekordbox-companion",
   "Name": "Rekordbox Companion",
-  "Version": "0.2.0.0",
+  "Version": "0.3.0.0",
   "Author": "byw1",
   "URL": "https://github.com/byw1/rekordbox-mcp",
-  "Description": "Your Rekordbox library on Stream Deck: what you just played, what to mix next (by energy or key), a Camelot key wheel, set timer, session stats and sets you planned with Claude. Stream Deck + dials scroll picks, step through sets and find tracks by BPM. Read-only: never changes your library. Unofficial.",
+  "Description": "Your Rekordbox library on Stream Deck: what's playing and how long is left, what to mix next (by energy or key), a Camelot key wheel, set timer, session stats, one-press Ask Claude prompts and sets you planned with Claude. Stream Deck + dials scroll picks, show your whole set as a timeline and find tracks by BPM. Read-only: never changes your library. Unofficial.",
   "Category": "Rekordbox Companion",
   "CategoryIcon": "imgs/plugin/category-icon",
   "Icon": "imgs/plugin/icon",
@@ -173,6 +173,38 @@
       ]
     },
     {
+      "Name": "Track Clock",
+      "UUID": "com.byw1.rekordbox-companion.clock",
+      "Icon": "imgs/actions/clock/icon",
+      "Tooltip": "Countdown to the end of the track on air, from your Rekordbox history. Turns amber when a mix is coming up and flashes red when it's due. Hold to re-sync when you start a track.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/clock/key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Ask Claude",
+      "UUID": "com.byw1.rekordbox-companion.ask",
+      "Icon": "imgs/actions/ask/icon",
+      "Tooltip": "Opens Claude with your favourite prompt, filled in with the track you're playing. Pick a preset or write your own.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/ask/key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
       "Name": "Mix Dial",
       "UUID": "com.byw1.rekordbox-companion.dial-mix",
       "Icon": "imgs/actions/dial-mix/icon",
@@ -246,6 +278,31 @@
           "Push": "Lock to key",
           "Touch": "Next result",
           "LongTouch": "Reset BPM"
+        }
+      }
+    },
+    {
+      "Name": "Set Timeline",
+      "UUID": "com.byw1.rekordbox-companion.dial-timeline",
+      "Icon": "imgs/actions/dial-timeline/icon",
+      "Tooltip": "Stream Deck +: your whole set as energy bars on the touch strip, with where you are and when to mix.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Encoder"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/dial-timeline/key",
+          "ShowTitle": false
+        }
+      ],
+      "Encoder": {
+        "Icon": "imgs/actions/dial-timeline/icon",
+        "layout": "layouts/strip.json",
+        "TriggerDescription": {
+          "Rotate": "Move cursor",
+          "Push": "Jump set to cursor",
+          "Touch": "Back to now"
         }
       }
     }

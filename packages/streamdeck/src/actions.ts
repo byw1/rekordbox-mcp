@@ -17,9 +17,11 @@ import streamDeck, {
   type WillAppearEvent,
   type WillDisappearEvent,
 } from '@elgato/streamdeck';
-import type { PublicTrack, SetTrack } from '@rekordbox-companion/core';
+import { estimateEnergy, type PublicTrack, type SetTrack } from '@rekordbox-companion/core';
+import { ASK_PRESETS, askUrl, fillPrompt, type AskTarget } from './ask.js';
 import { clock, Companion, mixModeLabel, nextMixMode, pickMix, type GlobalSettings, type MixMode } from './companion.js';
-import { renderKey, renderStrip, renderWheel, type KeyFace, type StripFace } from './render.js';
+import { countdown, PHASE_COLOURS } from './live.js';
+import { renderKey, renderStrip, renderTimeline, renderWheel, type KeyFace, type StripFace } from './render.js';
 
 type JsonObject = { [key: string]: any }; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -28,7 +30,14 @@ export type ActionSettings = {
   playlistId?: string;
   bpm?: number;
   keyLock?: boolean;
+  /** Ask Claude: preset id, custom prompt, key label, and where to open Claude */
+  preset?: string;
+  prompt?: string;
+  label?: string;
+  target?: AskTarget;
 };
+
+type GlobalMessage = { type?: string; path?: string; autoFollow?: boolean; historyLagSec?: number; warnSec?: number; dueSec?: number; flash?: boolean };
 
 const HOLD_MS = 500;
 
@@ -70,10 +79,31 @@ interface Instance {
 
 abstract class CompanionAction extends SingletonAction<ActionSettings> {
   protected inst = new Map<string, Instance>();
+  /** Faces that show a running clock redraw twice a second while visible. */
+  protected live = false;
+  private unclock: (() => void) | null = null;
 
   constructor(protected c: Companion) {
     super();
     c.onChange(() => this.redraw());
+  }
+
+  private syncClock(): void {
+    if (!this.live) return;
+    if (this.inst.size && !this.unclock) this.unclock = this.c.onClock(() => this.redraw());
+    else if (!this.inst.size && this.unclock) {
+      this.unclock();
+      this.unclock = null;
+    }
+  }
+
+  /** Amber frame when a mix is coming up, flashing red when it is due. */
+  protected cueFrame(): Pick<KeyFace, 'frame' | 'flash'> {
+    if (!this.c.lastPlayed) return {};
+    const k = this.c.clock();
+    if (k.phase === 'soon') return { frame: PHASE_COLOURS.soon };
+    if (k.phase === 'due') return { frame: PHASE_COLOURS.due, flash: this.c.pulse() };
+    return {};
   }
 
   /** Key face for one instance. */
@@ -81,8 +111,8 @@ abstract class CompanionAction extends SingletonAction<ActionSettings> {
     return { label: '', muted: true };
   }
 
-  /** Touch strip for one instance (dials only). */
-  strip(_i: Instance): StripFace {
+  /** Touch strip for one instance (dials only): a face, or a ready image. */
+  strip(_i: Instance): StripFace | string {
     return { label: '', muted: true };
   }
 
@@ -101,7 +131,8 @@ abstract class CompanionAction extends SingletonAction<ActionSettings> {
       if (only && a.id !== only) continue;
       const i = this.get(a.id);
       if (a.isDial()) {
-        const img = renderStrip(this.strip(i));
+        const f = this.strip(i);
+        const img = typeof f === 'string' ? f : renderStrip(f);
         if (i.drawn === img) continue;
         i.drawn = img;
         void (a as DialAction<JsonObject>).setFeedback({ canvas: img });
@@ -121,10 +152,12 @@ abstract class CompanionAction extends SingletonAction<ActionSettings> {
     i.drawn = undefined;
     this.redraw(ev.action.id);
     this.c.start();
+    this.syncClock();
   }
 
   override onWillDisappear(ev: WillDisappearEvent<ActionSettings>): void {
     this.inst.delete(ev.action.id);
+    this.syncClock();
   }
 
   override onDidReceiveSettings(ev: DidReceiveSettingsEvent<ActionSettings>): void {
@@ -134,13 +167,16 @@ abstract class CompanionAction extends SingletonAction<ActionSettings> {
     this.redraw(ev.action.id);
   }
 
-  override async onSendToPlugin(ev: SendToPluginEvent<{ type?: string; path?: string; autoFollow?: boolean }, ActionSettings>): Promise<void> {
+  override async onSendToPlugin(ev: SendToPluginEvent<GlobalMessage, ActionSettings>): Promise<void> {
     const p = ev.payload ?? {};
     if (p.type === 'setGlobal') {
       const cur = await streamDeck.settings.getGlobalSettings<GlobalSettings>();
       const next: GlobalSettings = { ...cur };
       if (p.path !== undefined) next.libraryPath = p.path;
       if (p.autoFollow !== undefined) next.autoFollow = p.autoFollow;
+      for (const k of ['historyLagSec', 'warnSec', 'dueSec', 'flash'] as const) {
+        if (p[k] !== undefined) (next as Record<string, unknown>)[k] = p[k];
+      }
       await streamDeck.settings.setGlobalSettings<GlobalSettings>(next);
       await this.c.applySettings(next);
     } else if (p.type === 'refresh') {
@@ -181,11 +217,16 @@ abstract class CompanionAction extends SingletonAction<ActionSettings> {
 
 export class LastPlayedAction extends CompanionAction {
   override readonly manifestId = `${P}.now`;
+  protected override live = true;
 
   override face(): KeyFace {
     if (!this.c.lib) return this.noLibrary('Last played');
     const t = this.c.lastPlayed;
-    return t ? trackFace('Last played', t) : { label: 'Last played', title: 'No history yet', muted: true };
+    if (!t) return { label: 'Last played', title: 'No history yet', muted: true };
+    const k = this.c.clock();
+    if (k.phase === 'unknown' || k.phase === 'over') return trackFace('Last played', t);
+    // Live: Rekordbox just logged this track, so it is (most likely) on air.
+    return { ...trackFace('On air', t, k.progress, countdown(k.remainingSec)), accent: PHASE_COLOURS[k.phase] };
   }
 
   override async press() {
@@ -196,11 +237,12 @@ export class LastPlayedAction extends CompanionAction {
 
 export class NextUpAction extends CompanionAction {
   override readonly manifestId = `${P}.next`;
+  protected override live = true;
 
   override face(): KeyFace {
     if (!this.c.lib) return this.noLibrary('Next up');
     const n = this.c.next();
-    return n ? trackFace(n.label, n.track, n.progress) : { label: 'Next up', title: 'Play a track or save a set in Claude', muted: true };
+    return n ? { ...trackFace(n.label, n.track, n.progress), ...this.cueFrame() } : { label: 'Next up', title: 'Play a track or save a set in Claude', muted: true };
   }
 
   override async press() {
@@ -381,6 +423,76 @@ export class SetPickerAction extends CompanionAction {
   }
 }
 
+/**
+ * Countdown to the end of the track on air, from Rekordbox's history. Turns
+ * amber when a mix is coming up and flashes red when it is due.
+ * Tap to refresh, hold to say "I just started this track" (re-sync).
+ */
+export class TrackClockAction extends CompanionAction {
+  override readonly manifestId = `${P}.clock`;
+  protected override live = true;
+
+  override face(): KeyFace {
+    if (!this.c.lib) return this.noLibrary('Track clock');
+    const t = this.c.lastPlayed;
+    const k = this.c.clock();
+    if (!t || k.phase === 'unknown') return { label: 'Track clock', big: '–:––', title: t ? 'Hold when you start a track' : 'Waiting for a track', muted: true };
+    if (k.phase === 'over') return { label: 'Track clock', big: '–:––', title: 'Play your next track', sub: 'or hold to re-sync', muted: true };
+    const label = k.phase === 'due' ? 'Mix now' : k.phase === 'soon' ? 'Mix soon' : 'Track left';
+    return {
+      label,
+      big: countdown(k.remainingSec),
+      title: t.title,
+      sub: `${clock(k.elapsedSec * 1000)} in · ${bpmText(t.bpm)} BPM`,
+      progress: k.progress,
+      accent: PHASE_COLOURS[k.phase],
+      ...this.cueFrame(),
+    };
+  }
+
+  override async press() {
+    await this.c.tick();
+  }
+
+  override async hold() {
+    if (!this.c.lastPlayed) return false;
+    this.c.syncClock();
+    return 'ok' as const;
+  }
+}
+
+/** One press opens Claude with your favourite prompt, filled in with what is playing. */
+export class AskClaudeAction extends CompanionAction {
+  override readonly manifestId = `${P}.ask`;
+
+  private template(i: Instance): { label: string; prompt: string } {
+    const preset = ASK_PRESETS.find((p) => p.id === i.settings.preset) ?? ASK_PRESETS[0]!;
+    const prompt = i.settings.prompt?.trim() || preset.prompt;
+    const label = i.settings.label?.trim() || (i.settings.prompt?.trim() ? 'My prompt' : preset.label);
+    return { label, prompt };
+  }
+
+  prompt(i: Instance): string {
+    const a = this.c.active;
+    const n = this.c.next();
+    return fillPrompt(this.template(i).prompt, {
+      last: this.c.lastPlayed,
+      next: n ? n.track : null,
+      set: a ? { name: a.name, position: a.position + 1, total: a.tracks.length, minutesLeft: this.c.setMinutesLeft() } : null,
+    });
+  }
+
+  override face(i: Instance): KeyFace {
+    const t = this.template(i);
+    return { label: 'Ask Claude', title: t.label, sub: this.c.lastPlayed ? `about ${this.c.lastPlayed.title}` : 'tap to ask', accent: '#d97757', badge: '✦' };
+  }
+
+  override async press(i: Instance) {
+    await streamDeck.system.openUrl(askUrl(this.prompt(i), i.settings.target ?? 'app'));
+    return 'ok' as const;
+  }
+}
+
 // ── Dials (Stream Deck +) ───────────────────────────────────────────────────
 
 abstract class DialBase extends CompanionAction {
@@ -536,8 +648,70 @@ export class BpmDialAction extends DialBase {
   }
 }
 
+/**
+ * Stream Deck +: your whole active set on the touch strip as energy bars.
+ * Turn to move the cursor, push to jump the set to the cursor, tap to snap
+ * the cursor back to now. The "now" marker turns amber/red as a mix comes due.
+ */
+export class TimelineDialAction extends DialBase {
+  override readonly manifestId = `${P}.dial-timeline`;
+  protected override live = true;
+
+  private bars(): Array<{ height: number; camelot: string | null }> {
+    const a = this.c.active;
+    if (!a) return [];
+    return a.tracks.map((t) => {
+      const full = this.c.lib?.track(t.id);
+      const level = full ? estimateEnergy(full).level : t.bpm ? Math.min(10, Math.max(1, 1 + (t.bpm - 80) / 10)) : 5;
+      return { height: level / 10, camelot: t.camelot };
+    });
+  }
+
+  override strip(i: Instance): StripFace | string {
+    const a = this.c.active;
+    if (!a || !a.tracks.length) return { label: 'Timeline', title: 'No active set', sub: 'Save one from Claude', muted: true };
+    const cursor = Math.min(a.tracks.length - 1, Math.max(0, a.position + i.index));
+    const t = a.tracks[cursor]!;
+    const lp = this.c.lastPlayed;
+    const k = this.c.clock();
+    const onAir = lp && a.tracks[a.position]?.id === lp.id && k.phase !== 'unknown' && k.phase !== 'over';
+    const left = this.c.setMinutesLeft();
+    const due = onAir && (k.phase === 'soon' || k.phase === 'due');
+    return renderTimeline({
+      label: cursor === a.position ? (due ? `Mix ${countdown(k.remainingSec)}` : `${a.name}`) : `${cursor > a.position ? '+' : ''}${cursor - a.position} · push to jump`,
+      index: `${cursor + 1}/${a.tracks.length}`,
+      bars: this.bars(),
+      current: a.position,
+      cursor,
+      trackProgress: onAir ? k.progress : undefined,
+      title: t.title,
+      sub: `${bpmText(t.bpm)} BPM${t.camelot ? ` · ${t.camelot}` : ''}${left !== null ? ` · ${left} min left` : ''}`,
+      nowColour: due && !(k.phase === 'due' && !this.c.pulse()) ? PHASE_COLOURS[k.phase] : '#ffffff',
+    });
+  }
+
+  override rotate(i: Instance, ticks: number, id: string): void {
+    const a = this.c.active;
+    if (!a) return;
+    i.index = Math.min(a.tracks.length - 1 - a.position, Math.max(-a.position, i.index + ticks));
+    this.redraw(id);
+  }
+
+  override async push(i: Instance): Promise<void> {
+    const a = this.c.active;
+    if (!a || !i.index) return;
+    const to = Math.min(a.tracks.length - 1, Math.max(0, a.position + i.index));
+    i.index = 0;
+    await this.c.loadSet(a.id, to);
+  }
+
+  override async touch(i: Instance): Promise<void> {
+    i.index = 0;
+  }
+}
+
 export function registerAll(c: Companion): void {
-  for (const A of [LastPlayedAction, NextUpAction, StepBackAction, SetProgressAction, MixPickAction, KeyWheelAction, SetTimerAction, SessionStatsAction, SetPickerAction, MixDialAction, SetDialAction, BpmDialAction]) {
+  for (const A of [LastPlayedAction, NextUpAction, StepBackAction, SetProgressAction, MixPickAction, KeyWheelAction, SetTimerAction, SessionStatsAction, SetPickerAction, TrackClockAction, AskClaudeAction, MixDialAction, SetDialAction, BpmDialAction, TimelineDialAction]) {
     streamDeck.actions.registerAction(new A(c));
   }
 }

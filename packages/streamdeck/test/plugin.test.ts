@@ -31,6 +31,7 @@ describe.skipIf(!existsSync(PLUGIN))('plugin against a fake Stream Deck', () => 
   let sock: WebSocket;
   const images = new Map<string, string>();
   const feedback = new Map<string, string>();
+  const urls: string[] = [];
   const strip = (ctx: string) => Buffer.from((feedback.get(ctx) ?? 'x,').split(',')[1]!, 'base64').toString();
   const press = (a: string, ev = 'keyDown') => sock.send(JSON.stringify({ event: ev, action: `${P}.${a}`, context: a, device: 'dev', payload: { coordinates: { column: 0, row: 0 }, isInMultiAction: false, settings: {} } }));
   const tap = async (a: string, holdMs = 0) => {
@@ -75,12 +76,13 @@ describe.skipIf(!existsSync(PLUGIN))('plugin against a fake Stream Deck', () => 
       if (msg.event === 'getGlobalSettings') sock.send(JSON.stringify({ event: 'didReceiveGlobalSettings', payload: { settings: { libraryPath: lib } } }));
       if (msg.event === 'setImage') images.set(msg.context, msg.payload.image);
       if (msg.event === 'setFeedback') feedback.set(msg.context, msg.payload.canvas);
+      if (msg.event === 'openUrl') urls.push(msg.payload.url);
       if (process.env.DEBUG_SD) process.stderr.write(`[sd] ${msg.event}\n`);
     });
-    for (const a of ['now', 'next', 'prev', 'set', 'mix', 'wheel', 'timer', 'session', 'sets']) {
+    for (const a of ['now', 'next', 'prev', 'set', 'mix', 'wheel', 'timer', 'session', 'sets', 'clock', 'ask']) {
       sock.send(JSON.stringify({ event: 'willAppear', action: `${P}.${a}`, context: a, device: 'dev', payload: { controller: 'Keypad', coordinates: { column: 0, row: 0 }, isInMultiAction: false, settings: {} } }));
     }
-    for (const a of ['dial-mix', 'dial-set', 'dial-bpm']) {
+    for (const a of ['dial-mix', 'dial-set', 'dial-bpm', 'dial-timeline']) {
       sock.send(JSON.stringify({ event: 'willAppear', action: `${P}.${a}`, context: a, device: 'dev', payload: { controller: 'Encoder', coordinates: { column: 0, row: 0 }, isInMultiAction: false, settings: {} } }));
     }
     // Wait for the library to load and keys to be drawn
@@ -136,5 +138,29 @@ describe.skipIf(!existsSync(PLUGIN))('plugin against a fake Stream Deck', () => 
     sock.send(JSON.stringify({ event: 'dialRotate', action: `${P}.dial-set`, context: 'dial-set', device: 'dev', payload: { controller: 'Encoder', coordinates: { column: 0, row: 0 }, settings: {}, ticks: -1, pressed: false } }));
     await waitFor(() => strip('dial-set') !== before);
     expect(strip('dial-set')).toContain('Track 1');
+  });
+
+  it('shows the track clock and syncs it on hold', async () => {
+    await waitFor(() => images.has('clock'));
+    // The fixture history is old, so the clock starts idle until you sync it.
+    expect(decodeURIComponent(images.get('clock')!)).toContain('TRACK CLOCK');
+    await tap('clock', 650);
+    await waitFor(() => /TRACK LEFT|MIX SOON|MIX NOW/.test(decodeURIComponent(images.get('clock')!)));
+    expect(decodeURIComponent(images.get('clock')!)).toMatch(/-\d+:\d\d/);
+    await waitFor(() => decodeURIComponent(images.get('now')!).includes('ON AIR'));
+    expect(decodeURIComponent(images.get('now')!)).toContain('ON AIR');
+  });
+
+  it('opens Claude with a filled-in prompt', async () => {
+    expect(decodeURIComponent(images.get('ask')!)).toContain('ASK CLAUDE');
+    await tap('ask');
+    await waitFor(() => urls.length > 0);
+    expect(urls[0]).toMatch(/^claude:\/\/claude\.ai\/new\?q=/);
+    expect(decodeURIComponent(urls[0]!.split('q=')[1]!)).toContain('BPM');
+  });
+
+  it('draws the set timeline on the touch strip', async () => {
+    await waitFor(() => strip('dial-timeline').includes('<rect'));
+    expect(strip('dial-timeline')).toMatch(/\d\/3/);
   });
 });

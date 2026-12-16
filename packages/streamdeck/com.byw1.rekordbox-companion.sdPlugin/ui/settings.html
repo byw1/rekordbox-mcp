@@ -17,6 +17,10 @@
   .help b { color: #fff; font-weight: 600; }
   details { margin-top: 16px; }
   summary { cursor: pointer; color: #9a9a9a; }
+  .grid { display: grid; gap: 6px; }
+  .grid input { width: 64px; margin: 0 4px; }
+  textarea { width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 4px; border: 1px solid #3d3d3d; background: #3d3d3d; color: #fff; font: inherit; resize: vertical; }
+  input[type=number] { padding: 4px 6px; border-radius: 4px; border: 1px solid #3d3d3d; background: #3d3d3d; color: #fff; font: inherit; }
   input[type=text], select { width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 4px; border: 1px solid #3d3d3d; background: #3d3d3d; color: #fff; font: inherit; }
   label.check { display: flex; gap: 8px; align-items: center; cursor: pointer; }
   button { margin-top: 8px; padding: 5px 12px; border: 0; border-radius: 4px; background: #3d3d3d; color: #fff; font: inherit; cursor: pointer; }
@@ -42,6 +46,26 @@
     <select id="playlist"><option value="">Whole library</option></select>
   </div>
 
+  <div id="askRows" hidden>
+    <div class="row">
+      <div class="k">Prompt</div>
+      <select id="preset"></select>
+    </div>
+    <div class="row">
+      <div class="k">Or write your own</div>
+      <textarea id="prompt" rows="4" spellcheck="true" placeholder="e.g. What should I play after {track}?"></textarea>
+      <div class="muted" style="margin-top:3px">Fill-ins: <code>{track}</code> <code>{bpm}</code> <code>{key}</code> <code>{next}</code> <code>{set}</code> <code>{setpos}</code> <code>{left}</code></div>
+    </div>
+    <div class="row">
+      <div class="k">Key label</div>
+      <input type="text" id="label" placeholder="Shown on the key">
+    </div>
+    <div class="row">
+      <div class="k">Open in</div>
+      <select id="target"><option value="app">Claude app</option><option value="web">Claude in my browser</option></select>
+    </div>
+  </div>
+
   <div class="row"><div class="k">Last played</div><div id="last">–</div></div>
   <div class="row"><div class="k">Active set</div><div id="set">None yet. Ask Claude to build a set and save it.</div></div>
   <div class="row">
@@ -49,6 +73,18 @@
     <div class="muted" style="margin-top:3px">When you play the next track of your set, the keys move along by themselves.</div>
   </div>
   <div class="row muted">Read-only: this plugin never changes your Rekordbox library.</div>
+
+  <details id="cues">
+    <summary>Mix cues</summary>
+    <div class="muted" style="margin-top:6px">Track Clock, Last Played (On Air), Next Up and the Set Timeline warn you before a track ends.</div>
+    <div class="row grid">
+      <label>Amber at <input type="number" id="warnSec" min="5" max="600"> s left</label>
+      <label>Red at <input type="number" id="dueSec" min="0" max="600"> s left</label>
+      <label>History delay <input type="number" id="historyLagSec" min="0" max="600"> s</label>
+    </div>
+    <div class="muted" style="margin-top:3px">History delay is Rekordbox’s “Playback time” preference in its History settings (30 s unless you changed it).</div>
+    <label class="check" style="margin-top:8px"><input type="checkbox" id="flash" checked> Flash keys when a mix is due</label>
+  </details>
 
   <details id="adv">
     <summary>Library location (advanced)</summary>
@@ -70,6 +106,9 @@
     'dial-mix': '<b>Turn</b> to scroll picks, <b>push</b> to change mode, <b>tap</b> the screen to jump back to the top.',
     'dial-set': '<b>Turn</b> to step through your set, <b>push</b> to sync to what you last played, <b>long-touch</b> to restart.',
     'dial-bpm': '<b>Turn</b> to change BPM, <b>push</b> to only show tracks in key, <b>tap</b> for the next result, <b>long-touch</b> to reset.',
+    clock: 'Time left on the track you’re playing, from your Rekordbox history. Turns <b>amber</b> when a mix is coming up and <b>flashes red</b> when it’s due. <b>Hold</b> the moment you start a track to sync it exactly.',
+    ask: 'One press opens Claude with this prompt, filled in with what you’re playing. Claude needs the Rekordbox Companion extension to look in your library.',
+    'dial-timeline': 'Your whole set as energy bars. <b>Turn</b> to move the cursor, <b>push</b> to jump the set there, <b>tap</b> to go back to now.',
   };
   let ws, ctx, actionUUID, kind, settings = {}, lastStatus = {};
   const $ = (id) => document.getElementById(id);
@@ -99,6 +138,17 @@
     $('follow').checked = s.autoFollow !== false;
     if (s.mixModes) fillSelect($('mode'), s.mixModes.map((m) => ({ id: m.id, label: m.label })), settings.mode || 'best');
     if (s.playlists) fillSelect($('playlist'), s.playlists.map((p) => ({ id: p.id, label: `${p.name} (${p.trackCount})` })), settings.playlistId);
+    if (s.presets) fillSelect($('preset'), s.presets.map((p) => ({ id: p.id, label: p.label })), settings.preset || s.presets[0].id);
+    $('prompt').value = settings.prompt || '';
+    $('prompt').placeholder = (s.presets && (s.presets.find((p) => p.id === settings.preset) || s.presets[0]).prompt) || '';
+    $('label').value = settings.label || '';
+    $('target').value = settings.target || 'app';
+    if (s.cues) {
+      $('warnSec').value = s.cues.warnSec;
+      $('dueSec').value = s.cues.dueSec;
+      $('historyLagSec').value = s.cues.historyLagSec;
+      $('flash').checked = s.cues.flash !== false;
+    }
     if (!s.connected) $('adv').open = true;
   }
 
@@ -111,6 +161,8 @@
     $('help').innerHTML = HELP[kind] || '';
     $('modeRow').hidden = !['mix', 'dial-mix'].includes(kind);
     $('plRow').hidden = !['mix', 'dial-mix', 'dial-bpm'].includes(kind);
+    $('askRows').hidden = kind !== 'ask';
+    $('cues').open = ['clock', 'dial-timeline'].includes(kind);
     ws = new WebSocket('ws://127.0.0.1:' + port);
     ws.onopen = () => {
       sendRaw({ event: registerEvent, uuid });
@@ -130,6 +182,12 @@
   $('follow').onchange = () => send({ type: 'setGlobal', autoFollow: $('follow').checked });
   $('save').onclick = () => send({ type: 'setGlobal', path: $('path').value.trim() });
   $('refresh').onclick = () => send({ type: 'refresh' });
+  $('preset').onchange = () => { settings = { ...settings, preset: $('preset').value }; saveSettings(); show(lastStatus); };
+  $('prompt').onchange = () => { settings = { ...settings, prompt: $('prompt').value.trim() || undefined }; saveSettings(); };
+  $('label').onchange = () => { settings = { ...settings, label: $('label').value.trim() || undefined }; saveSettings(); };
+  $('target').onchange = () => { settings = { ...settings, target: $('target').value }; saveSettings(); };
+  for (const id of ['warnSec', 'dueSec', 'historyLagSec']) $(id).onchange = () => send({ type: 'setGlobal', [id]: Number($(id).value) });
+  $('flash').onchange = () => send({ type: 'setGlobal', flash: $('flash').checked });
 </script>
 </body>
 </html>

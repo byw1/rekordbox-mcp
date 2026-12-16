@@ -102,11 +102,15 @@ GLYPHS = {
     "dial-mix": '<circle cx="12" cy="12" r="8"/><path d="M12 12l4-4"/><path d="M2 12h2M20 12h2"/>',
     "dial-set": '<circle cx="12" cy="12" r="8"/><path d="M12 12V6"/><path d="M8 16h8"/>',
     "dial-bpm": '<path d="M8 21h8l-3-18h-2z"/><path d="M12 15l5-8"/>',
+    "clock": '<path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7v5l3 2"/><path d="M17 3l4 4M21 3l-4 4"/>',
+    "ask": '<path d="M4 5h16v11H9l-5 4z"/><path d="M12 8v2M12 12.5v.5M10.5 7.8c.4-.9 2.6-1.3 3 .2.3 1.1-1.5 1.4-1.5 2"/>',
+    "dial-timeline": '<path d="M3 20V14M7 20V10M11 20V7M15 20V9M19 20V12"/><path d="M13 3v18" stroke-dasharray="2 2"/>',
 }
 KEY_LABEL = {
     "now": "LAST PLAYED", "next": "NEXT UP", "prev": "STEP BACK", "set": "SET",
     "mix": "MIX PICK", "wheel": "KEY WHEEL", "timer": "SET TIMER", "session": "SESSION",
     "sets": "SETS", "dial-mix": "MIX DIAL", "dial-set": "SET DIAL", "dial-bpm": "BPM FINDER",
+    "clock": "TRACK CLOCK", "ask": "ASK CLAUDE", "dial-timeline": "TIMELINE",
 }
 
 

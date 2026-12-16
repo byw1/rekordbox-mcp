@@ -622,6 +622,20 @@ export class RekordboxLibrary {
     return null;
   }
 
+  /**
+   * When Rekordbox logged the most recent history entry (ms since epoch), or
+   * null if unknown. Rekordbox adds a track to history once it has played for
+   * its "Playback time" preference (30 s by default), so this is a little after
+   * the track actually started.
+   */
+  lastPlayedAt(): number | null {
+    if (!this.hasTable('djmdSongHistory') || !this.cols('djmdSongHistory', ['created_at']).length) return null;
+    const lp = this.lastPlayed();
+    if (!lp) return null;
+    const row = this.db.get<{ T: unknown }>(`SELECT created_at AS T FROM djmdSongHistory s WHERE HistoryID = ? AND ${this.notDeleted('s', 'djmdSongHistory')} ORDER BY TrackNo DESC LIMIT 1`, [lp.session.id]);
+    return parseRekordboxTime(row?.T);
+  }
+
   cues(trackId: string): Cue[] {
     if (!this.hasTable('djmdCue')) return [];
     const rows = this.db.all(`SELECT InMsec, OutMsec, Kind, Comment, ColorTableIndex FROM djmdCue c WHERE ContentID = ? AND ${this.notDeleted('c', 'djmdCue')} ORDER BY InMsec`, [trackId]);
@@ -790,4 +804,14 @@ export class RekordboxLibrary {
   close(): void {
     this.db?.close();
   }
+}
+
+/** Parses Rekordbox timestamps like "2026-12-16 21:04:05.123 +00:00" (UTC). */
+export function parseRekordboxTime(v: unknown): number | null {
+  if (typeof v !== 'string' || !v.trim()) return null;
+  const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(\.\d+)?\s*(Z|[+-]\d{2}:?\d{2})?$/.exec(v.trim());
+  if (!m) return null;
+  const zone = !m[4] || m[4] === 'Z' ? 'Z' : m[4].includes(':') ? m[4] : `${m[4].slice(0, 3)}:${m[4].slice(3)}`;
+  const t = Date.parse(`${m[1]}T${m[2]}${(m[3] ?? '').slice(0, 4)}${zone}`);
+  return Number.isNaN(t) ? null : t;
 }
