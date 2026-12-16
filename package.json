@@ -18,11 +18,15 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "icons": "python3 scripts/make_icons.py",
-    "fixtures": "python3 scripts/make_fixtures.py"
+    "fixtures": "python3 scripts/make_fixtures.py",
+    "bench": "node --expose-gc scripts/bench.mjs",
+    "fixtures:golden": "python3 scripts/make_golden_fixtures.py",
+    "fuzz": "FUZZ_RUNS=5000 vitest run packages/core/test/fuzz.test.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
     "esbuild": "^0.28.2",
+    "fast-check": "^4.11.0",
     "typescript": "^5.9.0",
     "vitest": "^5.1.2"
   }
