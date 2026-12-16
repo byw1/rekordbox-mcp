@@ -5,3 +5,5 @@
   pyrekordbox's test data and real SQLCipher 4 encryption, filled with made-up tracks.
 - `anlz/ANLZ0000.DAT|EXT` are real Rekordbox analysis files from pyrekordbox's
   test data (MIT, © Dylan Jones).
+- `usb/PIONEER/` is a real Rekordbox USB export (two demo tracks) from rekordcrate's test data
+  (MPL-2.0, © Jan Holthuis and contributors), used unmodified to test the export.pdb reader.

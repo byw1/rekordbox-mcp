@@ -7,6 +7,7 @@ Add a line under **Unreleased** in every user-facing PR. `npm run version:bump` 
 ## [Unreleased]
 
 ### Added
+- DJ superpowers: routes to a requested track and a transition path finder, teach-me explanations for mixes, venue profiles for set planning, gig prep with a printable set sheet, USB stick reader and export checker (laptop vs USB), Deep cuts crate digger, My Tag suggestions, duplicate merge that keeps cues and history, post-gig recap with a shareable card, and waveform previews with audio clips in the panel ([#7](https://github.com/byw1/rekordbox-mcp/pull/7)).
 - Reach and polish: Claude panel in Spanish, German, Japanese and Portuguese; Stream Deck keys, dials, settings and action names in Spanish, German and Japanese; accessibility pass (keyboard, screen readers, contrast); optional daily update check in both apps; Windows guide; scripted demo GIFs and videos; store submission packet; remote-mode design; community setup guide ([#63](https://github.com/byw1/rekordbox-mcp/pull/63)).
 - Smart DJ features: `build_set` plans sets along an energy curve with harmonic, in-tempo transitions; `plan_transitions` gives phrase-aware mix points; `gig_insights`, `smart_crates` and `library_health`; five ready-made prompts ([#6](https://github.com/byw1/rekordbox-mcp/pull/6)).
 - Safe library editing: previewed, backed-up and undoable changes to playlists, ratings, colours, comments and My Tags, plus Rekordbox XML export and import ([#5](https://github.com/byw1/rekordbox-mcp/pull/5)).

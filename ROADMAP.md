@@ -42,18 +42,18 @@ Where Rekordbox Companion is going, and what's already done. Every open item lin
 
 | # | Idea | Status |
 |---|---|---|
-| 15 | Waveform previews with audio snippets in the chat panel | 🚧 [#17](https://github.com/byw1/rekordbox-mcp/issues/17) |
-| 16 | Gig prep mode: printable set sheet and cue checklist | 🚧 [#18](https://github.com/byw1/rekordbox-mcp/issues/18) |
-| 17 | Venue profiles (club, wedding, bar) that shape set energy | 🚧 [#19](https://github.com/byw1/rekordbox-mcp/issues/19) |
-| 18 | Request handling: "someone asked for X, get me there in 3 tracks" | 🚧 [#20](https://github.com/byw1/rekordbox-mcp/issues/20) |
-| 19 | Transition path finder between any two tracks | 🚧 [#21](https://github.com/byw1/rekordbox-mcp/issues/21) |
-| 20 | Genre and mood auto-tagging from your existing tags | 🚧 [#22](https://github.com/byw1/rekordbox-mcp/issues/22) |
-| 21 | Smart duplicate merge that keeps cues and play history | 🚧 [#23](https://github.com/byw1/rekordbox-mcp/issues/23) |
-| 22 | Crate digger for forgotten tracks in your own library | 🚧 [#24](https://github.com/byw1/rekordbox-mcp/issues/24) |
-| 23 | "Teach me" mode that explains why two tracks mix well | 🚧 [#25](https://github.com/byw1/rekordbox-mcp/issues/25) |
-| 24 | Post-gig recap with stats, highlights and a shareable card | 🚧 [#26](https://github.com/byw1/rekordbox-mcp/issues/26) |
-| 25 | USB export checker: missing files and analysis before a gig | 🚧 [#27](https://github.com/byw1/rekordbox-mcp/issues/27) |
-| 26 | Multi-library support (laptop plus USB sticks) | 🚧 [#28](https://github.com/byw1/rekordbox-mcp/issues/28) |
+| 15 | Waveform previews with audio snippets in the chat panel | ✅ [#17](https://github.com/byw1/rekordbox-mcp/issues/17) |
+| 16 | Gig prep mode: printable set sheet and cue checklist | ✅ [#18](https://github.com/byw1/rekordbox-mcp/issues/18) |
+| 17 | Venue profiles (club, wedding, bar) that shape set energy | ✅ [#19](https://github.com/byw1/rekordbox-mcp/issues/19) |
+| 18 | Request handling: "someone asked for X, get me there in 3 tracks" | ✅ [#20](https://github.com/byw1/rekordbox-mcp/issues/20) |
+| 19 | Transition path finder between any two tracks | ✅ [#21](https://github.com/byw1/rekordbox-mcp/issues/21) |
+| 20 | Genre and mood auto-tagging from your existing tags | ✅ [#22](https://github.com/byw1/rekordbox-mcp/issues/22) |
+| 21 | Smart duplicate merge that keeps cues and play history | ✅ [#23](https://github.com/byw1/rekordbox-mcp/issues/23) |
+| 22 | Crate digger for forgotten tracks in your own library | ✅ [#24](https://github.com/byw1/rekordbox-mcp/issues/24) |
+| 23 | "Teach me" mode that explains why two tracks mix well | ✅ [#25](https://github.com/byw1/rekordbox-mcp/issues/25) |
+| 24 | Post-gig recap with stats, highlights and a shareable card | ✅ [#26](https://github.com/byw1/rekordbox-mcp/issues/26) |
+| 25 | USB export checker: missing files and analysis before a gig | ✅ [#27](https://github.com/byw1/rekordbox-mcp/issues/27) |
+| 26 | Multi-library support (laptop plus USB sticks) | ✅ [#28](https://github.com/byw1/rekordbox-mcp/issues/28) |
 
 ## 4. Stream Deck and hardware
 
