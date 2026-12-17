@@ -11,6 +11,9 @@ export const LANGS = ['en', 'es', 'de', 'ja', 'pt'] as const;
 export type Lang = (typeof LANGS)[number];
 
 const en = {
+  'playlist.dragTip': 'Drag rows (or Alt+↑/↓) to reorder this playlist. Nothing is saved until you preview and apply.',
+  'playlist.saveOrder': 'Preview new order',
+  'playlist.changed': 'Order changed',
   loading: 'Loading…',
   nothing: 'Nothing to show.',
   back: 'Back',
@@ -121,6 +124,9 @@ export type MsgKey = keyof typeof en;
 type Catalog = Record<MsgKey, string>;
 
 const es: Catalog = {
+  'playlist.dragTip': 'Arrastra las filas (o Alt+↑/↓) para reordenar esta lista. No se guarda nada hasta que lo previsualices y apliques.',
+  'playlist.saveOrder': 'Previsualizar nuevo orden',
+  'playlist.changed': 'Orden cambiado',
   loading: 'Cargando…',
   nothing: 'Nada que mostrar.',
   back: 'Atrás',
@@ -228,6 +234,9 @@ const es: Catalog = {
 };
 
 const de: Catalog = {
+  'playlist.dragTip': 'Zeilen ziehen (oder Alt+↑/↓), um die Playlist umzusortieren. Gespeichert wird erst nach Vorschau und Übernehmen.',
+  'playlist.saveOrder': 'Neue Reihenfolge ansehen',
+  'playlist.changed': 'Reihenfolge geändert',
   loading: 'Wird geladen…',
   nothing: 'Nichts anzuzeigen.',
   back: 'Zurück',
@@ -335,6 +344,9 @@ const de: Catalog = {
 };
 
 const ja: Catalog = {
+  'playlist.dragTip': '行をドラッグ（または Alt+↑/↓）してプレイリストを並べ替えます。プレビューして適用するまで保存されません。',
+  'playlist.saveOrder': '新しい順番をプレビュー',
+  'playlist.changed': '順番を変更しました',
   loading: '読み込み中…',
   nothing: '表示する内容がありません。',
   back: '戻る',
@@ -442,6 +454,9 @@ const ja: Catalog = {
 };
 
 const pt: Catalog = {
+  'playlist.dragTip': 'Arraste as linhas (ou Alt+↑/↓) para reordenar esta playlist. Nada é salvo até você pré-visualizar e aplicar.',
+  'playlist.saveOrder': 'Pré-visualizar nova ordem',
+  'playlist.changed': 'Ordem alterada',
   loading: 'Carregando…',
   nothing: 'Nada para mostrar.',
   back: 'Voltar',

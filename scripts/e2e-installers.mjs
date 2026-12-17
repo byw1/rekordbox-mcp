@@ -127,6 +127,8 @@ const TOOL_ARGS = {
   similar_tracks: { track: '1', limit: 5 },
   stems_and_loops: { track: '1' },
   check_analysis: { limit: 10 },
+  retag_tracks: { fromGenre: 'House', set: { rating: 4 } },
+  edit_cues: { track: '1', set: [{ slot: 'B', at: { ms: 45000 } }] },
 };
 /** Tools that change things or need a preview id; covered by packages/mcp/test/edit.e2e.test.ts. */
 const SKIP_TOOLS = new Set(['apply_library_edit', 'undo_library_edit', 'import_rekordbox_xml']);

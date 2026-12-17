@@ -35,6 +35,7 @@ export * from './checks.js';
 export * from './stems.js';
 export * from './nlquery.js';
 export * from './nowplaying.js';
+export * from './anlzcues.js';
 export * from './fixes.js';
 export * from './libraries.js';
 export * from './prefs.js';

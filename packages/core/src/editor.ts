@@ -22,7 +22,8 @@
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, promises as fsp } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
+import { kindToHotCue, writeAnlzCues, type AnlzCue } from './anlzcues.js';
 import { applyPlaylistXml, EditError, EditRunner, type Change, type EditOp } from './edits.js';
 import { companionDir, type LibraryLocation } from './locate.js';
 import { isRekordboxRunning } from './process.js';
@@ -82,6 +83,8 @@ export interface WriteJournal {
   after: { db: string; xml: string | null };
   /** For edits: the history record to save once the write is confirmed */
   record?: EditRecord;
+  /** Analysis files this write changes, with the sha256 each must have afterwards */
+  anlzAfter?: Record<string, string>;
   /** For undo: the history ids being undone */
   undoIds?: string[];
   undoBackupDir?: string;
@@ -139,6 +142,15 @@ interface DiskState {
 
 const sha = (b: Buffer | Uint8Array | string): string => createHash('sha256').update(b).digest('hex');
 
+/** An analysis (ANLZ) file rewritten to carry a track's new cues. */
+interface AnlzUpdate {
+  path: string;
+  before: Buffer;
+  after: Buffer;
+}
+
+const anlzHash = (list: AnlzUpdate[]): string => list.map((u) => `${u.path}=${sha(u.before)}`).sort().join(';');
+
 function summarise(changes: Change[]): string {
   if (!changes.length) return 'No changes (everything is already that way).';
   const counts = new Map<string, number>();
@@ -191,7 +203,7 @@ async function readOpt(path: string): Promise<Buffer | null> {
 
 export class LibraryEditor {
   readonly dir: string;
-  private readonly plans = new Map<string, { plan: EditPlan; baseHash: string; at: number }>();
+  private readonly plans = new Map<string, { plan: EditPlan; baseHash: string; anlzHash: string; at: number }>();
   private readonly isRunning: () => Promise<boolean>;
   private readonly keep: number;
   private readonly crashAt: (step: string) => void;
@@ -267,10 +279,56 @@ export class LibraryEditor {
       const check = db.all<{ integrity_check: string }>('PRAGMA integrity_check');
       if (check.length !== 1 || check[0]!.integrity_check !== 'ok') throw new EditError('The edited library failed its integrity check, so nothing was written.');
       const counts = { tracks: Number(db.get<{ N: number }>('SELECT COUNT(*) AS N FROM djmdContent')?.N ?? 0) };
-      return { dec, image: db.export(), runner, counts };
+      const anlz = await this.anlzUpdates(db, runner);
+      return { dec, image: db.export(), runner, counts, anlz };
     } finally {
       db.close();
     }
+  }
+
+  /** Absolute path of an analysis file from djmdContent.AnalysisDataPath, or null if it points outside the analysis folder. */
+  private anlzPath(rel: string): string | null {
+    const share = resolve(this.location.dataDir, 'share');
+    const p = resolve(share, rel.replace(/^[\\/]+/, ''));
+    return p.startsWith(share + sep) ? p : null;
+  }
+
+  /** New contents of the .DAT/.EXT files of every track whose cues changed. */
+  private async anlzUpdates(db: MemoryDatabase, runner: EditRunner): Promise<AnlzUpdate[]> {
+    const out: AnlzUpdate[] = [];
+    for (const id of runner.cueTracks) {
+      const row = db.get<{ P: unknown; T: unknown }>('SELECT AnalysisDataPath AS P, Title AS T FROM djmdContent WHERE ID=?', [id]);
+      const dat = row?.P ? this.anlzPath(String(row.P)) : null;
+      const name = String(row?.T ?? id);
+      if (!dat) {
+        runner.warnings.push(`"${name}" has no analysis files, so its cues are saved in the library only (Rekordbox writes them out when it next analyses or exports the track).`);
+        continue;
+      }
+      const cues: AnlzCue[] = db
+        .all<{ InMsec: unknown; OutMsec: unknown; Kind: unknown; Comment: unknown }>(
+          `SELECT InMsec, OutMsec, Kind, Comment FROM djmdCue c WHERE ContentID=? AND ${db.columns('djmdCue').includes('rb_local_deleted') ? 'COALESCE(c.rb_local_deleted,0)=0' : '1=1'}`,
+          [id],
+        )
+        .map((r) => {
+          const out_ = Number(r.OutMsec ?? -1);
+          const inMs = Number(r.InMsec ?? 0);
+          return { hotCue: kindToHotCue(Number(r.Kind ?? 0)), timeMs: inMs, loopEndMs: out_ > inMs ? out_ : null, comment: String(r.Comment ?? ''), colorCode: 0, rgb: [0, 0, 0] as [number, number, number] };
+        });
+      let touched = 0;
+      for (const path of [dat, dat.replace(/\.DAT$/i, '.EXT')]) {
+        const before = await readOpt(path);
+        if (!before) continue;
+        const after = writeAnlzCues(before, cues);
+        if (!after) {
+          runner.warnings.push(`The analysis file ${basename(path)} of "${name}" has a layout this version can't safely update, so it was left alone; the cues are saved in the library.`);
+          continue;
+        }
+        touched++;
+        if (!after.equals(before)) out.push({ path, before, after });
+      }
+      if (!touched) runner.warnings.push(`"${name}"'s analysis files were not found, so its cues are saved in the library only.`);
+    }
+    return out;
   }
 
   /** Works out what the ops would change, without touching any file. */
@@ -278,7 +336,7 @@ export class LibraryEditor {
     // Never preview on top of a half-finished write.
     if (await this.pendingJournal()) await this.recover();
     const state = await this.readState();
-    const { runner } = await this.build(state, ops);
+    const { runner, anlz } = await this.build(state, ops);
     const plan: EditPlan = {
       id: randomUUID().slice(0, 8),
       createdAt: new Date().toISOString(),
@@ -290,7 +348,7 @@ export class LibraryEditor {
     };
     const now = Date.now();
     for (const [k, v] of this.plans) if (now - v.at > 60 * 60_000) this.plans.delete(k);
-    this.plans.set(plan.id, { plan, baseHash: state.hash, at: now });
+    this.plans.set(plan.id, { plan, baseHash: state.hash, anlzHash: anlzHash(anlz), at: now });
     return plan;
   }
 
@@ -309,7 +367,8 @@ export class LibraryEditor {
       const state = await this.readState();
       if (state.hash !== entry.baseHash) throw new StalePlanError();
 
-      const { dec, image, runner, counts } = await this.build(state, entry.plan.ops);
+      const { dec, image, runner, counts, anlz } = await this.build(state, entry.plan.ops);
+      if (anlzHash(anlz) !== entry.anlzHash) throw new StalePlanError();
       const encrypted = encryptDatabase(image, dec.salt, { fileFormat: dec.fileFormat });
 
       // The encrypted file must decrypt back to exactly the edited image.
@@ -327,7 +386,7 @@ export class LibraryEditor {
       }
 
       const id = entry.plan.id;
-      const backupDir = await this.backup(state, id, 'before-edit');
+      const backupDir = await this.backup(state, id, 'before-edit', {}, anlz.map((u) => ({ path: u.path, data: u.before })));
       const p = this.paths;
       const newXml = state.xml !== null && runner.xml.length ? applyPlaylistXml(state.xml, runner.xml) : null;
       const xmlAfter = newXml !== null && newXml !== state.xml ? newXml : state.xml;
@@ -349,6 +408,7 @@ export class LibraryEditor {
         backupDir,
         before: { db: sha(state.db), wal: shaOpt(state.wal), xml: shaOpt(state.xml) },
         after: { db: record.resultHash, xml: shaOpt(xmlAfter) },
+        ...(anlz.length ? { anlzAfter: Object.fromEntries(anlz.map((u) => [u.path, sha(u.after)])) } : {}),
         record,
       });
       try {
@@ -363,6 +423,11 @@ export class LibraryEditor {
         this.crashAt('wal-removed');
         if (newXml !== null && newXml !== state.xml) await writeAtomic(p.xml, newXml);
         this.crashAt('xml-written');
+        for (const u of anlz) {
+          await writeAtomic(u.path, u.after);
+          if (!(await fsp.readFile(u.path)).equals(u.after)) throw new EditError('An analysis file did not read back as written; the previous version was restored.');
+        }
+        if (anlz.length) this.crashAt('anlz-written');
         const written = await fsp.readFile(p.db);
         if (!written.equals(encrypted)) throw new EditError('The library file did not read back as written; the previous version was restored.');
       } catch (e) {
@@ -383,7 +448,7 @@ export class LibraryEditor {
   }
 
   /** Copies the current library files into a new, verified backup folder. */
-  private async backup(state: DiskState, id: string, label: string, opts: { requireReadable?: boolean } = {}): Promise<string> {
+  private async backup(state: DiskState, id: string, label: string, opts: { requireReadable?: boolean } = {}, anlz: Array<{ path: string; data: Buffer }> = []): Promise<string> {
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const dir = join(this.backupsDir, `${stamp}-${label}-${id}`);
     await fsp.mkdir(dir, { recursive: true });
@@ -397,6 +462,18 @@ export class LibraryEditor {
       await writeAtomic(join(dir, name), data);
       const back = await fsp.readFile(join(dir, name));
       if (sha(back) !== sha(data)) throw new EditError('Could not make a verified backup, so nothing was changed.');
+    }
+    // Analysis files the write will change, with a manifest of where they belong.
+    if (anlz.length) {
+      await fsp.mkdir(join(dir, 'anlz'), { recursive: true });
+      const manifest: Array<{ file: string; path: string; sha: string }> = [];
+      for (const [i, a] of anlz.entries()) {
+        const file = `${i}-${basename(a.path)}`;
+        await writeAtomic(join(dir, 'anlz', file), a.data);
+        if (sha(await fsp.readFile(join(dir, 'anlz', file))) !== sha(a.data)) throw new EditError('Could not make a verified backup, so nothing was changed.');
+        manifest.push({ file, path: a.path, sha: sha(a.data) });
+      }
+      await writeAtomic(join(dir, 'anlz.json'), JSON.stringify(manifest, null, 2));
     }
     // Make sure the backup is a readable library before relying on it. (A copy
     // of a damaged library taken before restoring over it is kept regardless.)
@@ -417,6 +494,39 @@ export class LibraryEditor {
     if (wal) await writeAtomic(p.wal, wal);
     else await fsp.rm(p.wal, { force: true });
     if (xml) await writeAtomic(p.xml, xml);
+    await this.restoreAnlz(dir);
+  }
+
+  /** The analysis files a backup holds (and where they go). */
+  private async anlzManifest(dir: string): Promise<Array<{ file: string; path: string; sha: string }>> {
+    try {
+      const m = JSON.parse(await fsp.readFile(join(dir, 'anlz.json'), 'utf8')) as Array<{ file: string; path: string; sha: string }>;
+      // Only ever write inside this library's analysis folder.
+      const share = resolve(this.location.dataDir, 'share') + sep;
+      return Array.isArray(m) ? m.filter((x) => x && typeof x.path === 'string' && resolve(x.path).startsWith(share) && !/[\\/]/.test(x.file)) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private async restoreAnlz(dir: string): Promise<void> {
+    for (const m of await this.anlzManifest(dir)) {
+      const data = await fsp.readFile(join(dir, 'anlz', m.file));
+      if (sha(data) !== m.sha) throw new EditError(`The backed-up analysis file ${m.file} is damaged, so it was not restored.`);
+      await writeAtomic(m.path, data);
+    }
+  }
+
+  /** Current contents of the analysis files that restoring these backups would overwrite. */
+  private async currentAnlz(dirs: string[]): Promise<Array<{ path: string; data: Buffer }>> {
+    const paths = new Set<string>();
+    for (const d of dirs) for (const m of await this.anlzManifest(d)) paths.add(m.path);
+    const out: Array<{ path: string; data: Buffer }> = [];
+    for (const path of paths) {
+      const data = await readOpt(path);
+      if (data) out.push({ path, data });
+    }
+    return out;
   }
 
   async history(): Promise<EditRecord[]> {
@@ -470,8 +580,8 @@ export class LibraryEditor {
             'If that is fine, undo again with force. Nothing was changed.',
         );
       }
-      const safetyBackup = await this.backup(state, target.id, 'before-undo');
       const undone = live.slice(live.indexOf(target));
+      const safetyBackup = await this.backup(state, target.id, 'before-undo', {}, await this.currentAnlz(undone.map((h) => h.backupDir)));
       const target_ = await this.backupHashes(target.backupDir);
       await this.writeJournal({
         version: 1,
@@ -486,6 +596,8 @@ export class LibraryEditor {
         undoBackupDir: target.backupDir,
       });
       try {
+        // Later edits' analysis files first (newest to oldest), then the target's backup.
+        for (const h of [...undone].reverse()) if (h !== target) await this.restoreAnlz(h.backupDir);
         await this.restoreFrom(target.backupDir);
       } catch (e) {
         if (e instanceof SimulatedCrash) throw e;
@@ -547,7 +659,9 @@ export class LibraryEditor {
         ? { outcome: 'needs-attention', journal: j, message: `A ${j.kind} started ${j.startedAt} was interrupted. Close Rekordbox so it can be finished or undone safely.`, removedTempFiles }
         : null;
 
-    const done = dbHash === j.after.db && (j.kind !== 'edit' || walHash === null) && (j.after.xml === null || xmlHash === j.after.xml);
+    let anlzDone = true;
+    for (const [path, want] of Object.entries(j.anlzAfter ?? {})) if (shaOpt(await readOpt(path)) !== want) anlzDone = false;
+    const done = dbHash === j.after.db && (j.kind !== 'edit' || walHash === null) && (j.after.xml === null || xmlHash === j.after.xml) && anlzDone;
     if (done) {
       await finishBookkeeping();
       return { outcome: 'completed', journal: j, message: `The ${j.kind} started ${j.startedAt} had finished writing; its record was saved.`, removedTempFiles };
@@ -650,7 +764,7 @@ export class LibraryEditor {
       }
       const state = await this.readState();
       const id = randomUUID().slice(0, 8);
-      const safetyBackup = await this.backup(state, id, 'before-restore', { requireReadable: false });
+      const safetyBackup = await this.backup(state, id, 'before-restore', { requireReadable: false }, await this.currentAnlz([b.dir]));
       const after = await this.backupHashes(b.dir);
       await this.writeJournal({
         version: 1,

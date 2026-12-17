@@ -316,7 +316,7 @@ export function createServer(deps: ServerDeps): McpServer {
         const tracks = lib.playlistTracks(p.id).map(toPublic);
         const shown = tracks.slice(0, limit ?? 200);
         const note = p.kind === 'smart' ? 'Smart playlist: tracks were computed from its rules and may differ slightly from Rekordbox for rare conditions.' : undefined;
-        return ok({ id: p.id, name: p.name, summary: summarise(tracks), note, tracks: shown.map(brief) }, { view: 'tracks', title: p.name, total: tracks.length, tracks: shown });
+        return ok({ id: p.id, name: p.name, summary: summarise(tracks), note, tracks: shown.map(brief) }, { view: 'tracks', title: p.name, total: tracks.length, tracks: shown, playlistId: p.id, reorderable: !!deps.getEditor && p.kind === 'playlist' && shown.length === tracks.length && tracks.length > 1 });
       }),
   );
 

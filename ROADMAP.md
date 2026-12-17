@@ -81,8 +81,8 @@ Where Rekordbox Companion is going, and what's already done. Every open item lin
 
 ## Longer term
 
-- Hot cue and memory cue editing (needs the ANLZ analysis files updated in step) — 📋 [#43](https://github.com/byw1/rekordbox-mcp/issues/43)
-- Genre, artist and BPM editing in `edit_library` — 📋 [#44](https://github.com/byw1/rekordbox-mcp/issues/44)
+- Hot cue and memory cue editing (needs the ANLZ analysis files updated in step) — ✅ `edit_cues`, writes the library and the .DAT/.EXT files together [#43](https://github.com/byw1/rekordbox-mcp/issues/43)
+- Genre, artist and BPM editing in `edit_library` — 🚧 genre and bulk retag done (`setGenre`, `renameGenre`, `retag_tracks`); artist and BPM still to do [#44](https://github.com/byw1/rekordbox-mcp/issues/44)
 - Code-signed installers — ✅ pipeline, checksums and build provenance ([signing.md](docs/signing.md)); 🙋 needs a code-signing certificate and an Elgato Marketplace submission: [#45](https://github.com/byw1/rekordbox-mcp/issues/45)
 
 ## How this file is kept up to date
