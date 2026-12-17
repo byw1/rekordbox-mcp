@@ -183,6 +183,7 @@ export async function createDiagnosticsReport(input: DiagnosticsInput): Promise<
     const { dbPath, loadedAt, topGenres, ...stats } = lib.stats();
     void dbPath; void loadedAt;
     data.library = { ...stats, topGenres: topGenres.length, sources: { streaming: lib.allTracks().filter((t) => t.source === 'streaming').length, samples: lib.allTracks().filter((t) => t.isSample).length } };
+    await lib.ready();
     data.schema = schemaFingerprint(lib);
   }
   if (input.editor) {

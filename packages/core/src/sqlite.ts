@@ -75,8 +75,55 @@ export class MemoryDatabase {
     return this.sqlite3.capi.sqlite3_js_db_export(this.db.pointer!) as Uint8Array;
   }
 
+  /**
+   * All rows as objects. Big result sets are fetched as a single JSON string
+   * built inside SQLite and parsed once: crossing the WASM boundary per cell is
+   * by far the slowest part of reading 20,000+ tracks (5-10x slower).
+   * Falls back to row-by-row for results JSON can't hold (BLOBs) or that have
+   * duplicate column names.
+   */
   all<T = Row>(sql: string, params: BindValue[] = []): T[] {
-    return this.db.selectObjects(sql, (params.length ? params : undefined) as never) as T[];
+    const bind = (params.length ? params : undefined) as never;
+    const names = this.columnNames(sql);
+    if (names && names.length && new Set(names).size === names.length) {
+      const cols = names.map((n) => `"${n.replace(/"/g, '""')}"`).join(',');
+      try {
+        const json = this.db.selectValue(`SELECT json_group_array(json_array(${cols})) FROM (${sql})`, bind) as string | undefined;
+        const rows = JSON.parse(json ?? '[]') as unknown[][];
+        const out = new Array<T>(rows.length);
+        for (let i = 0; i < rows.length; i++) {
+          const r = rows[i]!;
+          const o: Record<string, unknown> = {};
+          for (let c = 0; c < names.length; c++) o[names[c]!] = r[c];
+          out[i] = o as T;
+        }
+        return out;
+      } catch {
+        // BLOB column or SQL that can't be wrapped: use the generic path.
+      }
+    }
+    return this.db.selectObjects(sql, bind) as T[];
+  }
+
+  private nameCache = new Map<string, string[] | null>();
+
+  private columnNames(sql: string): string[] | null {
+    let names = this.nameCache.get(sql);
+    if (names === undefined) {
+      try {
+        const stmt = this.db.prepare(sql);
+        try {
+          names = stmt.getColumnNames() as string[];
+        } finally {
+          stmt.finalize();
+        }
+      } catch {
+        names = null;
+      }
+      if (this.nameCache.size > 200) this.nameCache.clear();
+      this.nameCache.set(sql, names);
+    }
+    return names;
   }
 
   get<T = Row>(sql: string, params: BindValue[] = []): T | undefined {

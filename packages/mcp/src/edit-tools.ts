@@ -21,6 +21,7 @@ import {
   type LibraryEditor,
   type RekordboxLibrary,
 } from '@rekordbox-companion/core';
+import { leanJson } from './lean.js';
 
 export interface EditToolDeps {
   getLibrary: () => Promise<RekordboxLibrary>;
@@ -36,7 +37,7 @@ type ToolResult = {
 };
 
 const ok = (model: unknown, ui?: Record<string, unknown>): ToolResult => ({
-  content: [{ type: 'text', text: typeof model === 'string' ? model : JSON.stringify(model) }],
+  content: [{ type: 'text', text: typeof model === 'string' ? model : leanJson(model) }],
   ...(ui ? { structuredContent: ui } : {}),
 });
 const fail = (message: string): ToolResult => ({ content: [{ type: 'text', text: message }], isError: true });

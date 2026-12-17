@@ -365,6 +365,8 @@ export async function runUsbExport(lib: RekordboxLibrary, opts: UsbExportOptions
   let nextId = Math.max(0, ...[...byPath.values()].map((t) => t.id)) + 1;
   const idFor = new Map<string, number>();
   const todo = plan.tracks.filter((t) => t.status === 'copy' || t.status === 'on-stick');
+  // Sample rate, bit depth and track number come from the raw database.
+  await (lib as { ready?: () => Promise<void> }).ready?.().catch(() => {});
   const x = extras(lib, todo.map((t) => t.id));
   let copied = 0;
   let skipped = 0;

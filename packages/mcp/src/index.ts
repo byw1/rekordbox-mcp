@@ -3,7 +3,8 @@
  * Everything human-readable goes to stderr; stdout is reserved for MCP.
  */
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
-import { checkForUpdate, effectiveLibraryPath, ErrorLog, LibraryEditor, RekordboxLibrary, SharedStore, Telemetry } from '@rekordbox-companion/core';
+import { join } from 'node:path';
+import { checkForUpdate, companionDir, effectiveLibraryPath, ErrorLog, LibraryEditor, RekordboxLibrary, SharedStore, Telemetry } from '@rekordbox-companion/core';
 import { createServer, defaultPanelLoader, VERSION } from './server.js';
 
 const log = (msg: string): void => {
@@ -36,7 +37,7 @@ function libraryToOpen(): string | null {
 
 async function getLibrary(): Promise<RekordboxLibrary> {
   if (!libraryPromise) {
-    libraryPromise = RekordboxLibrary.open({ path: libraryToOpen() }).then(
+    libraryPromise = RekordboxLibrary.open({ path: libraryToOpen(), cacheDir: join(companionDir(), 'cache'), worker: true }).then(
       (lib) => {
         const s = lib.stats();
         telemetry.setContext({ rekordboxDbVersion: s.rekordboxDbVersion, tracks: s.tracks });
