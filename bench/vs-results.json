@@ -1,0 +1,79 @@
+{
+  "library": {
+    "tracks": 20001,
+    "playlists": 17,
+    "historySessions": 24
+  },
+  "runs": 5,
+  "machine": {
+    "os": "linux x64",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cores": 4,
+    "memGb": 16,
+    "node": "22.23.5"
+  },
+  "servers": [
+    {
+      "key": "rekordbox-companion",
+      "label": "Rekordbox Companion (this project)",
+      "url": "https://github.com/byw1/rekordbox-mcp",
+      "ok": true,
+      "tasks": {
+        "overview": {
+          "supported": true,
+          "tool": "library_overview",
+          "medianMs": 12.1,
+          "replyBytes": 3880
+        },
+        "text_search": {
+          "supported": true,
+          "tool": "search_tracks",
+          "medianMs": 7.2,
+          "replyBytes": 30974
+        },
+        "bpm_key_filter": {
+          "supported": true,
+          "tool": "search_tracks",
+          "medianMs": 3,
+          "replyBytes": 30427
+        },
+        "track_details": {
+          "supported": true,
+          "tool": "get_track",
+          "medianMs": 1.1,
+          "replyBytes": 1127
+        },
+        "playlists": {
+          "supported": true,
+          "tool": "list_playlists",
+          "medianMs": 0.5,
+          "replyBytes": 2196
+        },
+        "playlist_tracks": {
+          "supported": true,
+          "tool": "get_playlist",
+          "medianMs": 1.9,
+          "replyBytes": 91569
+        },
+        "history": {
+          "supported": true,
+          "tool": "play_history",
+          "medianMs": 0.6,
+          "replyBytes": 2287
+        },
+        "next_track": {
+          "supported": true,
+          "tool": "suggest_next_tracks",
+          "medianMs": 6.1,
+          "replyBytes": 7474
+        }
+      },
+      "startMs": 142,
+      "toolCount": 27,
+      "toolsListBytes": 32290,
+      "firstAnswerMs": 1307,
+      "peakRssMb": 304,
+      "measuredAt": "2026-12-16"
+    }
+  ]
+}

@@ -83,7 +83,7 @@ Where Rekordbox Companion is going, and what's already done. Every open item lin
 
 - Hot cue and memory cue editing (needs the ANLZ analysis files updated in step) — 📋 [#43](https://github.com/byw1/rekordbox-mcp/issues/43)
 - Genre, artist and BPM editing in `edit_library` — 📋 [#44](https://github.com/byw1/rekordbox-mcp/issues/44)
-- Code-signed installers for macOS and Windows — 📋 [#45](https://github.com/byw1/rekordbox-mcp/issues/45)
+- Code-signed installers — ✅ pipeline, checksums and build provenance ([signing.md](docs/signing.md)); 🙋 needs a code-signing certificate and an Elgato Marketplace submission: [#45](https://github.com/byw1/rekordbox-mcp/issues/45)
 
 ## How this file is kept up to date
 
