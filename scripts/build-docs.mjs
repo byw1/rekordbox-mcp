@@ -11,8 +11,11 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statS
 import { dirname, join, posix, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Marked } from 'marked';
+import { execFileSync } from 'node:child_process';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+// Compatibility and benchmark pages are generated from test data first.
+execFileSync(process.execPath, [join(root, 'scripts', 'trust-pages.mjs')], { stdio: 'inherit' });
 const out = join(root, '_site');
 const REPO = 'https://github.com/byw1/rekordbox-mcp';
 const TOP = ['README.md', 'CONTRIBUTING.md', 'ROADMAP.md', 'CHANGELOG.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md', 'RELEASING.md'];
@@ -20,6 +23,7 @@ const TOP = ['README.md', 'CONTRIBUTING.md', 'ROADMAP.md', 'CHANGELOG.md', 'SECU
 const NAV = [
   ['For DJs', [['Get started', 'README.md'], ['Recipes', 'docs/guide/recipes.md'], ['Stream Deck', 'docs/guide/streamdeck.md'], ['Windows', 'docs/windows.md'], ['Troubleshooting', 'docs/troubleshooting.md'], ['Accessibility', 'docs/accessibility.md'], ['Privacy', 'docs/privacy.md']]],
   ['Reference', [['Claude tools', 'docs/reference/tools.md'], ['Changelog', 'CHANGELOG.md']]],
+  ['Trust', [['Compatibility', 'docs/compatibility.md'], ['Benchmarks', 'docs/benchmarks.md'], ['Signed installers', 'docs/signing.md']]],
   ['Contribute', [['Contributing', 'CONTRIBUTING.md'], ['Architecture', 'docs/guide/architecture.md'], ['Roadmap', 'ROADMAP.md'], ['Plugin API RFC', 'docs/rfcs/0001-plugin-api.md'], ['Translating', 'docs/translating.md'], ['Remote mode design', 'docs/remote-mode.md'], ['Community setup', 'docs/community-setup.md'], ['Releasing', 'RELEASING.md'], ['Security', 'SECURITY.md'], ['Code of conduct', 'CODE_OF_CONDUCT.md']]],
 ];
 
