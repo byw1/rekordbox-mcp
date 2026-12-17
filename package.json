@@ -35,12 +35,12 @@
     "trust-pages": "node scripts/trust-pages.mjs"
   },
   "devDependencies": {
-    "@types/node": "^22.10.0",
+    "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
     "marked": "^18.4.2",
     "fast-check": "^4.11.0",
     "fflate": "^0.8.4",
-    "typescript": "^5.9.0",
+    "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   }
 }
