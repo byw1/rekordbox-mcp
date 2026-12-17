@@ -8,6 +8,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write      # build provenance attestations on release tags
+  attestations: write
 
 jobs:
   build:
@@ -22,13 +24,39 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: npm test
+      - name: Compatibility and benchmark pages are current
+        run: node scripts/trust-pages.mjs --check
       - run: npm run docs:build
+      - name: Signing self-test (throwaway certificate)
+        run: node scripts/sign-installers.mjs selftest
+      - name: Sign the Claude extension
+        # Only on release tags, and only once the certificate secrets exist (docs/signing.md).
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          MCPB_SIGN_CERT: ${{ secrets.MCPB_SIGN_CERT }}
+          MCPB_SIGN_KEY: ${{ secrets.MCPB_SIGN_KEY }}
+          MCPB_SIGN_CHAIN: ${{ secrets.MCPB_SIGN_CHAIN }}
+          MCPB_SIGN_PKCS11_URI: ${{ secrets.MCPB_SIGN_PKCS11_URI }}
+          MCPB_SIGN_PKCS11_PIN: ${{ secrets.MCPB_SIGN_PKCS11_PIN }}
+        run: node scripts/sign-installers.mjs sign
+      - name: Checksums
+        run: node scripts/sign-installers.mjs checksums
+      - name: Build provenance
+        # Proves each installer was built by this workflow from this commit:
+        # `gh attestation verify <file> --repo byw1/rekordbox-mcp`
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            out/Rekordbox-Companion.mcpb
+            out/com.byw1.rekordbox-companion.streamDeckPlugin
       - uses: actions/upload-artifact@v4
         with:
           name: installers
           path: |
             out/Rekordbox-Companion.mcpb
             out/com.byw1.rekordbox-companion.streamDeckPlugin
+            out/SHA256SUMS.txt
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
@@ -36,6 +64,7 @@ jobs:
           files: |
             out/Rekordbox-Companion.mcpb
             out/com.byw1.rekordbox-companion.streamDeckPlugin
+            out/SHA256SUMS.txt
           body_path: .github/release-body.md
           generate_release_notes: true
 

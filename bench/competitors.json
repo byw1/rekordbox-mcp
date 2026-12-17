@@ -1,0 +1,40 @@
+{
+  "$comment": "Servers compared by scripts/bench-vs.mjs. ${LIB} = library folder, ${DB} = its master.db, ${TRACK} / ${PLAYLIST} / ${SESSION} = ids from that library, ${DIR} = the checkout given with --dir <name>=<path>. Each task maps the same DJ question to each server's own tool.",
+  "servers": {
+    "rekordbox-companion": {
+      "label": "Rekordbox Companion (this project)",
+      "url": "https://github.com/byw1/rekordbox-mcp",
+      "command": "node",
+      "args": ["packages/mcp/dist/bundle/server/index.mjs"],
+      "env": { "RBC_LIBRARY_PATH": "${LIB}", "RBC_NO_UPDATE_CHECK": "1" },
+      "tasks": {
+        "overview": ["library_overview", {}],
+        "text_search": ["search_tracks", { "text": "deep", "limit": 50 }],
+        "bpm_key_filter": ["search_tracks", { "bpmMin": 124, "bpmMax": 128, "key": "8A", "limit": 50 }],
+        "track_details": ["get_track", { "track": "${TRACK}" }],
+        "playlists": ["list_playlists", {}],
+        "playlist_tracks": ["get_playlist", { "playlist": "${PLAYLIST}" }],
+        "history": ["play_history", {}],
+        "next_track": ["suggest_next_tracks", { "track": "${TRACK}", "limit": 10 }]
+      }
+    },
+    "davehenke": {
+      "label": "davehenke/rekordbox-mcp",
+      "url": "https://github.com/davehenke/rekordbox-mcp",
+      "command": "uv",
+      "args": ["run", "--directory", "${DIR}", "rekordbox-mcp"],
+      "env": {},
+      "connect": ["connect_database", { "database_path": "${LIB}" }],
+      "tasks": {
+        "overview": ["get_library_stats", {}],
+        "text_search": ["search_tracks", { "query": "deep", "limit": 50 }],
+        "bpm_key_filter": ["search_tracks", { "bpm_min": 124, "bpm_max": 128, "key": "8A", "limit": 50 }],
+        "track_details": ["get_track_details", { "track_id": "${TRACK}" }],
+        "playlists": ["get_playlists", {}],
+        "playlist_tracks": ["get_playlist_tracks", { "playlist_id": "${PLAYLIST}" }],
+        "history": ["get_history_sessions", {}],
+        "next_track": null
+      }
+    }
+  }
+}

@@ -1,0 +1,47 @@
+name: Benchmark vs other MCPs
+
+# Measures other Rekordbox MCP servers next to this one on the same generated
+# library (scripts/bench-vs.mjs) and uploads bench/vs-results.json. Commit that
+# file to update docs/benchmarks.md. Manual only: it installs and runs other
+# projects' code, pinned to the commit below.
+on:
+  workflow_dispatch:
+    inputs:
+      davehenke_ref:
+        description: davehenke/rekordbox-mcp commit to measure
+        default: d8dce67
+      tracks:
+        description: Library size
+        default: '20000'
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: astral-sh/setup-uv@v6
+      - name: davehenke/rekordbox-mcp
+        run: |
+          git clone https://github.com/davehenke/rekordbox-mcp "$RUNNER_TEMP/davehenke"
+          cd "$RUNNER_TEMP/davehenke"
+          git checkout "${{ inputs.davehenke_ref }}"
+          uv sync
+          # pyrekordbox needs the database key once (the sample library uses the standard key)
+          uv run python -m pyrekordbox download-key || true
+      - run: node scripts/bench-vs.mjs --tracks "${{ inputs.tracks }}" --dir "davehenke=$RUNNER_TEMP/davehenke"
+      - run: node scripts/trust-pages.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bench-vs
+          path: |
+            bench/vs-results.json
+            docs/benchmarks.md
