@@ -12,6 +12,8 @@ import {
   rekordboxPassphrase,
   SharedStore,
   exportM3u8,
+  exportCsv,
+  exportText,
   toSetTrack,
   tempoDistance,
 } from '../src/index.js';
@@ -195,6 +197,14 @@ describe('WAL (Rekordbox open with unsaved checkpoints)', () => {
 });
 
 describe('shared store', () => {
+  it('exports ordered track lists without local paths', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'rbc-'));
+    const track = { id: '1', title: 'A "Mix"', artist: 'DJ, B', bpm: 120, key: '', camelot: null, durationSec: 60, path: '/private' };
+    const set = await new SharedStore(dir).saveSet('Night', [track, { ...track, id: '2', artist: '', title: 'Été\nLive' }]);
+    expect(readFileSync(await exportText(set, dir), 'utf8')).toBe('1. DJ, B - A "Mix"\n2. Été Live\n');
+    expect(readFileSync(await exportCsv(set, dir), 'utf8')).toBe('Position,Artist,Title\r\n1,"DJ, B","A ""Mix"""\r\n2,"","Été\nLive"\r\n');
+  });
+
   it('saves a set, makes it active and steps through it; exports m3u8', async () => {
     const lib = await RekordboxLibrary.openFile(join(FIX, 'small', 'master.db'));
     const dir = mkdtempSync(join(tmpdir(), 'rbc-'));

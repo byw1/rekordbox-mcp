@@ -15,6 +15,8 @@ import { registerPowerTools } from './power-tools.js';
 import { registerEaseTools } from './ease-tools.js';
 import { SHORT_REPLY_RULES, sayLine, trimModel } from './voice.js';
 import {
+  exportCsv,
+  exportText,
   diagnoseSetup,
   friendlyError,
   readPrefs,
@@ -345,11 +347,15 @@ export function createServer(deps: ServerDeps): McpServer {
     'saved_sets',
     {
       title: 'Saved sets',
-      description: 'List saved sets, show one, or make one the active set on the Stream Deck. These live in the Rekordbox Companion folder, never in Rekordbox itself.',
-      inputSchema: z.object({ action: z.enum(['list', 'show', 'activate']).optional(), id: z.string().optional() }),
+      description: 'List saved sets, show one, activate one on the Stream Deck, or export a track list as text or CSV. These live in the Rekordbox Companion folder, never in Rekordbox itself.',
+      inputSchema: z.object({
+        action: z.enum(['list', 'show', 'activate', 'export']).optional(),
+        id: z.string().optional(),
+        format: z.enum(['text', 'csv']).optional().describe('Track list format for export (default: text)'),
+      }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
-    async ({ action, id }) => {
+    async ({ action, id, format }) => {
       const a = action ?? 'list';
       if (a === 'list') {
         const sets = await deps.store.listSets();
@@ -359,6 +365,10 @@ export function createServer(deps: ServerDeps): McpServer {
       if (!id) return fail('Give the set id.');
       const set = await deps.store.getSet(id);
       if (!set) return fail(`No saved set with id "${id}".`);
+      if (a === 'export') {
+        const write = format === 'csv' ? exportCsv : exportText;
+        return ok({ trackListFile: await write(set, deps.exportDir), trackCount: set.tracks.length });
+      }
       if (a === 'activate') {
         await deps.store.setActive(set.id, 0);
         return ok({ activated: set.id, name: set.name });

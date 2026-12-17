@@ -113,6 +113,12 @@ describe.skipIf(!existsSync(SERVER))('built MCP server over stdio', () => {
     expect(j.saved.playlistFile).toMatch(/test-set\.m3u8$/);
     const sets = json(await call('saved_sets'));
     expect(sets.activeSetId).toBe(j.saved.id);
+    const args = { action: 'export', id: j.saved.id };
+    const text = json(await call('saved_sets', args));
+    const csv = json(await call('saved_sets', { ...args, format: 'csv' }));
+    expect(text.trackListFile).toMatch(/test-set\.txt$/);
+    expect(csv.trackListFile).toMatch(/test-set\.csv$/);
+    expect(csv.trackCount).toBe(6);
   });
 
   it('library_health and query_library', async () => {

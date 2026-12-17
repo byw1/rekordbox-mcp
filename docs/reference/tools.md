@@ -33,7 +33,7 @@ The Claude extension exposes **40 tools** and **15 prompts**. Read-only tools ne
 | [`query_library`](#query_library) | ✓ |  | Run one read-only SQL SELECT against Rekordbox's own tables (djmdContent, djmdPlaylist, djmdSongPlaylist, djmdHistory, djmdSongHistory, djmdCue, djmdArtist, djmdGenre, djmdKey, djmdMyTag, ...). |
 | [`repair_library`](#repair_library) |  |  | Checks the Rekordbox library FILES (not track metadata; use library_health for that): interrupted changes, damage, Rekordbox WAL, links to missing tracks, backups. |
 | [`retag_tracks`](#retag_tracks) | ✓ | ✓ | Bulk retagging in one previewed change: pick tracks by a plain-English query (same grammar as find_tracks), a playlist, a current genre, or ids, then set the genre, add/remove a My Tag, set rating, colour or comment for all of them. |
-| [`saved_sets`](#saved_sets) |  |  | List saved sets, show one, or make one the active set on the Stream Deck. |
+| [`saved_sets`](#saved_sets) |  |  | List saved sets, show one, activate one on the Stream Deck, or export a track list as text or CSV. |
 | [`search_tracks`](#search_tracks) | ✓ | ✓ | Search and filter the library in milliseconds. |
 | [`set_history`](#set_history) | ✓ |  | A timeline of how the DJ's sets have evolved, from Rekordbox play history: per month (or quarter/year) the number of sessions, tempo, energy, top genres, set length, smoothness of mixing and share of new music, plus the big shifts ("tempo up 4 BPM", "more techno, less house", "playing more new music"), milestones (genre handovers, longest break, busiest period) and the staple tracks that stayed in rotation. |
 | [`similar_tracks`](#similar_tracks) | ✓ | ✓ | Finds tracks that SOUND like a seed track, using Rekordbox's own analysis (bass/mid/high balance from the colour or 3-band waveform, loudness, dynamics, breakdowns, intro/outro length, grid steadiness, phrase mood), lightly blended with genre/energy/label. |
@@ -387,12 +387,13 @@ Bulk retagging in one previewed change: pick tracks by a plain-English query (sa
 
 **Saved sets**
 
-List saved sets, show one, or make one the active set on the Stream Deck. These live in the Rekordbox Companion folder, never in Rekordbox itself.
+List saved sets, show one, activate one on the Stream Deck, or export a track list as text or CSV. These live in the Rekordbox Companion folder, never in Rekordbox itself.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
-| `action` | `list` / `show` / `activate` |  |  |
+| `action` | `list` / `show` / `activate` / `export` |  |  |
 | `id` | string |  |  |
+| `format` | `text` / `csv` |  | Track list format for export (default: text) |
 
 ## search_tracks
 

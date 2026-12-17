@@ -132,3 +132,19 @@ export async function exportM3u8(set: SavedSet, folder: string = join(homedir(),
   await writeAtomic(file, lines.join('\n') + '\n');
   return file;
 }
+
+export async function exportText(set: SavedSet, folder = join(homedir(), 'Music', 'Rekordbox Companion')): Promise<string> {
+  const lines = set.tracks.map(({ artist, title }, i) =>
+    `${i + 1}. ${artist ? artist + ' - ' : ''}${title}`.replace(/[\r\n]+/g, ' '));
+  const file = join(folder, `${slug(set.name)}.txt`);
+  await writeAtomic(file, lines.join('\n') + '\n');
+  return file;
+}
+
+export async function exportCsv(set: SavedSet, folder = join(homedir(), 'Music', 'Rekordbox Companion')): Promise<string> {
+  const quote = (value: string) => '"' + value.replace(/"/g, '""') + '"';
+  const rows = set.tracks.map(({ artist, title }, i) => `${i + 1},${quote(artist)},${quote(title)}`);
+  const file = join(folder, `${slug(set.name)}.csv`);
+  await writeAtomic(file, ['Position,Artist,Title', ...rows].join('\r\n') + '\r\n');
+  return file;
+}
