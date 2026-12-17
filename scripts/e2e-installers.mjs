@@ -147,7 +147,7 @@ async function testMcpb() {
   let manifest;
   await check(G, 'unpacks', async () => {
     const files = await unzip(MCPB, dir);
-    for (const f of ['manifest.json', 'icon.png', 'server/index.mjs', 'server/sqlite3.wasm', 'server/panel.html']) assert(files.includes(f), `${f} missing from bundle`);
+    for (const f of ['manifest.json', 'icon.png', 'server/index.mjs', 'server/engine-worker.mjs', 'server/sqlite3.wasm', 'server/panel.html']) assert(files.includes(f), `${f} missing from bundle`);
     manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'));
     return `${files.length} files`;
   });
@@ -304,6 +304,7 @@ async function testStreamDeck() {
     pluginDir = join(dir, root);
     manifest = JSON.parse(readFileSync(join(pluginDir, 'manifest.json'), 'utf8'));
     assert(files.some((f) => f.endsWith('bin/plugin.js')), 'bin/plugin.js missing');
+    assert(files.some((f) => f.endsWith('bin/engine-worker.js')), 'bin/engine-worker.js missing');
     assert(!files.some((f) => /\/logs\//.test(f)), 'local logs were shipped');
     return `${files.length} files`;
   });

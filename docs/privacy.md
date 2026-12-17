@@ -8,6 +8,10 @@ Rekordbox Companion runs entirely on your computer.
 - **Its own files.** Saved sets, the change history, backups and the diagnostics reports you ask for live in its app-data folder
   (`~/Library/Application Support/Rekordbox Companion` on a Mac, `%APPDATA%\Rekordbox Companion` on Windows).
   Playlist files you ask for go in `Music/Rekordbox Companion`.
+- **Startup cache.** So it starts instantly, it keeps a copy of the library details it reads (titles, artists, BPM, keys,
+  playlists, history, cues) in `cache/` in that same folder, readable only by your user account.
+  It is rebuilt whenever Rekordbox changes the library. Deleting the folder is always safe; `RBC_CACHE=off` in the
+  environment turns the cache off.
 - **Network.** The only request it makes is an optional check for a newer version: at most once a day, one anonymous
   request to GitHub's public releases API (`api.github.com/repos/byw1/rekordbox-mcp/releases/latest`), with no
   information about you or your library. Turn it off with **Check for updates** in the Claude extension settings or any

@@ -4,8 +4,8 @@
  * only reloads when Rekordbox saves) and tells actions when to redraw.
  */
 import { watch, type FSWatcher } from 'node:fs';
-import { basename, dirname } from 'node:path';
-import { effectiveLibraryPath, explainError, harmonicMove, parseKey, RekordboxLibrary, SharedStore, type PublicTrack, type SavedSet, type SetTrack, type Suggestion, toPublic, type UpdateInfo } from '@rekordbox-companion/core';
+import { basename, dirname, join } from 'node:path';
+import { companionDir, effectiveLibraryPath, explainError, harmonicMove, parseKey, RekordboxLibrary, SharedStore, type PublicTrack, type SavedSet, type SetTrack, type Suggestion, toPublic, type UpdateInfo } from '@rekordbox-companion/core';
 import { ASK_PRESETS } from './ask.js';
 import { k } from './i18n.js';
 import { cueSettings, DEFAULT_CUES, NowPlaying, trackClock, type ClockPhase, type CueSettings, type TrackClock } from './live.js';
@@ -362,7 +362,7 @@ export class Companion {
       return;
     }
     if (!this.opening) {
-      this.opening = RekordboxLibrary.open({ path: want.path })
+      this.opening = RekordboxLibrary.open({ path: want.path, cacheDir: join(companionDir(), 'cache'), worker: true })
         .then((lib) => {
           this.lib = lib;
           this.error = null;

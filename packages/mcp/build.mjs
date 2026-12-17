@@ -39,6 +39,17 @@ await build({
   legalComments: 'none',
   minify: false,
 });
+// Library engine worker (decrypts and indexes off the main thread); found next to index.mjs.
+await build({
+  entryPoints: [join(here, '..', 'core', 'src', 'engine-worker.ts')],
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  target: 'node18',
+  outfile: join(out, 'server', 'engine-worker.mjs'),
+  banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
+  legalComments: 'none',
+});
 const wasm = join(dirname(require.resolve('@sqlite.org/sqlite-wasm/package.json')), 'dist', 'sqlite3.wasm');
 copyFileSync(wasm, join(out, 'server', 'sqlite3.wasm'));
 

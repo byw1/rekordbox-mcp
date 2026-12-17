@@ -1,4 +1,6 @@
 export * from './library.js';
+export { LibraryEngine, SNAPSHOT_FORMAT, cacheFileFor, readSnapshotCache, writeSnapshotCache, fileStamp, type LibrarySnapshot, type BuildStats, type FileStamp } from './engine.js';
+export { SearchIndex, MixIndex, editDistance, typoBudget } from './search-index.js';
 export * from './keys.js';
 export * from './locate.js';
 export * from './anlz.js';

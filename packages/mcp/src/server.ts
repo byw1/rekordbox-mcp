@@ -31,6 +31,7 @@ import {
   type Telemetry,
   type UpdateInfo,
 } from '@rekordbox-companion/core';
+import { leanJson } from './lean.js';
 
 export const PANEL_URI = 'ui://rekordbox-companion/panel.html';
 export const VERSION = '0.1.0';
@@ -91,7 +92,7 @@ function brief(t: PublicTrack) {
 
 function ok(model: unknown, ui?: Record<string, unknown>): ToolResult {
   return {
-    content: [{ type: 'text', text: typeof model === 'string' ? model : JSON.stringify(model) }],
+    content: [{ type: 'text', text: typeof model === 'string' ? model : leanJson(model) }],
     ...(ui ? { structuredContent: ui } : {}),
   };
 }
@@ -245,7 +246,7 @@ export function createServer(deps: ServerDeps): McpServer {
         if (neverPlayed) q.playCountMax = 0;
         const r = lib.search(q);
         return ok(
-          { total: r.total, showing: r.tracks.length, offset: q.offset ?? 0, tracks: r.tracks.map(brief) },
+          { total: r.total, showing: r.tracks.length, offset: q.offset ?? 0, ...(r.corrected ? { typoCorrected: r.corrected } : {}), tracks: r.tracks.map(brief) },
           { view: 'tracks', title: args.text ? `“${args.text}”` : 'Search results', total: r.total, tracks: r.tracks },
         );
       }),
@@ -377,7 +378,8 @@ export function createServer(deps: ServerDeps): McpServer {
       annotations: readOnly,
     },
     async ({ sql, schema }) =>
-      withLibrary((lib) => {
+      withLibrary(async (lib) => {
+        await lib.ready();
         if (schema || !sql) return ok(lib.schema().filter((t) => /^(djmd|content)/.test(t.table)));
         try {
           return ok(lib.query(sql, [], { maxRows: 500, timeoutMs: 3000 }));

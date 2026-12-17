@@ -24,6 +24,17 @@ await build({
   banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
   legalComments: 'none',
 });
+// Library engine worker (decrypts and indexes off the plugin's main thread); found next to plugin.js.
+await build({
+  entryPoints: [join(here, '..', 'core', 'src', 'engine-worker.ts')],
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  target: 'node20',
+  outfile: join(bin, 'engine-worker.js'),
+  banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
+  legalComments: 'none',
+});
 writeFileSync(join(bin, 'package.json'), JSON.stringify({ type: 'module' }));
 const wasm = join(dirname(require.resolve('@sqlite.org/sqlite-wasm/package.json')), 'dist', 'sqlite3.wasm');
 copyFileSync(wasm, join(bin, 'sqlite3.wasm'));
