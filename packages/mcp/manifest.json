@@ -79,7 +79,7 @@
     { "name": "ask-library", "description": "Ask my library in plain English", "arguments": ["question"], "text": "Call find_tracks with query ${arguments.question} and list the best matches." }
   ],
   "compatibility": {
-    "platforms": ["darwin", "win32"],
+    "platforms": ["darwin", "win32", "linux"],
     "runtimes": { "node": ">=18.0.0" }
   },
   "user_config": {

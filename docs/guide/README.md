@@ -3,7 +3,10 @@
 **For DJs**
 - [Get started](../../README.md#set-up-about-a-minute): install in about a minute
 - [Recipes](recipes.md): things to ask Claude and keys to put on your deck, by situation
+- [Use it with any AI app](ai-apps.md): Claude Code, Cursor, VS Code, ChatGPT and Codex, Gemini, local models
+- [Command line](command-line.md): no AI needed
 - [Windows guide](../windows.md)
+- [Linux guide](linux.md): a USB stick or a copied library
 - [Troubleshooting](../troubleshooting.md)
 - [Accessibility](../accessibility.md)
 - [Privacy](../privacy.md)

@@ -5,7 +5,7 @@
 import { promises as fsp } from 'node:fs';
 import { join } from 'node:path';
 import { RekordboxLibrary, type LibraryStats } from './library.js';
-import { companionDir, locateLibrary, type LibraryLocation } from './locate.js';
+import { analysisRoot, companionDir, locateLibrary, type LibraryLocation } from './locate.js';
 import { explainError, explainMissingLibrary, hostEnv, installedRekordbox, type FriendlyProblem, type HostEnv } from './problems.js';
 
 export type CheckStatus = 'ok' | 'warn' | 'fail';
@@ -46,12 +46,12 @@ export async function diagnoseSetup(opts: DiagnoseOptions = {}): Promise<SetupRe
   const checks: SetupCheck[] = [];
   const add = (id: string, label: string, status: CheckStatus, detail: string): void => void checks.push({ id, label, status, detail });
 
-  const supported = env.platform === 'darwin' || env.platform === 'win32';
+  const supported = env.platform === 'darwin' || env.platform === 'win32' || env.platform === 'linux';
   add('os', 'Computer', supported ? 'ok' : 'warn', `${OS_NAMES[env.platform] ?? env.platform}, Node ${process.versions.node}`);
 
   const installed = installedRekordbox(env);
   if (installed.length) add('rekordbox', 'Rekordbox app', 'ok', installed.join(', '));
-  else if (supported) add('rekordbox', 'Rekordbox app', 'warn', 'Not found in the usual place (fine if it is installed somewhere else)');
+  else if (supported && env.platform !== 'linux') add('rekordbox', 'Rekordbox app', 'warn', 'Not found in the usual place (fine if it is installed somewhere else)');
 
   let location: LibraryLocation | null = opts.library?.location ?? null;
   let problem: FriendlyProblem | null = null;
@@ -60,7 +60,7 @@ export async function diagnoseSetup(opts: DiagnoseOptions = {}): Promise<SetupRe
     if (!location) problem = explainMissingLibrary(opts.path, env);
   }
   if (location) {
-    const how = location.source === 'override' ? 'from your settings' : location.source === 'options.json' ? 'from Rekordbox settings' : 'default location';
+    const how = location.source === 'override' ? 'from your settings' : location.source === 'options.json' ? 'from Rekordbox settings' : location.device ? 'USB stick or SD card' : location.source === 'scan' ? 'found on this computer' : 'default location';
     add('found', 'Library found', 'ok', `${location.dbPath} (${how})`);
   } else {
     add('found', 'Library found', 'fail', problem!.title);
@@ -82,7 +82,7 @@ export async function diagnoseSetup(opts: DiagnoseOptions = {}): Promise<SetupRe
           needs ? `${stats.unanalysed} tracks not analysed, ${stats.withoutKey} without a key. Analyse them in Rekordbox for better mixing suggestions.` : 'Every track has BPM and key',
         );
       }
-      const anlz = join(location.dataDir, 'share', 'PIONEER', 'USBANLZ');
+      const anlz = join(analysisRoot(location), 'PIONEER', 'USBANLZ');
       const hasAnlz = await fsp.stat(anlz).then((s) => s.isDirectory(), () => false);
       add('waveforms', 'Waveforms and cues', hasAnlz ? 'ok' : 'warn', hasAnlz ? 'Analysis files found' : 'No analysis folder found, so waveforms and phrases will be missing. Analyse a track in Rekordbox to create it.');
       add('live', 'Live updates', 'ok', stats.includesUncheckpointedChanges ? 'Rekordbox looks open; changes show up within seconds' : 'Changes show up a few seconds after Rekordbox saves');

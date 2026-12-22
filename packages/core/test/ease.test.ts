@@ -11,6 +11,7 @@ import {
   findLibraries,
   friendlyError,
   readPrefs,
+  RekordboxLibrary,
   RekordboxRunningError,
   StalePlanError,
   updatePrefs,
@@ -128,4 +129,9 @@ describe('one-click fixes', () => {
     expect(odd.title).toContain('nothing was changed');
     expect(odd.action?.tool).toBe('create_diagnostics_report');
   });
+});
+
+it('finds a track said as "title by artist"', async () => {
+  const lib = await RekordboxLibrary.openFile(join(import.meta.dirname, 'fixtures', 'small', 'master.db'));
+  expect(lib.findTrack('Fever Shine by Bicep')).toMatchObject({ title: 'Fever Shine', artist: 'Bicep' });
 });

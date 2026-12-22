@@ -9,10 +9,11 @@
 import { existsSync, promises as fsp } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { parseAnlz, type AnlzData } from './anlz.js';
+import { readAnlzCues } from './anlzcues.js';
 import { EngineClient } from './engine-client.js';
 import { fileStamp, normalise, parseRekordboxTime, readSnapshotCache, sameStamp, type FileStamp, type LibrarySnapshot } from './engine.js';
 import { camelotCode, harmonicScore, parseKey, type CamelotKey, type HarmonicMove } from './keys.js';
-import { locateLibrary, type LibraryLocation } from './locate.js';
+import { analysisRoot, locateDevice, locateLibrary, type LibraryLocation } from './locate.js';
 import { explainMissingLibrary, problemText, type FriendlyProblem } from './problems.js';
 import { intersect, MixIndex, SearchIndex } from './search-index.js';
 import type { BindValue, MemoryDatabase } from './sqlite.js';
@@ -249,7 +250,7 @@ export class RekordboxLibrary {
 
   /** Opens a library from an explicit master.db path (tests, tools). */
   static async openFile(dbPath: string, dataDir?: string, opts: Omit<OpenOptions, 'path'> = {}): Promise<RekordboxLibrary> {
-    const lib = new RekordboxLibrary({ dbPath, dataDir: dataDir ?? join(dbPath, '..'), source: 'override' }, opts);
+    const lib = new RekordboxLibrary(locateDevice(dbPath) ?? { dbPath, dataDir: dataDir ?? join(dbPath, '..'), source: 'override' }, opts);
     await lib.firstLoad();
     return lib;
   }
@@ -398,7 +399,10 @@ export class RekordboxLibrary {
   findTrack(text: string): Track | undefined {
     const byId = this.byId.get(text.trim());
     if (byId) return byId;
-    const hit = this.search({ text, limit: 1, sort: 'relevance', includeSamples: true }).tracks[0];
+    const find = (q: string) => this.search({ text: q, limit: 1, sort: 'relevance', includeSamples: true }).tracks[0];
+    // People (and AI models) also say "Glue by Bicep".
+    const by = /^["“]?(.+?)["”]?\s+by\s+(.+)$/i.exec(text.trim());
+    const hit = find(text) ?? (by ? find(`${by[2]} - ${by[1]}`) : undefined);
     return hit ? this.byId.get(hit.id) : undefined;
   }
 
@@ -603,6 +607,37 @@ export class RekordboxLibrary {
     return (this.cueMap.get(trackId) ?? []).map((c) => ({ ...c }));
   }
 
+  /** True when this is a USB stick or SD card exported for CDJs. It can be read, never changed. */
+  get isDevice(): boolean {
+    return !!this.location.device;
+  }
+
+  /**
+   * On a USB stick, cues are stored only in each track's analysis file. Reading
+   * them all up front would take minutes on a slow stick, so call this for the
+   * tracks you need before `cues()`. Does nothing for a normal library.
+   */
+  async loadCues(trackIds: string[]): Promise<void> {
+    if (!this.isDevice) return;
+    for (const id of trackIds) {
+      const files = this.cueMap.has(id) ? null : this.anlzFiles(id);
+      if (!files) continue;
+      const read = async (p: string) => {
+        const buf = await fsp.readFile(p).catch(() => null);
+        try {
+          return buf && readAnlzCues(buf);
+        } catch {
+          return null; // damaged analysis file
+        }
+      };
+      const found = (await read(files.ext)) ?? (await read(files.dat)) ?? [];
+      this.cueMap.set(
+        id,
+        found.map((c) => ({ kind: c.hotCue ? 'hot' : 'memory', slot: c.hotCue ? String.fromCharCode(64 + c.hotCue) : null, timeMs: c.timeMs, loopEndMs: c.loopEndMs, comment: c.comment, color: null })),
+      );
+    }
+  }
+
   /**
    * Paths of the track's analysis files (.DAT, .EXT and Rekordbox 7's .2EX),
    * or null when it has none or the stored path points outside the analysis folder.
@@ -611,7 +646,7 @@ export class RekordboxLibrary {
     const t = this.byId.get(String(trackId));
     if (!t?.anlzPath) return null;
     const rel = t.anlzPath.replace(/^[\\/]+/, '');
-    const share = resolve(this.location.dataDir, 'share');
+    const share = resolve(analysisRoot(this.location));
     const dat = resolve(share, rel);
     // Never follow a stored path outside the analysis folder.
     if (!dat.startsWith(share + sep)) return null;
@@ -622,6 +657,7 @@ export class RekordboxLibrary {
   async analysis(trackId: string): Promise<AnlzData | null> {
     const files = this.anlzFiles(trackId);
     if (!files) return null;
+    await this.loadCues([trackId]);
     const { dat, ext } = files;
     const [d, e] = await Promise.all([fsp.readFile(dat).catch(() => null), fsp.readFile(ext).catch(() => null)]);
     if (!d && !e) return null;
@@ -633,7 +669,7 @@ export class RekordboxLibrary {
     const none = { dat: null, ext: null, ex2: null };
     const t = this.byId.get(trackId);
     if (!t?.anlzPath) return none;
-    const share = resolve(this.location.dataDir, 'share');
+    const share = resolve(analysisRoot(this.location));
     const dat = resolve(share, t.anlzPath.replace(/^[\\/]+/, ''));
     if (!dat.startsWith(share + sep)) return none;
     const pick = (p: string): string | null => (existsSync(p) ? p : null);

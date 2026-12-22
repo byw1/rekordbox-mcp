@@ -13,6 +13,7 @@ import { registerGigTools } from './gig-tools.js';
 import { registerCrateTools } from './crate-tools.js';
 import { registerPowerTools } from './power-tools.js';
 import { registerEaseTools } from './ease-tools.js';
+import { SMALL_INSTRUCTIONS, SMALL_REPLY_BUDGET, textOnlyReplies, useSmallTools, type ToolSet } from './tool-sets.js';
 import { SHORT_REPLY_RULES, sayLine, trimModel } from './voice.js';
 import {
   diagnoseSetup,
@@ -60,6 +61,10 @@ export interface ServerDeps {
   switchLibrary?: (dbPath: string | null) => Promise<void>;
   /** Where to look for external drives and USB sticks (tests). */
   volumeRoots?: string[];
+  /** 'small' offers ten simple tools, for local and weaker models. Default 'full'. */
+  tools?: ToolSet;
+  /** For the command line: whole replies, never shortened for a model or for the booth. */
+  wholeReplies?: boolean;
 }
 
 type ToolResult = {
@@ -91,9 +96,9 @@ function brief(t: PublicTrack) {
   };
 }
 
-function ok(model: unknown, ui?: Record<string, unknown>): ToolResult {
+function reply(model: unknown, ui?: Record<string, unknown>, budget?: number): ToolResult {
   return {
-    content: [{ type: 'text', text: typeof model === 'string' ? model : leanJson(model) }],
+    content: [{ type: 'text', text: typeof model === 'string' ? model : leanJson(model, budget) }],
     ...(ui ? { structuredContent: ui } : {}),
   };
 }
@@ -117,11 +122,13 @@ function summarise(tracks: PublicTrack[]) {
 const trackRef = z.string().describe('Track id, or text like "Artist - Title" to look it up');
 
 export function createServer(deps: ServerDeps): McpServer {
+  const small = deps.tools === 'small';
+  const ok = (model: unknown, ui?: Record<string, unknown>): ToolResult => reply(model, ui, deps.wholeReplies ? Infinity : small ? SMALL_REPLY_BUDGET : undefined);
   const server = new McpServer(
     { name: 'rekordbox-companion', version: VERSION },
     {
-      capabilities: { tools: {}, resources: {}, prompts: {} },
-      instructions:
+      capabilities: small ? { tools: {} } : { tools: {}, resources: {}, prompts: {} },
+      instructions: small ? SMALL_INSTRUCTIONS :
         "Access to the user's Rekordbox DJ library (tracks, playlists, play history, cues, phrases). " +
         'The user is usually a DJ, not a technical person: use plain words, never file paths or error codes unless asked. ' +
         'On first use, or when the user asks how to get started, call welcome. To use a different library, a library on an external drive, or a USB stick, call switch_library. ' +
@@ -138,7 +145,9 @@ export function createServer(deps: ServerDeps): McpServer {
   );
 
   instrument(server, deps);
-  shortReplies(server, deps);
+  if (!deps.wholeReplies) shortReplies(server, deps);
+  textOnlyReplies(server);
+  if (small) useSmallTools(server);
 
   async function withLibrary(fn: (lib: RekordboxLibrary) => Promise<ToolResult> | ToolResult): Promise<ToolResult> {
     try {
@@ -268,8 +277,8 @@ export function createServer(deps: ServerDeps): McpServer {
       withLibrary(async (lib) => {
         const t = resolveTrack(lib, track);
         if (!t) return fail(`No track matches "${track}".`);
-        const cues = lib.cues(t.id);
         const analysis = await lib.analysis(t.id).catch(() => null);
+        const cues = lib.cues(t.id);
         const playlists = lib.playlistsContaining(t.id).map((p) => p.name);
         const bpmChanges = analysis ? new Set(analysis.beats.map((b) => b.bpm)).size : 0;
         const model = {

@@ -6,6 +6,7 @@ import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { join } from 'node:path';
 import { checkForUpdate, companionDir, effectiveLibraryPath, ErrorLog, LibraryEditor, RekordboxLibrary, SharedStore, Telemetry } from '@rekordbox-companion/core';
 import { createServer, defaultPanelLoader, VERSION } from './server.js';
+import { parseToolSet } from './tool-sets.js';
 
 const log = (msg: string): void => {
   process.stderr.write(`[rekordbox-companion] ${msg}\n`);
@@ -98,13 +99,16 @@ serveStdio(
       switchLibrary,
       loadPanel: () => defaultPanelLoader(panelUrl),
       log,
+      tools: parseToolSet(process.env.RBC_TOOLS),
     }),
   { onerror: (e) => log(`transport error: ${e.message}`) },
 );
 
 // Warm up in the background so the first question is instant, and recover
 // any interrupted write before the user starts asking.
-getEditor().catch((e: Error) => log(`library not loaded yet: ${e.message}`));
+getLibrary()
+  .then((lib) => (lib.isDevice ? null : getEditor()))
+  .catch((e: Error) => log(`library not loaded yet: ${e.message}`));
 
 // Send finished days of opted-in statistics (no-op when off or with no endpoint).
 setTimeout(() => void telemetry.flush().catch(() => 0), 60_000).unref();

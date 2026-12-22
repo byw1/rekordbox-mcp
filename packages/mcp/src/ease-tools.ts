@@ -13,6 +13,7 @@ import {
   cleanUserPath,
   diagnoseSetup,
   findLibraries,
+  locateDevice,
   readPrefs,
   updatePrefs,
   withFix,
@@ -67,7 +68,7 @@ export function registerEaseTools(server: McpServer, deps: EaseToolDeps, panelUr
 
   async function libraryList(): Promise<Array<LibraryChoice & { active: boolean }>> {
     const lib = await tryLibrary();
-    const activePath = lib?.location.dbPath ?? null;
+    const activePath = lib?.location.device?.root ?? lib?.location.dbPath ?? null;
     const list = findLibraries({ dir: deps.dir, override: deps.libraryPath, volumeRoots: deps.volumeRoots });
     if (activePath && !list.some((l) => l.id === activePath)) {
       list.unshift({ id: activePath, name: 'Current library', kind: 'computer', path: activePath, browseOnly: false, modified: null, found: 'chosen' });
@@ -79,7 +80,10 @@ export function registerEaseTools(server: McpServer, deps: EaseToolDeps, panelUr
   function fromPath(input: string): (LibraryChoice & { active: boolean }) | undefined {
     const p = cleanUserPath(input);
     const db = p.toLowerCase().endsWith('.db') ? p : join(p, 'master.db');
-    if (!existsSync(db)) return undefined;
+    if (!existsSync(db)) {
+      const usb = locateDevice(p)?.device;
+      return usb && { id: usb.root, name: `USB: ${basename(usb.root)}`, kind: 'usb', path: usb.root, browseOnly: process.platform !== 'linux', modified: null, found: 'chosen', active: false };
+    }
     return { id: db, name: basename(dirname(db)) || db, kind: 'computer', path: db, browseOnly: false, modified: null, found: 'chosen', active: false };
   }
 
@@ -140,7 +144,7 @@ export function registerEaseTools(server: McpServer, deps: EaseToolDeps, panelUr
       description:
         'Lists every Rekordbox library this computer can see (the main one, libraries on external drives, and exported USB/SD sticks) and switches between them. ' +
         'Without "use", shows the list. With "use" (an id from the list, or "auto" to go back to finding it automatically), opens that library for every later question. ' +
-        'USB sticks can be browsed with usb_library but not opened as the main library.',
+        'USB sticks can be browsed with usb_library; only on Linux can one be opened here as the (read-only) library.',
       inputSchema: z.object({ use: z.string().optional().describe('Library id from the list, a folder containing master.db, or "auto"') }),
       annotations: settingsWrite,
       _meta: uiMeta,

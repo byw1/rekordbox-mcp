@@ -20,6 +20,8 @@ Rekordbox Companion runs entirely on your computer.
 - **No tracking by default.** There are no accounts, and anonymous usage statistics are **off** unless you turn them on (see below).
 - **Claude.** The answers to your questions (track names, BPM, keys and so on) are shared with Claude as part of your
   conversation, under Anthropic's privacy policy. Nothing else from your library is sent.
+- **Other AI apps.** The same goes for [any other AI app](guide/ai-apps.md) you add it to, under that company's privacy policy.
+  With a local model, or on the [command line](guide/command-line.md), your library details stay on your computer.
 
 ## Usage statistics (opt-in)
 
