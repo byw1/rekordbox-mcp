@@ -17,6 +17,12 @@ Rekordbox Companion runs entirely on your computer.
   information about you or your library. When you ask Claude to import a Spotify, Beatport or SoundCloud playlist link, it
   downloads that one public page (no account or key, nothing about your library is sent); matching happens on your computer. Turn it off with **Check for updates** in the Claude extension settings or any
   Stream Deck key's settings. It never downloads or installs anything by itself.
+- **Tag lookup (off until you allow it).** `look_up_tags` finds missing years, labels and genres on
+  [MusicBrainz](https://musicbrainz.org), a free non-profit music database. When you turn it on, the **artist and title** of each
+  track it looks up are sent to `musicbrainz.org`, one request a second, with a generic program name. Nothing else is sent:
+  no file names, paths, playlists, play history, account or name. As with any website, MusicBrainz sees your IP address
+  ([its privacy policy](https://metabrainz.org/privacy)). Answers are kept for 60 days in `cache/musicbrainz.json` so nothing is asked twice.
+  Tell Claude *"turn off online tag lookup"* to stop; `RBC_ONLINE_LOOKUP=off` in the environment blocks it for good.
 - **No tracking by default.** There are no accounts, and anonymous usage statistics are **off** unless you turn them on (see below).
 - **Claude.** The answers to your questions (track names, BPM, keys and so on) are shared with Claude as part of your
   conversation, under Anthropic's privacy policy. Nothing else from your library is sent.

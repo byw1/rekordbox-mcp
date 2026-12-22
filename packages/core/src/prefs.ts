@@ -16,9 +16,11 @@ export interface CompanionPrefs {
   theme: PanelTheme;
   /** Short replies that are easy to glance at or hear while mixing */
   shortReplies: boolean;
+  /** The DJ agreed to send artist and title to MusicBrainz to look up missing tags */
+  onlineLookup: boolean;
 }
 
-export const DEFAULT_PREFS: CompanionPrefs = { onboardedAt: null, theme: 'auto', shortReplies: false };
+export const DEFAULT_PREFS: CompanionPrefs = { onboardedAt: null, theme: 'auto', shortReplies: false, onlineLookup: false };
 
 const FILE = 'prefs.json';
 
@@ -28,6 +30,7 @@ function clean(raw: unknown): CompanionPrefs {
     onboardedAt: typeof r.onboardedAt === 'string' ? r.onboardedAt : null,
     theme: r.theme === 'booth' ? 'booth' : 'auto',
     shortReplies: r.shortReplies === true,
+    onlineLookup: r.onlineLookup === true,
   };
 }
 

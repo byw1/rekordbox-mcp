@@ -23,7 +23,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, promises as fsp } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
-import { kindToHotCue, writeAnlzCues, type AnlzCue } from './anlzcues.js';
+import { kindToHotCue, writeAnlzCues, writeAnlzPath, type AnlzCue } from './anlzcues.js';
 import { applyPlaylistXml, EditError, EditRunner, type Change, type EditOp } from './edits.js';
 import { companionDir, type LibraryLocation } from './locate.js';
 import { isRekordboxRunning } from './process.js';
@@ -293,9 +293,20 @@ export class LibraryEditor {
     return p.startsWith(share + sep) ? p : null;
   }
 
-  /** New contents of the .DAT/.EXT files of every track whose cues changed. */
+  /** New contents of the .DAT/.EXT files of every track whose cues or audio path changed. */
   private async anlzUpdates(db: MemoryDatabase, runner: EditRunner): Promise<AnlzUpdate[]> {
     const out: AnlzUpdate[] = [];
+    // Files that moved: the analysis files name the audio path too.
+    for (const [id, { from, to }] of runner.movedTracks) {
+      const row = db.get<{ P: unknown }>('SELECT AnalysisDataPath AS P FROM djmdContent WHERE ID=?', [id]);
+      const dat = row?.P ? this.anlzPath(String(row.P)) : null;
+      if (!dat) continue;
+      for (const path of [dat, dat.replace(/\.DAT$/i, '.EXT'), dat.replace(/\.DAT$/i, '.2EX')]) {
+        const before = out.some((u) => u.path === path) ? null : await readOpt(path);
+        const after = before && writeAnlzPath(before, from, to);
+        if (before && after) out.push({ path, before, after });
+      }
+    }
     for (const id of runner.cueTracks) {
       const row = db.get<{ P: unknown; T: unknown }>('SELECT AnalysisDataPath AS P, Title AS T FROM djmdContent WHERE ID=?', [id]);
       const dat = row?.P ? this.anlzPath(String(row.P)) : null;
@@ -316,7 +327,9 @@ export class LibraryEditor {
         });
       let touched = 0;
       for (const path of [dat, dat.replace(/\.DAT$/i, '.EXT')]) {
-        const before = await readOpt(path);
+        // A track can move and get new cues in one change: build on the first rewrite.
+        const earlier = out.find((u) => u.path === path);
+        const before = earlier?.after ?? (await readOpt(path));
         if (!before) continue;
         const after = writeAnlzCues(before, cues);
         if (!after) {
@@ -324,7 +337,8 @@ export class LibraryEditor {
           continue;
         }
         touched++;
-        if (!after.equals(before)) out.push({ path, before, after });
+        if (earlier) earlier.after = after;
+        else if (!after.equals(before)) out.push({ path, before, after });
       }
       if (!touched) runner.warnings.push(`"${name}"'s analysis files were not found, so its cues are saved in the library only.`);
     }

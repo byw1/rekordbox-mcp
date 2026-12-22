@@ -39,3 +39,7 @@ export * from './anlzcues.js';
 export * from './fixes.js';
 export * from './libraries.js';
 export * from './prefs.js';
+export * from './rescue.js';
+export * from './autocues.js';
+export * from './musicbrainz.js';
+export * from './convert/index.js';
