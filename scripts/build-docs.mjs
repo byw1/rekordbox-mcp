@@ -18,13 +18,13 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 execFileSync(process.execPath, [join(root, 'scripts', 'trust-pages.mjs')], { stdio: 'inherit' });
 const out = join(root, '_site');
 const REPO = 'https://github.com/byw1/rekordbox-mcp';
-const TOP = ['README.md', 'CONTRIBUTING.md', 'ROADMAP.md', 'CHANGELOG.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md', 'RELEASING.md'];
+const TOP = ['README.md', 'CONTRIBUTING.md', 'ROADMAP.md', 'CHANGELOG.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md', 'RELEASING.md', 'CONTRIBUTORS.md', 'SUPPORT.md'];
 
 const NAV = [
-  ['For DJs', [['Get started', 'README.md'], ['Recipes', 'docs/guide/recipes.md'], ['Stream Deck', 'docs/guide/streamdeck.md'], ['Windows', 'docs/windows.md'], ['Troubleshooting', 'docs/troubleshooting.md'], ['Accessibility', 'docs/accessibility.md'], ['Privacy', 'docs/privacy.md']]],
+  ['For DJs', [['Get started', 'README.md'], ['Recipes', 'docs/guide/recipes.md'], ['Recipe gallery', 'docs/guide/gallery.md'], ['Plugins', 'docs/guide/plugins.md'], ['Stream Deck', 'docs/guide/streamdeck.md'], ['Windows', 'docs/windows.md'], ['Troubleshooting', 'docs/troubleshooting.md'], ['Getting help', 'SUPPORT.md'], ['Accessibility', 'docs/accessibility.md'], ['Privacy', 'docs/privacy.md']]],
   ['Reference', [['Claude tools', 'docs/reference/tools.md'], ['Changelog', 'CHANGELOG.md']]],
   ['Trust', [['Compatibility', 'docs/compatibility.md'], ['Benchmarks', 'docs/benchmarks.md'], ['Signed installers', 'docs/signing.md']]],
-  ['Contribute', [['Contributing', 'CONTRIBUTING.md'], ['Architecture', 'docs/guide/architecture.md'], ['Roadmap', 'ROADMAP.md'], ['Plugin API RFC', 'docs/rfcs/0001-plugin-api.md'], ['Translating', 'docs/translating.md'], ['Remote mode design', 'docs/remote-mode.md'], ['Community setup', 'docs/community-setup.md'], ['Releasing', 'RELEASING.md'], ['Security', 'SECURITY.md'], ['Code of conduct', 'CODE_OF_CONDUCT.md']]],
+  ['Contribute', [['Contributing', 'CONTRIBUTING.md'], ['Contributors', 'CONTRIBUTORS.md'], ['Architecture', 'docs/guide/architecture.md'], ['Roadmap', 'ROADMAP.md'], ['Plugin API RFC', 'docs/rfcs/0001-plugin-api.md'], ['Translating', 'docs/translating.md'], ['Remote mode design', 'docs/remote-mode.md'], ['Community setup', 'docs/community-setup.md'], ['Releasing', 'RELEASING.md'], ['Security', 'SECURITY.md'], ['Code of conduct', 'CODE_OF_CONDUCT.md']]],
 ];
 
 /** Repo path of a Markdown page → its path on the site. */

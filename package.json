@@ -7,6 +7,7 @@
   "type": "module",
   "workspaces": [
     "packages/core",
+    "packages/plugin-api",
     "packages/mcp",
     "packages/streamdeck"
   ],
@@ -14,12 +15,13 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "tsc -b packages/core && npm run build -w packages/mcp && npm run build -w packages/streamdeck",
+    "build": "tsc -b packages/core packages/plugin-api && npm run build -w packages/mcp && npm run build -w packages/streamdeck",
     "typecheck": "tsc -b",
     "test": "vitest run",
     "icons": "python3 scripts/make_icons.py",
     "fixtures": "python3 scripts/make_fixtures.py",
     "sample-library": "node scripts/sample-library.mjs",
+    "plugin": "node scripts/plugin.mjs",
     "docs:tools": "node scripts/gen-tool-docs.mjs",
     "version:bump": "node scripts/version.mjs",
     "version:check": "node scripts/version.mjs --check",

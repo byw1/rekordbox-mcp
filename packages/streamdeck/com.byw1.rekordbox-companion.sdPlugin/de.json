@@ -81,6 +81,10 @@
     "Name": "Claude fragen",
     "Tooltip": "Öffnet Claude mit deinem Lieblings-Prompt, ausgefüllt mit dem laufenden Track."
   },
+  "com.byw1.rekordbox-companion.plugin": {
+    "Name": "Plugin-Taste",
+    "Tooltip": "Eine Taste aus einem Community-Plugin, das du in Claude eingeschaltet hast. Welche, wählst du in den Einstellungen."
+  },
   "com.byw1.rekordbox-companion.dial-timeline": {
     "Name": "Set-Zeitleiste",
     "Tooltip": "Stream Deck +: dein ganzes Set als Energiebalken auf dem Touchstrip, mit Position und Mix-Zeitpunkt.",

@@ -65,4 +65,4 @@ The images save as PNG from the page Claude makes. Nothing is uploaded: you choo
 
 ## Got a recipe?
 
-Share it in [Discussions](https://github.com/byw1/rekordbox-mcp/discussions) or add it here in a pull request.
+Look through the [recipe gallery](gallery.md), or [share yours](https://github.com/byw1/rekordbox-mcp/issues/new?template=recipe.yml).

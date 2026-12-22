@@ -25,7 +25,7 @@ Where Rekordbox Companion is going, and what's already done. Every open item lin
 | 5 | Dev container / Codespaces, one click to start coding | ✅ [.devcontainer](.devcontainer/devcontainer.json) |
 | 6 | Sample-library generator, so nobody needs a real Rekordbox library | ✅ `npm run sample-library` |
 | 7 | Changelog and semantic-versioning releases | ✅ [CHANGELOG.md](CHANGELOG.md), [RELEASING.md](RELEASING.md) |
-| 8 | Plugin API for community tools and Stream Deck keys | 🚧 design: [RFC 0001](docs/rfcs/0001-plugin-api.md) · build: [#10](https://github.com/byw1/rekordbox-mcp/issues/10) |
+| 8 | Plugin API for community tools and Stream Deck keys | ✅ beta: [plugin guide](docs/guide/plugins.md), [RFC 0001](docs/rfcs/0001-plugin-api.md) · [#10](https://github.com/byw1/rekordbox-mcp/issues/10) |
 
 ## 2. Quality and trust
 
