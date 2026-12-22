@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const P = (p) => join(root, p);
 const files = {
-  json: ['package.json', 'packages/core/package.json', 'packages/mcp/package.json', 'packages/streamdeck/package.json', 'packages/mcp/manifest.json'],
+  json: ['package.json', 'packages/core/package.json', 'packages/plugin-api/package.json', 'packages/mcp/package.json', 'packages/streamdeck/package.json', 'packages/mcp/manifest.json'],
   sd: 'packages/streamdeck/com.byw1.rekordbox-companion.sdPlugin/manifest.json',
   server: 'packages/mcp/src/server.ts',
 };
@@ -27,13 +27,16 @@ const hasTag = (v) => spawnSync('git', ['rev-parse', '-q', '--verify', `refs/tag
 const current = JSON.parse(readFileSync(P('package.json'), 'utf8')).version;
 const arg = process.argv[2];
 
+// Our packages depend on each other at the exact version; npm looks for them online if they disagree.
+const SCOPE = '@rekordbox-companion/';
+const internalDeps = () =>
+  files.json.flatMap((f) => Object.entries(JSON.parse(readFileSync(P(f), 'utf8')).dependencies ?? {}).filter(([d]) => d.startsWith(SCOPE)).map(([d, v]) => [f, d, v]));
+
 function found() {
   const out = {};
   for (const f of files.json) out[f] = JSON.parse(readFileSync(P(f), 'utf8')).version;
   out[files.sd] = JSON.parse(readFileSync(P(files.sd), 'utf8')).Version.replace(/\.0$/, '');
-  for (const f of ['packages/mcp/package.json', 'packages/streamdeck/package.json']) {
-    out[`${f} (core dependency)`] = JSON.parse(readFileSync(P(f), 'utf8')).dependencies['@rekordbox-companion/core'];
-  }
+  for (const [f, dep, v] of internalDeps()) out[`${f} (${dep})`] = v;
   out[files.server] = /const VERSION = '([^']+)'/.exec(readFileSync(P(files.server), 'utf8'))?.[1];
   return out;
 }
@@ -69,9 +72,7 @@ const setField = (f, field, value) => {
   writeFileSync(P(f), text.replace(re, `$1"${value}"`));
 };
 for (const f of files.json) setField(f, 'version', next);
-// The apps depend on core at its exact version; npm looks for it online if they disagree.
-const CORE = '@rekordbox-companion/core';
-for (const f of ['packages/mcp/package.json', 'packages/streamdeck/package.json']) setField(f, CORE, next);
+for (const [f, dep] of internalDeps()) setField(f, dep, next);
 setField(files.sd, 'Version', `${next}.0`);
 writeFileSync(P(files.server), readFileSync(P(files.server), 'utf8').replace(/const VERSION = '[^']+'/, `const VERSION = '${next}'`));
 
@@ -81,7 +82,7 @@ try {
     d.version = next;
     for (const [k, v] of Object.entries(d.packages ?? {})) if (k === '' || k.startsWith('packages/')) {
       v.version = next;
-      if (v.dependencies?.[CORE]) v.dependencies[CORE] = next;
+      for (const d of Object.keys(v.dependencies ?? {})) if (d.startsWith(SCOPE)) v.dependencies[d] = next;
     }
   });
 } catch {}

@@ -25,7 +25,7 @@ Free and open source. Works with Rekordbox 6 and 7 on Mac and Windows.</p>
 
 > **"Find my duplicates and merge them, keeping the copy with my cues."**
 
-There are [many more recipes](docs/guide/recipes.md), grouped by the moment you're in.
+There are [many more recipes](docs/guide/recipes.md), grouped by the moment you're in, and a [gallery](docs/guide/gallery.md) for sharing yours.
 
 ## What it can do
 
@@ -40,6 +40,7 @@ There are [many more recipes](docs/guide/recipes.md), grouped by the moment you'
 | **Tidy up** *(beta)* | Playlists, folders, ratings, genres, My Tags, cues and duplicates, with preview and undo |
 | **USB export** *(beta)* | Writes a stick in the format CDJs read |
 | **Stream Deck** | 11 keys and 4 dials: next track, time left, key wheel, mix picks. They follow along as you play |
+| **Plugins** *(beta)* | [Add your own](docs/guide/plugins.md) tools, crates, set shapes and Stream Deck keys |
 
 Playing tonight? Say *"booth mode"* for big buttons, a dark screen and one-line answers.
 

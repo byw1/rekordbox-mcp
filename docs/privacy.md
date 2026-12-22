@@ -17,6 +17,8 @@ Rekordbox Companion runs entirely on your computer.
   information about you or your library. Turn it off with **Check for updates** in the Claude extension settings or any
   Stream Deck key's settings. When you ask Claude to import a Spotify, Beatport or SoundCloud playlist link, it
   downloads that one public page (no account or key, nothing about your library is sent); matching happens on your computer. It never downloads or installs anything by itself.
+- **Plugins.** [Community plugins](guide/plugins.md) are off until you turn one on. A plugin is someone else's code and could
+  use the network or your files, so only turn on ones you trust.
 - **No tracking by default.** There are no accounts, and anonymous usage statistics are **off** unless you turn them on (see below).
 - **Claude.** The answers to your questions (track names, BPM, keys and so on) are shared with Claude as part of your
   conversation, under Anthropic's privacy policy. Nothing else from your library is sent.

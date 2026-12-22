@@ -14,7 +14,7 @@
  */
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -167,7 +167,7 @@ createRequire(join(home, 'server', 'x.cjs'))('./${entry()}');
   const files = {};
   const add = (rel) => (files[rel] = new Uint8Array(readFileSync(join(dir, rel))));
   [`${NAME}.exe`, 'LICENSE', 'THIRD_PARTY_NOTICES.md'].forEach(add);
-  for (const f of ['index.mjs', 'cli.mjs', 'engine-worker.mjs', 'panel.html', 'sqlite3.wasm']) if (existsSync(join(dir, 'server', f))) add(`server/${f}`);
+  for (const f of readdirSync(join(dir, 'server'))) add(`server/${f}`);
   writeFileSync(join(out, WIN_ZIP), zipSync(files, { level: 9 }));
   console.log(`out/${WIN_ZIP}`);
 }

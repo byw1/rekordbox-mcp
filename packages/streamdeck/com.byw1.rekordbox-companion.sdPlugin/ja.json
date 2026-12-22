@@ -81,6 +81,10 @@
     "Name": "Claudeに質問",
     "Tooltip": "お気に入りのプロンプトに今の曲を差し込んで Claude を開きます。"
   },
+  "com.byw1.rekordbox-companion.plugin": {
+    "Name": "プラグインキー",
+    "Tooltip": "Claude でオンにしたコミュニティ製プラグインのキー。設定でどれを使うか選びます。"
+  },
   "com.byw1.rekordbox-companion.dial-timeline": {
     "Name": "セットのタイムライン",
     "Tooltip": "Stream Deck +：セット全体をエネルギーのバーでタッチストリップに表示し、現在位置とミックスのタイミングを示します。",

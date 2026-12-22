@@ -15,6 +15,7 @@ Install `com.byw1.rekordbox-companion.streamDeckPlugin`, then drag keys from the
 | **Set Picker** | Sets you saved from Claude | Next set | Load it |
 | **Track Clock** | Time left on the track on air; amber when a mix is coming up, flashing red when it's due | Refresh | Re-sync ("I just started this track") |
 | **Ask Claude** | One press opens Claude with your favourite prompt, filled in with what you're playing | Ask | |
+| **Plugin Key** | A key from a [community plugin](plugins.md) you turned on | Up to the plugin | Up to the plugin |
 
 | Dial (Stream Deck +) | Turn | Push | Touch |
 |---|---|---|---|

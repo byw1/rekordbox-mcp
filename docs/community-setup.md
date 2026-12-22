@@ -35,6 +35,7 @@ The files they rely on (discussion templates) are already in the repo. About 10 
 | `area: docs` | `#0e8a16` | Docs and website |
 | `windows` | `#0078d4` | Windows-only issues |
 | `i18n` | `#c5def5` | Translations |
+| `recipe` | `#e99695` | Recipes shared through the form |
 | `idea` | `#fbca04` | Used by the Ideas discussion form |
 
 ## 3. Repo page polish (3 min)

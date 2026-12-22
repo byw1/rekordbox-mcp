@@ -118,6 +118,7 @@ const TOOL_ARGS = {
   build_set: { durationMin: 30, save: false },
   edit_library: { changes: [{ op: 'setRating', trackIds: ['1'], rating: 4 }] }, // preview only, writes nothing
   usage_stats: { action: 'status' },
+  set_plugin: { id: 'not-installed', on: false },
   gig_prep: { trackIds: ['1', '2', '3'] },
   repair_library: { action: 'check' },
   usb_library: {},
