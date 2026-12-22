@@ -4,6 +4,7 @@
  */
 import { promises as fsp } from 'node:fs';
 import { join } from 'node:path';
+import { DEMO_NOTE, isDemoLibrary } from './demo.js';
 import { RekordboxLibrary, type LibraryStats } from './library.js';
 import { companionDir, locateLibrary, type LibraryLocation } from './locate.js';
 import { explainError, explainMissingLibrary, hostEnv, installedRekordbox, type FriendlyProblem, type HostEnv } from './problems.js';
@@ -61,7 +62,8 @@ export async function diagnoseSetup(opts: DiagnoseOptions = {}): Promise<SetupRe
   }
   if (location) {
     const how = location.source === 'override' ? 'from your settings' : location.source === 'options.json' ? 'from Rekordbox settings' : 'default location';
-    add('found', 'Library found', 'ok', `${location.dbPath} (${how})`);
+    if (isDemoLibrary(location.dbPath)) add('found', 'Demo library', 'ok', DEMO_NOTE);
+    else add('found', 'Library found', 'ok', `${location.dbPath} (${how})`);
   } else {
     add('found', 'Library found', 'fail', problem!.title);
   }

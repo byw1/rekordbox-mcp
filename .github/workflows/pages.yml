@@ -1,13 +1,14 @@
 name: Website
 
 # Publishes the website to GitHub Pages: docs/index.html (the download page)
-# plus the guides and project docs rendered by scripts/build-docs.mjs.
+# plus the guides and project docs rendered by scripts/build-docs.mjs, and the
+# live demo at /try/ (web/try, bundled from the real server and panel).
 # Turn it on once: Settings → Pages → Source: "GitHub Actions", then set the
 # repository variable PAGES_ENABLED=true (Settings → Secrets and variables → Actions → Variables).
 on:
   push:
     branches: [main]
-    paths: ['docs/**', '*.md', 'scripts/build-docs.mjs', '.github/workflows/pages.yml']
+    paths: ['docs/**', '*.md', 'scripts/build-docs.mjs', 'web/**', 'packages/core/src/**', 'packages/mcp/src/**', 'packages/mcp/ui/**', 'package-lock.json', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
