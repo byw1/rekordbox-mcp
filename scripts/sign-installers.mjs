@@ -4,7 +4,7 @@
  *
  *   node scripts/sign-installers.mjs sign       sign out/Rekordbox-Companion.mcpb (if a certificate is configured)
  *   node scripts/sign-installers.mjs verify     check the signature and print who signed it
- *   node scripts/sign-installers.mjs checksums  write out/SHA256SUMS.txt for every installer
+ *   node scripts/sign-installers.mjs checksums  write out/SHA256SUMS.txt for every download
  *   node scripts/sign-installers.mjs selftest   sign with a throwaway certificate and verify (CI, every PR)
  *
  * The Claude extension (.mcpb) carries an MCPB signature: a detached PKCS#7 /
@@ -140,7 +140,7 @@ export function verify(file = MCPB, { trusted = false, caFile } = {}) {
 }
 
 export function checksums(dir = OUT) {
-  const files = readdirSync(dir).filter((f) => /\.(mcpb|streamDeckPlugin)$/.test(f)).sort();
+  const files = readdirSync(dir).filter((f) => /\.(mcpb|streamDeckPlugin|tgz|zip)$/.test(f)).sort();
   const lines = files.map((f) => `${createHash('sha256').update(readFileSync(join(dir, f))).digest('hex')}  ${f}`);
   writeFileSync(join(dir, 'SHA256SUMS.txt'), lines.join('\n') + '\n');
   console.log(lines.join('\n'));
@@ -192,7 +192,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   } else if (cmd === 'verify') {
     const r = verify(process.argv[3] ?? MCPB, { trusted: process.argv.includes('--trusted') });
     console.log(r.signed ? r.details : 'not signed');
-  } else if (cmd === 'checksums') checksums();
+  } else if (cmd === 'checksums') checksums(process.argv[3]);
   else if (cmd === 'selftest') await selftest();
   else {
     console.error('usage: sign-installers.mjs sign | verify [file] [--trusted] | checksums | selftest');

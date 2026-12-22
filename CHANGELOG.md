@@ -8,6 +8,12 @@ Add a line under **Unreleased** in every user-facing PR. `npm run version:bump` 
 
 ### Added
 - Convert, repair and enrich: `import_dj_library` brings playlists, cues, loops and ratings from Serato, Traktor and Engine DJ, and `export_dj_library` takes Rekordbox playlists to them; `rescue_missing_files` finds moved or renamed files and relinks them, keeping playlists, cues and grids; `suggest_cues` proposes cues at the intro, breakdown, drop and outro from Rekordbox's phrase analysis; `look_up_tags` fills missing years, labels and genres from MusicBrainz, off until you allow it because it sends artist and title to musicbrainz.org. `edit_library` can now set years and labels. Every library change is previewed, backed up and undoable. See the [guide](docs/guide/convert-and-repair.md).
+
+## [0.4.0] - 2026-12-22
+
+### Added
+- Install it your way: an npm package (`rekordbox-companion`), a Homebrew formula, a Windows package for winget, a Claude Code plugin and an MCP Registry entry, all built and published by the release workflow after every test passes ([docs/publishing.md](docs/publishing.md)).
+- A shorter README with one animation, and corrected safety wording on the website: editing is in beta, and every change is previewed, backed up and undoable.
 - Plugins (beta): add your own Claude tools, prompts, smart crates, set shapes, exports and Stream Deck keys from a folder with two files. Plugins are off until you turn them on (`plugins`, `set_plugin`), are switched off again if their files change, and can only suggest library changes. `npm run plugin -- new` and `check` help you write one; guide in docs/guide/plugins.md ([#10](https://github.com/byw1/rekordbox-mcp/issues/10)).
 - Community: recipe gallery with a share form, CONTRIBUTORS.md, SUPPORT.md and quick replies for maintainers.
 - Streaming imports, USB export and set history: `import_playlist` reads public Spotify, Beatport and SoundCloud playlists (or pasted lists and CSVs), matches them to the library and lists what's missing with store links; `export_to_usb` writes CDJ-ready sticks (audio, analysis and a new export.pdb writer), planned first and never overwriting a Rekordbox-made stick without a backup; `set_history` shows how sets evolved month by month. The USB reader now reads row counts the way Rekordbox packs them, fixing pages with more than 255 rows.
@@ -36,5 +42,6 @@ Add a line under **Unreleased** in every user-facing PR. `npm run version:bump` 
 ### Added
 - First version: read-only core that decrypts Rekordbox 6/7 libraries in memory (pure JS SQLCipher + SQLite WebAssembly), the Claude desktop extension with an in-chat panel, and the Stream Deck plugin ([#1](https://github.com/byw1/rekordbox-mcp/pull/1)).
 
-[Unreleased]: https://github.com/byw1/rekordbox-mcp/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/byw1/rekordbox-mcp/commits/v0.1.0
+[Unreleased]: https://github.com/byw1/rekordbox-mcp/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/byw1/rekordbox-mcp/releases/tag/v0.4.0
+[0.1.0]: https://github.com/byw1/rekordbox-mcp/pull/1
