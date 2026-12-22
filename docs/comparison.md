@@ -10,7 +10,7 @@ Checked on 22 December 2026 from each project's own pages. Projects change, so f
 |---|---|---|---|---|---|
 | What it is | Claude extension and Stream Deck plugin | MCP server and command line | MCP server | MCP server | Desktop app for DJ libraries, no AI chat mentioned |
 | Price | Free, MIT | Free, MIT | Free, MIT | Free, MIT | Free to convert a library; [paid plans](https://www.lexicondj.com/pricing) to edit |
-| Computers | Mac and Windows | Apple Silicon Macs | Not stated | Finds the library on Mac, Windows and Linux | Mac, Windows and Linux |
+| Computers | Mac and Windows; Linux for [copied libraries and USB sticks](guide/linux.md) | Apple Silicon Macs | Not stated | Finds the library on Mac, Windows and Linux | Mac, Windows and Linux |
 | Rekordbox | 6 and 7 | 7 | 6 and 7 | 6 and 7 | 5, 6 and 7, plus Serato, Traktor, VirtualDJ, Engine DJ and djay |
 | Install | Double-click a file | Homebrew, then a setup command | Python and uv | Node.js build, then a config edit | Normal app installer |
 | How changes reach Rekordbox | Written to the library after a preview, with a backup and undo (**beta**) | You import an XML file; the server never writes to the library | Written to the library, with automatic backups | Written to an XML library, with backups and rollback | Syncs to each DJ app |

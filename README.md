@@ -36,7 +36,7 @@ There are [many more recipes](docs/guide/recipes.md), grouped by the moment you'
 | **Plan sets** | Follows an energy curve, stays in key and in tempo, and learns from mixes you've played before |
 | **Mix advice** | Where to mix out, where to cue, how many bars to blend, and why two tracks work together |
 | **Gig prep** | Checks files, analysis, cues and your USB stick, then writes a printable set sheet |
-| **Look back** | What you played, how your sets have changed, and favourites you've forgotten |
+| **Look back** | What you played, how your sets have changed, and favourites you've forgotten. *"Make my DJ Wrapped"* turns a year into images to post |
 | **Import** | Matches Spotify, Beatport and SoundCloud playlists to your library and lists what's missing |
 | **Tidy up** *(beta)* | Playlists, folders, ratings, genres, My Tags, cues and duplicates, with preview and undo |
 | **Convert and repair** *(beta)* | [Moves playlists and cues](docs/guide/convert-and-repair.md) to and from Serato, Traktor and Engine DJ, relinks missing files, suggests cues, fills empty tags |

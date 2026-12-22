@@ -121,7 +121,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest, ubuntu-latest]
+        # Intel Macs: GitHub's free Apple Silicon machines are often all busy, and
+        # a job that gets none fails. apple-silicon.yml covers those separately.
+        os: [macos-15-intel, windows-latest, ubuntu-latest]
         server-node: [18, 22]
     runs-on: ${{ matrix.os }}
     steps:
@@ -163,7 +165,7 @@ jobs:
     needs: build
     strategy:
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [macos-15-intel, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
