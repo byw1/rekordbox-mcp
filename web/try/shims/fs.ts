@@ -54,7 +54,7 @@ export function writeFileSync(path: unknown, data: Data): void {
   put(key(path), toBuffer(data));
 }
 
-function mkdirSync(path: unknown, opts?: { recursive?: boolean }): void {
+export function mkdirSync(path: unknown, opts?: { recursive?: boolean }): void {
   const p = key(path);
   if (files.has(p) || (dirs.has(p) && !opts?.recursive)) throw fail('EEXIST', 'mkdir', p);
   const parent = dirname(p);
@@ -101,7 +101,7 @@ export function statSync(path: unknown) {
   return { size: f?.data.length ?? 0, mtimeMs, mtime: new Date(mtimeMs), ino: f?.ino ?? 0, isFile: () => !!f, isDirectory: () => !f };
 }
 
-function rmSync(path: unknown, opts?: { recursive?: boolean; force?: boolean }): void {
+export function rmSync(path: unknown, opts?: { recursive?: boolean; force?: boolean }): void {
   const p = key(path);
   if (files.delete(p)) return;
   if (!dirs.has(p)) {
@@ -114,7 +114,7 @@ function rmSync(path: unknown, opts?: { recursive?: boolean; force?: boolean }):
   for (const d of [...dirs]) if (d === p || d.startsWith(base)) dirs.delete(d);
 }
 
-function renameSync(from: unknown, to: unknown): void {
+export function renameSync(from: unknown, to: unknown): void {
   const a = key(from);
   const b = key(to);
   if (!dirs.has(dirname(b))) throw fail('ENOENT', 'rename', b);
@@ -178,4 +178,4 @@ export const promises = {
 };
 
 export const { access, copyFile, mkdir, open, readFile, readdir, rename, rm, stat, statfs, unlink, writeFile } = promises;
-export default { existsSync, promises, readFileSync, readdirSync, statSync, writeFileSync };
+export default { existsSync, mkdirSync, promises, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync };

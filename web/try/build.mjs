@@ -38,7 +38,11 @@ export const browserShims = {
       return { errors: [{ text: `The live demo has no stand-in for ${path}. Add one in web/try/shims/.` }] };
     });
     b.onResolve({ filter: /^\.\/sqlcipher\.js$/ }, () => ({ path: shim('sqlcipher.ts') }));
-    b.onResolve({ filter: /^@rekordbox-companion\/core$/ }, () => ({ path: join(root, 'packages/core/src/index.ts') }));
+    // Workspace packages from source: '@rekordbox-companion/core' or '@rekordbox-companion/plugin-api/host'.
+    b.onResolve({ filter: /^@rekordbox-companion\// }, ({ path }) => {
+      const [, pkg, file = 'index'] = path.split('/');
+      return { path: join(root, 'packages', pkg, 'src', `${file}.ts`) };
+    });
   },
 };
 

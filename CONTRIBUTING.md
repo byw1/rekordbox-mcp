@@ -18,6 +18,8 @@ Thanks for helping! This project gives DJs a fast, safe way to talk to their Rek
 - **Pick a starter issue.** Issues labelled [`good first issue`](https://github.com/byw1/rekordbox-mcp/labels/good%20first%20issue) are small, well-described and come with pointers to the right files.
 - **Pick something from the [roadmap](ROADMAP.md).** Comment on the linked issue first so nobody duplicates work.
 - **Improve the docs.** If something confused you, it will confuse the next person too.
+- **Write a plugin.** Add your own Claude tools, crates, set shapes, exports or Stream Deck keys without touching the core: [plugin guide](docs/guide/plugins.md).
+- **Share a recipe.** A prompt that works for you belongs in the [gallery](docs/guide/gallery.md). There's a [form](https://github.com/byw1/rekordbox-mcp/issues/new?template=recipe.yml); no Git needed.
 - **Share DJ knowledge.** Ideas for better transition scoring, energy estimation or set shapes are as valuable as code. Open a [feature request](https://github.com/byw1/rekordbox-mcp/issues/new?template=feature_request.yml) or start a Discussion.
 
 ## Set up in two minutes
@@ -63,8 +65,10 @@ packages/core        Library reader and DJ brain (no UI, no MCP). Everything els
   src/editor.ts      Preview → backup → write → verify → undo
   src/rbxml.ts       Rekordbox XML export/import
   src/sample.ts      Sample library generator
+packages/plugin-api  Community plugins: types, loader, permissions
 packages/mcp         Claude desktop extension (.mcpb): tools, prompts, in-chat panel (ui/)
 packages/streamdeck  Stream Deck plugin: keys, dials, settings panel
+examples/plugins/    Example plugins to copy
 docs/                Website, guides and reference (published to GitHub Pages)
 web/try              The website's live demo: the real server and panel in a browser tab (npm run check:try)
 scripts/             Fixtures, sample library, icons, docs generation, versioning
@@ -109,6 +113,10 @@ Types: `feat`, `fix`, `perf`, `docs`, `test`, `refactor`, `build`, `ci`, `chore`
 - Screenshots or a short GIF for anything visual (panels, keys, website).
 - CI runs typecheck, build and tests on Linux, macOS and Windows, then installs the packed installers on each OS and drives every tool, key and dial (`npm run e2e:installers`). It must be green.
 - A maintainer will review, usually within a few days. Small follow-up commits are fine; we squash on merge.
+
+## Credit
+
+Everyone who helps goes in [CONTRIBUTORS.md](CONTRIBUTORS.md), whether they wrote code, tested on their decks, translated or reported a bug. Add yourself in your pull request.
 
 ## Ground rules for library safety
 

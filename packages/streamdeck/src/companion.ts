@@ -5,6 +5,7 @@
  */
 import { watch, type FSWatcher } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
+import { PluginHost, type KeyContext, type LoadedPlugin, type PluginKey } from '@rekordbox-companion/plugin-api/host';
 import { companionDir, effectiveLibraryPath, explainError, harmonicMove, parseKey, RekordboxLibrary, SharedStore, type PublicTrack, type SavedSet, type SetTrack, type Suggestion, toPublic, type UpdateInfo } from '@rekordbox-companion/core';
 import { ASK_PRESETS } from './ask.js';
 import { k } from './i18n.js';
@@ -188,11 +189,14 @@ export class Companion {
   private clockTimer: NodeJS.Timeout | null = null;
   private lastPhase: ClockPhase = 'unknown';
   private lastSetPos = '';
+  readonly plugins: PluginHost;
+  private pluginStamp: string | null = null;
   private eventListeners = new Set<(e: CompanionEvent) => void>();
 
 
   constructor(private log: Logger, store?: SharedStore, private pollMs = 3000) {
     this.store = store ?? new SharedStore();
+    this.plugins = new PluginHost({ dir: this.store.dir, log: (m) => this.log.info(m) });
   }
 
   onChange(fn: () => void): () => void {
@@ -397,6 +401,7 @@ export class Companion {
 
   private async doTick(): Promise<void> {
     try {
+      await this.refreshPlugins();
       await this.ensureLibrary();
       const [a, sets] = await Promise.all([this.store.getActive(), this.store.listSets()]);
       this.sets = sets;
@@ -445,6 +450,37 @@ export class Companion {
     await this.store.setActive(a.id, j);
     this.active = { ...a, position: j };
     this.log.info(`Auto-follow: set moved to ${j + 1}/${a.tracks.length}`);
+  }
+
+  // ── Community plugins ─────────────────────────────────────────────────────
+
+  /** Loads plugins at first use and again when one is turned on or off (in Claude). */
+  private async refreshPlugins(): Promise<void> {
+    const stamp = this.plugins.stamp();
+    if (stamp === this.pluginStamp) return;
+    this.pluginStamp = stamp;
+    await this.plugins.load();
+  }
+
+  pluginKeys(): Array<{ id: string; name: string }> {
+    return [...this.plugins.loaded.values()].flatMap((p) => p.def.keys.map((key) => ({ id: `${p.manifest.id}/${key.id}`, name: `${p.manifest.name}: ${key.name}` })));
+  }
+
+  pluginKey(id: string | undefined): { plugin: LoadedPlugin; key: PluginKey } | null {
+    const [pluginId, keyId] = (id ?? '').split('/');
+    const plugin = this.plugins.loaded.get(pluginId ?? '');
+    const key = plugin?.def.keys.find((x) => x.id === keyId);
+    return plugin && key ? { plugin, key } : null;
+  }
+
+  /** What a plugin key sees; null until the library is loaded. */
+  pluginContext(plugin: LoadedPlugin): KeyContext | null {
+    if (!this.lib) return null;
+    return {
+      ...this.plugins.context(plugin, this.lib),
+      nowPlaying: this.lastPlayed ? structuredClone(this.lastPlayed) : null,
+      activeSet: this.active ? { name: this.active.name, position: this.active.position + 1, total: this.active.tracks.length } : null,
+    };
   }
 
   async stepSet(delta: number): Promise<boolean> {
@@ -504,6 +540,7 @@ export class Companion {
       playlists: this.playlists(),
       mixModes: MIX_MODES.map((m) => ({ id: m.id, label: m.label, short: m.short })),
       presets: ASK_PRESETS,
+      pluginKeys: this.pluginKeys(),
     };
   }
 }

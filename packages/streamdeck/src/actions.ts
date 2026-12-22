@@ -18,6 +18,7 @@ import streamDeck, {
   type WillDisappearEvent,
 } from '@elgato/streamdeck';
 import { estimateEnergy, type PublicTrack, type SetTrack } from '@rekordbox-companion/core';
+import type { PluginKeyFace } from '@rekordbox-companion/plugin-api/host';
 import { ASK_PRESETS, askUrl, fillPrompt, type AskTarget } from './ask.js';
 import { k, type KeyMsg } from './i18n.js';
 import { clock, Companion, mixModeLabel, nextMixMode, pickMix, type GlobalSettings, type MixMode } from './companion.js';
@@ -36,6 +37,8 @@ export type ActionSettings = {
   prompt?: string;
   label?: string;
   target?: AskTarget;
+  /** Plugin key: "<plugin id>/<key id>" */
+  pluginKey?: string;
 };
 
 type GlobalMessage = { type?: string; path?: string; autoFollow?: boolean; updateCheck?: boolean; historyLagSec?: number; warnSec?: number; dueSec?: number; flash?: boolean };
@@ -499,6 +502,66 @@ export class AskClaudeAction extends CompanionAction {
   }
 }
 
+/** A key drawn by a community plugin the DJ turned on. Pick which one in the settings. */
+export class PluginKeyAction extends CompanionAction {
+  override readonly manifestId = `${P}.plugin`;
+  protected override live = true;
+  private lastError = '';
+
+  override face(i: Instance): KeyFace {
+    if (!i.settings.pluginKey) return { label: k('plugin'), title: k('pluginPick'), muted: true };
+    const found = this.c.pluginKey(i.settings.pluginKey);
+    if (!found) return { label: k('plugin'), title: k('pluginOff'), muted: true };
+    const ctx = this.c.pluginContext(found.plugin);
+    if (!ctx) return this.noLibrary(found.key.name);
+    try {
+      return safeFace(found.key.face(ctx));
+    } catch (e) {
+      const message = `key ${found.key.id}: ${(e as Error).message}`;
+      if (message !== this.lastError) ctx.log.warn(message); // faces redraw twice a second
+      this.lastError = message;
+      return { label: found.key.name, title: k('pluginError'), muted: true };
+    }
+  }
+
+  private async run(i: Instance, what: 'onTap' | 'onHold'): Promise<boolean> {
+    const found = this.c.pluginKey(i.settings.pluginKey);
+    const ctx = found && this.c.pluginContext(found.plugin);
+    if (!found || !ctx) return false;
+    try {
+      const handler = found.key[what] ?? found.key.onTap;
+      return (await handler?.call(found.key, ctx)) !== false;
+    } catch (e) {
+      ctx.log.warn(`key ${found.key.id}: ${(e as Error).message}`);
+      return false;
+    }
+  }
+
+  override press(i: Instance) {
+    return this.run(i, 'onTap');
+  }
+
+  override hold(i: Instance) {
+    return this.run(i, 'onHold');
+  }
+}
+
+/** Keeps only what a key can draw, whatever the plugin returned. */
+function safeFace(f: PluginKeyFace): KeyFace {
+  const text = (v: unknown): string | undefined => (v === undefined || v === null ? undefined : String(v).slice(0, 80));
+  return {
+    label: text(f.label) ?? '',
+    big: text(f.big),
+    title: text(f.title),
+    sub: text(f.sub),
+    badge: text(f.badge),
+    camelot: f.camelot && /^\d{1,2}[AB]$/.test(f.camelot) ? f.camelot : null,
+    progress: Number.isFinite(f.progress) ? Math.min(1, Math.max(0, f.progress!)) : undefined,
+    muted: f.muted === true,
+    accent: f.accent && /^#[0-9a-f]{3,8}$/i.test(f.accent) ? f.accent : undefined,
+  };
+}
+
 // ── Dials (Stream Deck +) ───────────────────────────────────────────────────
 
 abstract class DialBase extends CompanionAction {
@@ -717,7 +780,7 @@ export class TimelineDialAction extends DialBase {
 }
 
 export function registerAll(c: Companion): void {
-  for (const A of [LastPlayedAction, NextUpAction, StepBackAction, SetProgressAction, MixPickAction, KeyWheelAction, SetTimerAction, SessionStatsAction, SetPickerAction, TrackClockAction, AskClaudeAction, MixDialAction, SetDialAction, BpmDialAction, TimelineDialAction]) {
+  for (const A of [LastPlayedAction, NextUpAction, StepBackAction, SetProgressAction, MixPickAction, KeyWheelAction, SetTimerAction, SessionStatsAction, SetPickerAction, TrackClockAction, AskClaudeAction, PluginKeyAction, MixDialAction, SetDialAction, BpmDialAction, TimelineDialAction]) {
     streamDeck.actions.registerAction(new A(c));
   }
 }

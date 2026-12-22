@@ -5,6 +5,7 @@
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { join } from 'node:path';
 import { checkForUpdate, companionDir, demoRequested, demoStateDir, demoStateFor, effectiveLibraryPath, ensureDemoLibrary, ErrorLog, isDemoLibrary, LibraryEditor, RekordboxLibrary, SharedStore, Telemetry } from '@rekordbox-companion/core';
+import { PluginHost } from '@rekordbox-companion/plugin-api/host';
 import { createServer, defaultPanelLoader, VERSION } from './server.js';
 
 const log = (msg: string): void => {
@@ -88,6 +89,10 @@ const checkUpdate = updatesOn ? () => checkForUpdate({ current: VERSION }) : und
 
 const panelUrl = new URL('./panel.html', import.meta.url);
 
+// Community plugins the DJ turned on (none by default). A broken one is skipped.
+const plugins = new PluginHost({ dir: store.dir, log });
+await plugins.load();
+
 /** Called after the DJ picks another library: the next question opens it. */
 async function switchLibrary(): Promise<void> {
   libraryPromise = null;
@@ -107,6 +112,7 @@ serveStdio(
       errors,
       checkUpdate,
       switchLibrary,
+      plugins,
       loadPanel: () => defaultPanelLoader(panelUrl),
       log,
     }),
