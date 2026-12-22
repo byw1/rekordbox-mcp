@@ -6,7 +6,7 @@ One version tag publishes everywhere it can. The release jobs at the end of [`ci
 |---|---|---|
 | GitHub release | The download buttons | Yes |
 | [MCP Registry](https://registry.modelcontextprotocol.io/) | Apps and directories that read the registry | Yes. GitHub proves who we are, so there is no account or token |
-| Homebrew | `brew tap byw1/rekordbox-mcp https://github.com/byw1/rekordbox-mcp`, then `brew install byw1/rekordbox-mcp/rekordbox-companion` | Yes. The formula is in `Formula/`, committed after it installs and passes its test on a Mac |
+| Homebrew | `brew tap byw1/rekordbox-mcp https://github.com/byw1/rekordbox-mcp`, then `brew install byw1/rekordbox-mcp/rekordbox-companion` | Yes. The formula is in `Formula/`, committed after it installs and passes its test in Homebrew |
 | Claude Code | `/plugin install rekordbox-companion --marketplace byw1/rekordbox-mcp` | Yes, from the `claude-plugin` branch |
 | npm | `npx -y rekordbox-companion` | After the [one-time setup](#npm-once-about-5-minutes) |
 | winget | `winget install byw1.RekordboxCompanion` | No. [One pull request](#winget-each-release-you-want-there) per version |
