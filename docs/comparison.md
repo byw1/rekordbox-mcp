@@ -10,13 +10,13 @@ Checked on 22 December 2026 from each project's own pages. Projects change, so f
 |---|---|---|---|---|---|
 | What it is | Claude extension and Stream Deck plugin | MCP server and command line | MCP server | MCP server | Desktop app for DJ libraries, no AI chat mentioned |
 | Price | Free, MIT | Free, MIT | Free, MIT | Free, MIT | Free to convert a library; [paid plans](https://www.lexicondj.com/pricing) to edit |
-| Computers | Mac and Windows | Apple Silicon Macs | Not stated | Finds the library on Mac, Windows and Linux | Mac, Windows and Linux |
+| Computers | Mac and Windows; Linux for [copied libraries and USB sticks](guide/linux.md) | Apple Silicon Macs | Not stated | Finds the library on Mac, Windows and Linux | Mac, Windows and Linux |
 | Rekordbox | 6 and 7 | 7 | 6 and 7 | 6 and 7 | 5, 6 and 7, plus Serato, Traktor, VirtualDJ, Engine DJ and djay |
 | Install | Double-click a file | Homebrew, then a setup command | Python and uv | Node.js build, then a config edit | Normal app installer |
 | How changes reach Rekordbox | Written to the library after a preview, with a backup and undo (**beta**) | You import an XML file; the server never writes to the library | Written to the library, with automatic backups | Written to an XML library, with backups and rollback | Syncs to each DJ app |
 | Can be locked to read-only | Yes, one switch | The library is always read-only | Not stated | Not stated | Not stated |
 | Analyses the audio itself | No, uses Rekordbox's analysis | **Yes**, tempo, key, structure and more | No, uses Rekordbox's | Not stated | Generates cue points (Ultimate plan) |
-| Fills in missing tags from the web | No | **Yes**, Discogs, MusicBrainz and Bandcamp | Not stated | No, it says it uses no outside services | **Yes** (Ultimate plan) |
+| Fills in missing tags from the web | Yes, year, label and genre from MusicBrainz, off until you allow it (**beta**) | **Yes**, Discogs, MusicBrainz and Bandcamp | Not stated | No, it says it uses no outside services | **Yes** (Ultimate plan) |
 | Adds new music to the collection | No, use Rekordbox | Prepares tags and artwork before import | **Yes** | Not stated | **Yes**, watch folder (Ultimate plan) |
 | Writes a USB stick for CDJs | Yes (**beta**, not yet confirmed on a CDJ) | Not stated | Not stated | Not stated | Converts Pioneer USB |
 
@@ -26,15 +26,15 @@ Checked on 22 December 2026 from each project's own pages. Projects change, so f
 
 - **It's new.** Library editing, cue editing and USB export are beta. They pass our automated tests, but nobody has confirmed them yet in the real Rekordbox app or on real players. See the [open results](hardware-tests.md).
 - **It doesn't listen to your music.** Energy, similar tracks and mix points come from Rekordbox's analysis, your tags and your play history. If Rekordbox got a beat grid wrong, so will we (though `check_analysis` tries to spot it).
-- **It works with Rekordbox only.** For a library shared across several DJ apps, Lexicon does far more.
+- **It is built around Rekordbox.** It can [convert playlists and cues](guide/convert-and-repair.md) to and from Serato, Traktor and Engine DJ (**beta**), but it doesn't keep several DJ apps in sync. Lexicon does.
 - **It needs Claude or another MCP app** for the chat features, so what you ask, and the track details in the answers, go to that AI company.
 - **It relies on an unofficial format.** Like the other tools that open the library directly, it can break when Rekordbox changes. [Compatibility](compatibility.md) shows which versions have been checked.
 
 ## When to pick something else
 
-- **You want real audio analysis or tag enrichment and have an Apple Silicon Mac:** try reklawdbox.
+- **You want real audio analysis or deeper tag enrichment and have an Apple Silicon Mac:** try reklawdbox.
 - **You never want any tool to write to your library:** reklawdbox works that way by design. Here, turn on Read-only mode for the same result.
-- **You use several DJ apps, or want an app with support and cloud backup:** try Lexicon.
+- **You use several DJ apps side by side, or want an app with support and cloud backup:** try Lexicon.
 - **You write Python and want to build your own tool:** use [pyrekordbox](https://github.com/dylanljones/pyrekordbox). We learned the file formats from it.
 - **You only need playlists, cues and USB export:** Rekordbox does those itself, and its own USB export is the safest choice for a gig.
 
