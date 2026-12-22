@@ -608,7 +608,7 @@ Ranks tracks that mix well after a given track: harmonic key move, tempo (half/d
 
 **Choose library**
 
-Lists every Rekordbox library this computer can see (the main one, libraries on external drives, and exported USB/SD sticks) and switches between them. Without "use", shows the list. With "use" (an id from the list, "demo" for a made-up library to try things on without Rekordbox, or "auto" to go back to finding it automatically), opens that library for every later question. USB sticks can be browsed with usb_library but not opened as the main library.
+Lists every Rekordbox library this computer can see (the main one, libraries on external drives, and exported USB/SD sticks) and switches between them. Without "use", shows the list. With "use" (an id from the list, "demo" for a made-up library to try things on without Rekordbox, or "auto" to go back to finding it automatically), opens that library for every later question. USB sticks can be browsed with usb_library; only on Linux can one be opened here as the (read-only) library.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|

@@ -7,6 +7,11 @@ Add a line under **Unreleased** in every user-facing PR. `npm run version:bump` 
 ## [Unreleased]
 
 ### Added
+- Works with any AI app: a `rekordbox-companion` command that starts the MCP server for Claude Code, Cursor, VS Code, ChatGPT and Codex, Gemini and others, with `setup <app>` to print the settings and a guide saying which apps were tested. Codex and Claude Code now get the short text reply instead of the panel's data.
+- Command line without AI: `search`, `next`, `mix`, `set`, `track`, `playlists`, `history`, `health` and more, as text or `--json`.
+- Small tool set for local models (`--tools small`): ten simple, read-only tools that take about a tenth of the context, and forgive common mistakes in arguments.
+- Linux: finds copied libraries, mounted Windows and Mac drives and Wine, and opens a CDJ USB stick as a read-only library. Writes are blocked while Rekordbox runs under Wine.
+- Tracks can be named "Glue by Bicep" anywhere a track is asked for.
 - Live demo on the website: ask a made-up library questions, build sets and make or undo playlists right in the browser, with the real server and panel. Nothing to install and nothing uploaded ([try it](https://byw1.github.io/rekordbox-mcp/try/)).
 - Demo mode: try everything without Rekordbox on a made-up library with waveforms, phrases, cues, playlists and past gigs. Say "use the demo library", press **Try the demo library** when no library is found, or start the server with `RBC_DEMO=1`. Its sets, backups and undo history are kept apart from yours ([guide](docs/guide/demo.md)). `npm run sample-library -- --analysis` also writes analysis files.
 - Convert, repair and enrich: `import_dj_library` brings playlists, cues, loops and ratings from Serato, Traktor and Engine DJ, and `export_dj_library` takes Rekordbox playlists to them; `rescue_missing_files` finds moved or renamed files and relinks them, keeping playlists, cues and grids; `suggest_cues` proposes cues at the intro, breakdown, drop and outro from Rekordbox's phrase analysis; `look_up_tags` fills missing years, labels and genres from MusicBrainz, off until you allow it because it sends artist and title to musicbrainz.org. `edit_library` can now set years and labels. Every library change is previewed, backed up and undoable. See the [guide](docs/guide/convert-and-repair.md).

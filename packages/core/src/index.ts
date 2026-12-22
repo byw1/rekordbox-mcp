@@ -23,6 +23,7 @@ export * from './librarycheck.js';
 export * from './journey.js';
 export * from './venues.js';
 export * from './pdb.js';
+export { deviceSnapshot, isDeviceExport } from './device-snapshot.js';
 export * from './gigprep.js';
 export * from './curate.js';
 export * from './audio.js';
