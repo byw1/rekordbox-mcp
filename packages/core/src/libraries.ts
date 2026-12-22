@@ -7,7 +7,7 @@
 import { promises as fsp, existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { DEMO_NAME, demoDbPath } from './demo.js';
-import { companionDir, defaultDataDir, cleanUserPath } from './locate.js';
+import { companionDir, defaultDataDir, cleanUserPath, linuxLibraryFolders } from './locate.js';
 import { hostEnv, optionsDbPath, type HostEnv } from './problems.js';
 
 export type LibraryKind = 'computer' | 'drive' | 'usb' | 'demo';
@@ -20,7 +20,10 @@ export interface LibraryChoice {
   kind: LibraryKind;
   /** master.db path (computer/drive) or drive root (usb) */
   path: string;
-  /** USB exports can be browsed (usb_library) but not edited or opened as the main library */
+  /**
+   * True for USB exports on a Mac or PC: browse them with usb_library, the main library stays open.
+   * On Linux, where there is usually no main library, a stick can be opened as the library (read-only).
+   */
   browseOnly: boolean;
   /** Last modified, ISO */
   modified: string | null;
@@ -100,7 +103,16 @@ export function findLibraries(opts: LibraryScanOptions = {}): LibraryChoice[] {
     if (env.exists(db)) add({ id: db, name: local, kind: 'computer', path: db, browseOnly: false, modified: modified(db), found: 'default' });
   }
 
-  for (const root of driveCandidates(env, opts.volumeRoots ?? defaultVolumeRoots(env))) {
+  const drives = driveCandidates(env, opts.volumeRoots ?? defaultVolumeRoots(env));
+  if (env.platform === 'linux') {
+    for (const folder of linuxLibraryFolders(env.home, drives)) {
+      const db = join(folder, 'master.db');
+      const drive = drives.filter((d) => folder === d || folder.startsWith(d + '/')).pop();
+      if (env.exists(db)) add({ id: db, name: drive ? driveName(drive) : `${local} (${driveName(folder)})`, kind: drive ? 'drive' : 'computer', path: db, browseOnly: false, modified: modified(db), found: 'scan' });
+    }
+  }
+
+  for (const root of drives) {
     const name = driveName(root);
     // A full Rekordbox 6/7 library kept on an external drive
     for (const rel of [['rekordbox', 'master.db'], ['Pioneer', 'rekordbox', 'master.db'], ['master.db']]) {
@@ -112,7 +124,7 @@ export function findLibraries(opts: LibraryScanOptions = {}): LibraryChoice[] {
     }
     // A USB/SD stick exported for CDJs
     const pdb = join(root, 'PIONEER', 'rekordbox', 'export.pdb');
-    if (env.exists(pdb)) add({ id: root, name: `USB: ${name}`, kind: 'usb', path: root, browseOnly: true, modified: modified(pdb), found: 'scan' });
+    if (env.exists(pdb)) add({ id: root, name: `USB: ${name}`, kind: 'usb', path: root, browseOnly: env.platform !== 'linux', modified: modified(pdb), found: 'scan' });
   }
   return [...seen.values()];
 }

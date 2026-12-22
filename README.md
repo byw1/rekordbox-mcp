@@ -91,6 +91,8 @@ In most apps' settings that looks like this:
 }
 ```
 
+Guides: [each AI app, step by step, and local models](docs/guide/ai-apps.md), the [command line, no AI needed](docs/guide/command-line.md) and [Linux](docs/guide/linux.md). They say which apps we've tested.
+
 With Homebrew, the server command is then `rekordbox-companion`:
 
 ```bash

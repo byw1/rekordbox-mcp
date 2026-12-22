@@ -38,6 +38,8 @@ Usual locations:
 | Mac | `~/Library/Pioneer/rekordbox` (in Finder: Go → Go to Folder…, paste it) |
 | Windows | `%APPDATA%\Pioneer\rekordbox` (paste into the Explorer address bar) |
 
+On Linux, see the [Linux guide](guide/linux.md).
+
 If you moved your library to an external drive in Rekordbox's preferences, it's found automatically while the drive is connected.
 
 ## Installing

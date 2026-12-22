@@ -48,6 +48,12 @@ header .sub { margin: 2px 0 10px; }
 details.teach { margin-top: 6px; }
 details.teach summary { cursor: pointer; color: var(--accent, #ff5a36); font-weight: 600; }
 .recap .card svg { width: 100%; max-width: 360px; height: auto; border-radius: 12px; display: block; margin-top: 8px; }
+.cards { display: flex; gap: 12px; overflow-x: auto; padding: 4px 0 10px; scroll-snap-type: x proximity; }
+.cards figure { flex: 0 0 min(250px, 78%); margin: 0; scroll-snap-align: start; }
+.cards svg { width: 100%; height: auto; display: block; border-radius: 12px; }
+.cards button, .paste button { margin-top: 8px; }
+.paste pre { max-height: 180px; overflow: auto; margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); font-size: 12px; white-space: pre-wrap; user-select: all; }
+ul.fixes { list-style: none; margin: 0; padding: 0; } ul.fixes li { padding: 8px 0; border-bottom: 1px solid var(--line); }
 .verdict { font-weight: 600; padding: 6px 10px; border-radius: var(--radius); }
 .verdict.good { background: rgba(48,164,108,.12); } .verdict.meh { background: rgba(233,162,59,.14); } .verdict.bad { background: rgba(229,72,77,.14); }
 ol.prep { list-style: none; padding: 0; margin: 8px 0; } ol.prep > li { padding: 6px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
