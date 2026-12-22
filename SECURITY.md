@@ -44,4 +44,4 @@ Include what you found, how to reproduce it (with a [sample library](CONTRIBUTIN
 
 **Read-only mode** in the extension settings (or `RBC_READ_ONLY=1`) turns off every change to the library and USB sticks.
 
-See [Safe by design](README.md#safe-by-design) and [the architecture guide](docs/guide/architecture.md#safe-writes).
+See [Is it safe for my library?](README.md#is-it-safe-for-my-library) and [the architecture guide](docs/guide/architecture.md#safe-writes).
