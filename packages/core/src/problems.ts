@@ -150,8 +150,8 @@ export function explainMissingLibrary(override?: string | null, env: HostEnv = h
   if (env.platform !== 'darwin' && env.platform !== 'win32' && !override?.trim()) {
     return {
       code: 'unsupported-os',
-      title: 'Rekordbox only runs on Mac and Windows, so there is no library to find automatically here.',
-      fix: `Set the folder that contains master.db ${settingsWhere}.`,
+      title: "No Rekordbox library found. Rekordbox doesn't run on this system, so there is nothing to find automatically yet.",
+      fix: 'Plug in a USB stick exported from Rekordbox, or copy the "rekordbox" folder from your Mac or PC into your home folder, then ask again. If it is somewhere else, set RBC_LIBRARY_PATH (or --library) to that folder.',
     };
   }
 
@@ -177,7 +177,7 @@ export function explainMissingLibrary(override?: string | null, env: HostEnv = h
     if (looksLikeRekordbox5(dir, env)) return rekordbox5Problem();
     return {
       code: 'override-no-db',
-      title: `The folder in settings (${dir}) doesn't contain a Rekordbox library (master.db).`,
+      title: `The folder in settings (${dir}) doesn't contain a Rekordbox library (master.db) or a USB export.`,
       fix: 'Pick the folder that contains master.db. On a Mac it is usually ~/Library/Pioneer/rekordbox; on Windows, %APPDATA%\\Pioneer\\rekordbox. Or clear the setting to find it automatically.',
     };
   }

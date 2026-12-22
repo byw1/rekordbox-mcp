@@ -24,6 +24,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, promises as fsp } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { kindToHotCue, writeAnlzCues, writeAnlzPath, type AnlzCue } from './anlzcues.js';
+import { problemText } from './problems.js';
 import { applyPlaylistXml, EditError, EditRunner, type Change, type EditOp } from './edits.js';
 import { companionDir, type LibraryLocation } from './locate.js';
 import { isRekordboxRunning } from './process.js';
@@ -217,6 +218,14 @@ export class LibraryEditor {
     readonly location: LibraryLocation,
     opts: EditorOptions = {},
   ) {
+    if (location.device) {
+      const problem = {
+        code: 'usb-read-only',
+        title: 'You are looking at a USB stick made for CDJs, and those are read-only here.',
+        fix: 'Make the change in the library on your computer, then export to the stick again. To switch libraries, ask "switch library".',
+      };
+      throw Object.assign(new EditError(problemText(problem)), { problem });
+    }
     this.dir = opts.dir ?? companionDir();
     this.isRunning = opts.isRunning ?? isRekordboxRunning;
     this.keep = opts.keepBackups ?? 30;

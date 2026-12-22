@@ -3,7 +3,8 @@
  * Builds the website into _site/: the landing page (docs/index.html) plus
  * every Markdown guide in docs/ and the project's top-level docs, rendered to
  * HTML with a shared sidebar. Links between Markdown files keep working on
- * GitHub and on the site; links to code go to GitHub.
+ * GitHub and on the site; links to code go to GitHub. The live demo (web/try)
+ * is bundled into _site/try/.
  *
  *   npm run docs:build && npx serve _site
  */
@@ -12,6 +13,7 @@ import { dirname, join, posix, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Marked } from 'marked';
 import { execFileSync } from 'node:child_process';
+import { buildTry } from '../web/try/build.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // Compatibility and benchmark pages are generated from test data first.
@@ -21,7 +23,7 @@ const REPO = 'https://github.com/byw1/rekordbox-mcp';
 const TOP = ['README.md', 'CONTRIBUTING.md', 'ROADMAP.md', 'CHANGELOG.md', 'SECURITY.md', 'CODE_OF_CONDUCT.md', 'RELEASING.md', 'CONTRIBUTORS.md', 'SUPPORT.md'];
 
 const NAV = [
-  ['For DJs', [['Get started', 'README.md'], ['Recipes', 'docs/guide/recipes.md'], ['Recipe gallery', 'docs/guide/gallery.md'], ['Convert and repair', 'docs/guide/convert-and-repair.md'], ['Plugins', 'docs/guide/plugins.md'], ['Stream Deck', 'docs/guide/streamdeck.md'], ['Windows', 'docs/windows.md'], ['Troubleshooting', 'docs/troubleshooting.md'], ['Getting help', 'SUPPORT.md'], ['Accessibility', 'docs/accessibility.md'], ['Privacy', 'docs/privacy.md']]],
+  ['For DJs', [['Get started', 'README.md'], ['Try the demo', 'docs/guide/demo.md'], ['Recipes', 'docs/guide/recipes.md'], ['Recipe gallery', 'docs/guide/gallery.md'], ['Convert and repair', 'docs/guide/convert-and-repair.md'], ['Any AI app', 'docs/guide/ai-apps.md'], ['Command line', 'docs/guide/command-line.md'], ['Plugins', 'docs/guide/plugins.md'], ['Stream Deck', 'docs/guide/streamdeck.md'], ['Windows', 'docs/windows.md'], ['Linux', 'docs/guide/linux.md'], ['Troubleshooting', 'docs/troubleshooting.md'], ['Getting help', 'SUPPORT.md'], ['Accessibility', 'docs/accessibility.md'], ['Privacy', 'docs/privacy.md']]],
   ['Reference', [['Claude tools', 'docs/reference/tools.md'], ['Changelog', 'CHANGELOG.md']]],
   ['Trust', [['Compatibility', 'docs/compatibility.md'], ['Real-gear tests', 'docs/hardware-tests.md'], ['How it compares', 'docs/comparison.md'], ['Benchmarks', 'docs/benchmarks.md'], ['Signed installers', 'docs/signing.md']]],
   ['Contribute', [['Contributing', 'CONTRIBUTING.md'], ['Contributors', 'CONTRIBUTORS.md'], ['Architecture', 'docs/guide/architecture.md'], ['Roadmap', 'ROADMAP.md'], ['Plugin API RFC', 'docs/rfcs/0001-plugin-api.md'], ['Translating', 'docs/translating.md'], ['Remote mode design', 'docs/remote-mode.md'], ['Community setup', 'docs/community-setup.md'], ['Releasing', 'RELEASING.md'], ['Publishing', 'docs/publishing.md'], ['Security', 'SECURITY.md'], ['Code of conduct', 'CODE_OF_CONDUCT.md']]],
@@ -117,4 +119,6 @@ for (const page of pages) {
   mkdirSync(join(out, dirname(sp)), { recursive: true });
   writeFileSync(join(out, sp), html);
 }
-console.log(`_site/: ${pages.length} pages`);
+// The live demo: the real server and panel, bundled for the browser.
+await buildTry(join(out, 'try'));
+console.log(`_site/: ${pages.length} pages and the live demo (try/)`);

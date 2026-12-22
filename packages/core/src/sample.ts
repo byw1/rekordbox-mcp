@@ -10,6 +10,8 @@
  * problems (duplicates, unanalysed tracks, missing files) for the cleanup tools.
  */
 import { randomBytes } from 'node:crypto';
+import { kindToHotCue, type AnlzCue } from './anlzcues.js';
+import { buildSampleAnalysis } from './sample-anlz.js';
 import { decryptDatabase, encryptDatabase } from './sqlcipher.js';
 import { MemoryDatabase, type BindValue } from './sqlite.js';
 
@@ -22,12 +24,30 @@ export interface SampleLibraryOptions {
   gigs?: number;
   /** Folder that track file paths point into (default /Users/dj/Music/Sample Library). */
   musicDir?: string;
+  /**
+   * Date the library should look current on: gigs end two weeks before it and
+   * tracks were added up to it. Without it, dates are fixed so the same seed
+   * always gives the same library.
+   */
+  today?: Date;
+  /** Also make analysis files (beat grid, phrases, waveforms) for every analysed track. */
+  analysis?: boolean;
+}
+
+/** A file that belongs next to master.db; `path` is relative to the library folder, with forward slashes. */
+export interface SampleFile {
+  path: string;
+  data: Buffer;
 }
 
 export interface SampleLibraryResult {
   /** Encrypted master.db bytes, ready to write to disk. */
   bytes: Buffer;
   stats: { tracks: number; playlists: number; gigs: number; cues: number };
+  /** Analysis files (only with `analysis`). */
+  files: SampleFile[];
+  /** Where the library says each track's music file is. */
+  musicFiles: string[];
 }
 
 const CAMELOT_KEYS = [
@@ -44,20 +64,22 @@ interface GenreSpec {
   energy: [number, number];
   minorBias: number;
   weight: number;
+  /** Typical bass and high-frequency share, 0–1, for the made-up waveforms */
+  sound: [number, number];
 }
 
 const GENRES: GenreSpec[] = [
-  { name: 'Deep House', bpm: [118, 124], energy: [3, 6], minorBias: 0.7, weight: 14 },
-  { name: 'House', bpm: [120, 126], energy: [4, 7], minorBias: 0.55, weight: 18 },
-  { name: 'Tech House', bpm: [124, 128], energy: [5, 8], minorBias: 0.75, weight: 16 },
-  { name: 'Melodic Techno', bpm: [120, 126], energy: [5, 8], minorBias: 0.9, weight: 10 },
-  { name: 'Techno', bpm: [128, 138], energy: [6, 10], minorBias: 0.85, weight: 12 },
-  { name: 'Disco', bpm: [110, 122], energy: [4, 7], minorBias: 0.3, weight: 8 },
-  { name: 'Nu Disco', bpm: [112, 122], energy: [4, 7], minorBias: 0.4, weight: 6 },
-  { name: 'Afro House', bpm: [118, 124], energy: [4, 7], minorBias: 0.7, weight: 7 },
-  { name: 'UK Garage', bpm: [130, 136], energy: [5, 8], minorBias: 0.6, weight: 5 },
-  { name: 'Drum & Bass', bpm: [170, 176], energy: [7, 10], minorBias: 0.8, weight: 6 },
-  { name: 'Downtempo', bpm: [90, 110], energy: [1, 4], minorBias: 0.6, weight: 5 },
+  { name: 'Deep House', bpm: [118, 124], energy: [3, 6], minorBias: 0.7, weight: 14, sound: [0.75, 0.35] },
+  { name: 'House', bpm: [120, 126], energy: [4, 7], minorBias: 0.55, weight: 18, sound: [0.75, 0.5] },
+  { name: 'Tech House', bpm: [124, 128], energy: [5, 8], minorBias: 0.75, weight: 16, sound: [0.9, 0.55] },
+  { name: 'Melodic Techno', bpm: [120, 126], energy: [5, 8], minorBias: 0.9, weight: 10, sound: [0.7, 0.6] },
+  { name: 'Techno', bpm: [128, 138], energy: [6, 10], minorBias: 0.85, weight: 12, sound: [0.95, 0.5] },
+  { name: 'Disco', bpm: [110, 122], energy: [4, 7], minorBias: 0.3, weight: 8, sound: [0.55, 0.75] },
+  { name: 'Nu Disco', bpm: [112, 122], energy: [4, 7], minorBias: 0.4, weight: 6, sound: [0.6, 0.7] },
+  { name: 'Afro House', bpm: [118, 124], energy: [4, 7], minorBias: 0.7, weight: 7, sound: [0.7, 0.65] },
+  { name: 'UK Garage', bpm: [130, 136], energy: [5, 8], minorBias: 0.6, weight: 5, sound: [0.8, 0.7] },
+  { name: 'Drum & Bass', bpm: [170, 176], energy: [7, 10], minorBias: 0.8, weight: 6, sound: [0.85, 0.85] },
+  { name: 'Downtempo', bpm: [90, 110], energy: [1, 4], minorBias: 0.6, weight: 5, sound: [0.5, 0.3] },
 ];
 
 // Made-up names only: the sample library must never look like real people's music.
@@ -97,19 +119,27 @@ const STAMP = '2024-01-01 00:00:00.000 +00:00';
 
 /**
  * Builds a sample library from a template. `template` is an encrypted
- * Rekordbox master.db (e.g. packages/core/test/fixtures/small/master.db); only
- * its schema is used.
+ * Rekordbox master.db (e.g. packages/core/test/fixtures/small/master.db) or a
+ * plain SQLite image of one; only its schema is used.
  */
 export async function buildSampleLibrary(template: Buffer, opts: SampleLibraryOptions = {}): Promise<SampleLibraryResult> {
   const nTracks = Math.max(50, Math.floor(opts.tracks ?? 1500));
   const nGigs = Math.max(0, Math.floor(opts.gigs ?? 12));
-  const musicDir = (opts.musicDir ?? '/Users/dj/Music/Sample Library').replace(/[\\/]+$/, '');
+  let musicDir = opts.musicDir ?? '/Users/dj/Music/Sample Library';
+  while (/[\\/]$/.test(musicDir)) musicDir = musicDir.slice(0, -1);
   const r = rng(opts.seed ?? 7);
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)]!;
   const between = (a: number, b: number): number => a + r() * (b - a);
   const int = (a: number, b: number): number => Math.floor(between(a, b + 1));
 
-  const dec = decryptDatabase(template);
+  // Analysis files draw from their own generator, so asking for them doesn't change the library.
+  const ar = rng((opts.seed ?? 7) ^ 0x5eed);
+  const files: SampleFile[] = [];
+  const musicFiles: string[] = [];
+  const today = opts.today ? Date.UTC(opts.today.getUTCFullYear(), opts.today.getUTCMonth(), opts.today.getUTCDate()) : null;
+
+  const plainTemplate = template.toString('latin1', 0, 15) === 'SQLite format 3';
+  const dec = plainTemplate ? { bytes: new Uint8Array(template), fileFormat: [1, 1] as [number, number] } : decryptDatabase(template);
   const db = await MemoryDatabase.fromBytes(dec.bytes, { writable: true });
   try {
     const tables = new Set(db.tables());
@@ -177,7 +207,13 @@ export async function buildSampleLibrary(template: Buffer, opts: SampleLibraryOp
       if (r() < 0.25) tags.push(r() < 0.5 ? 4 : 5);
       if (r() < 0.1) tags.push(int(6, 8));
       const year = int(2008, 2026);
-      const added = `${int(2019, 2026)}-${String(int(1, 12)).padStart(2, '0')}-${String(int(1, 28)).padStart(2, '0')}`;
+      let added = `${int(2019, 2026)}-${String(int(1, 12)).padStart(2, '0')}-${String(int(1, 28)).padStart(2, '0')}`;
+      if (today !== null) {
+        // The last 40 tracks are "New this month"; the rest go back about six years.
+        const fresh = i > nTracks - 40;
+        added = new Date(today - (fresh ? int(0, 27) : 28 + Math.floor(r() * 2200)) * 86400_000).toISOString().slice(0, 10);
+      }
+      const anlzPath = analysed ? `/PIONEER/USBANLZ/${(i % 256).toString(16).padStart(3, '0')}/${i.toString(16).padStart(8, '0')}/ANLZ0000.DAT` : '';
       insert('djmdContent', {
         ID: String(i),
         Title: title,
@@ -192,7 +228,7 @@ export async function buildSampleLibrary(template: Buffer, opts: SampleLibraryOp
         DJPlayCount: Math.floor(Math.pow(r(), 3) * 40),
         // Mixed In Key style energy in the comment for about half the tracks
         Commnt: r() < 0.5 ? `Energy ${energy}` : '',
-        FolderPath: `${musicDir}/${GENRES[gi]!.name}/${String(i).padStart(5, '0')}.${r() < 0.8 ? 'mp3' : 'aiff'}`,
+        FolderPath: (musicFiles[i - 1] = `${musicDir}/${g.name}/${String(i).padStart(5, '0')}.${r() < 0.8 ? 'mp3' : 'aiff'}`),
         FileNameL: `${String(i).padStart(5, '0')}.mp3`,
         FileType: r() < 0.8 ? 1 : 12,
         BitRate: 320,
@@ -201,9 +237,10 @@ export async function buildSampleLibrary(template: Buffer, opts: SampleLibraryOp
         DateCreated: added,
         ReleaseYear: year,
         Analysed: analysed ? 105 : 0,
-        AnalysisDataPath: analysed ? `/PIONEER/USBANLZ/${(i % 256).toString(16).padStart(3, '0')}/${i.toString(16).padStart(8, '0')}/ANLZ0000.DAT` : '',
+        AnalysisDataPath: anlzPath,
       });
       tags.forEach((tag, n) => insert('djmdSongMyTag', { ID: `mt${i}-${n}`, MyTagID: String(tag), ContentID: String(i), TrackNo: n + 1 }));
+      const anlzCues: AnlzCue[] = [];
       if (analysed && r() < 0.6) {
         const beatMs = 60000 / bpm;
         const bar = beatMs * 4;
@@ -215,13 +252,21 @@ export async function buildSampleLibrary(template: Buffer, opts: SampleLibraryOp
         ];
         for (const [kind, ms, comment] of cues) {
           insert('djmdCue', { ID: `q${i}-${kind}`, ContentID: String(i), InMsec: ms, OutMsec: -1, Kind: kind, Comment: comment, ColorTableIndex: kind ? kind + 1 : 0 });
+          anlzCues.push({ hotCue: kindToHotCue(kind), timeMs: ms, loopEndMs: null, comment, colorCode: 0, rgb: [0, 0, 0] });
           cueCount++;
         }
+      }
+      if (opts.analysis && analysed) {
+        const vary = (x: number): number => Math.min(1, Math.max(0.05, x + (ar() - 0.5) * 0.3));
+        const a = buildSampleAnalysis({ bpm, lengthSec, energy, bass: vary(g.sound[0]), highs: vary(g.sound[1]), cues: anlzCues, random: ar });
+        const base = `share${anlzPath.replace(/DAT$/, '')}`;
+        files.push({ path: `${base}DAT`, data: a.dat }, { path: `${base}EXT`, data: a.ext }, { path: `${base}2EX`, data: a.ex2 });
       }
     }
     // Deliberate problems for the cleanup / health tools
     const dupOf = gens[2]!;
-    insert('djmdContent', { ID: String(nTracks + 1), Title: dupOf.title, ArtistID: String(dupOf.artistId), GenreID: String(dupOf.genreId), KeyID: String(dupOf.keyIdx + 1), BPM: Math.round(dupOf.bpm * 100), Length: dupOf.lengthSec, FolderPath: `${musicDir}/Downloads/duplicate-copy.mp3`, StockDate: '2025-06-01', Analysed: 105 });
+    insert('djmdContent', { ID: String(nTracks + 1), Title: dupOf.title, ArtistID: String(dupOf.artistId), GenreID: String(dupOf.genreId), KeyID: String(dupOf.keyIdx + 1), BPM: Math.round(dupOf.bpm * 100), Length: dupOf.lengthSec, FolderPath: `${musicDir}/Downloads/duplicate-copy.mp3`, StockDate: today !== null ? new Date(today - 200 * 86400_000).toISOString().slice(0, 10) : '2025-06-01', Analysed: 105 });
+    musicFiles.push(`${musicDir}/Downloads/duplicate-copy.mp3`);
     insert('djmdContent', { ID: String(nTracks + 2), Title: 'Deleted Ghost', ArtistID: '1', BPM: 12400, Length: 300, FolderPath: `${musicDir}/ghost.mp3`, rb_local_deleted: 1 });
 
     // Playlists: a Genres folder, crates, a Gigs folder filled from history
@@ -242,6 +287,8 @@ export async function buildSampleLibrary(template: Buffer, opts: SampleLibraryOp
     playlist('Warm up', crates, gens.filter((t) => t.energy <= 4).slice(0, 60).map((t) => t.id));
     playlist('Peak time', crates, gens.filter((t) => t.energy >= 8).slice(0, 60).map((t) => t.id));
     playlist('New this month', crates, gens.slice(-40).map((t) => t.id));
+    // The duplicate sits in a playlist, so merging it has something to move.
+    playlist('To sort', crates, [nTracks + 1, ...gens.slice(-9).map((t) => t.id)]);
     if (tables.has('djmdPlaylist') && cols('djmdPlaylist').has('SmartList')) {
       const smart = `<NODE Id="${pid + 1}" LogicalOperator="1" AutomaticUpdate="1"><CONDITION PropertyName="rating" Operator="3" ValueUnit="" ValueLeft="4" ValueRight=""/></NODE>`;
       insert('djmdPlaylist', { ID: String(++pid), Seq: ++seq, Name: 'Top rated (smart)', Attribute: 4, ParentID: 'root', SmartList: smart });
@@ -276,7 +323,7 @@ export async function buildSampleLibrary(template: Buffer, opts: SampleLibraryOp
         used.add(next.id);
         cur = next;
       }
-      const date = new Date(Date.UTC(2026, 11, 12) - (nGigs - g) * 14 * 86400_000);
+      const date = new Date((today ?? Date.UTC(2026, 11, 12)) - (nGigs - g) * 14 * 86400_000);
       const day = date.toISOString().slice(0, 10);
       const id = `h${++hid}`;
       insert('djmdHistory', { ID: id, Seq: hid, Name: `${day} ${pick(VENUES)}`, Attribute: 0, ParentID: 'root', DateCreated: day });
@@ -289,7 +336,7 @@ export async function buildSampleLibrary(template: Buffer, opts: SampleLibraryOp
     const plain = db.export();
     if (plain[20] !== 80) throw new Error('Template lost its SQLCipher page reserve; use an encrypted Rekordbox library as the template.');
     const bytes = encryptDatabase(plain, randomBytes(16), { fileFormat: dec.fileFormat });
-    return { bytes, stats: { tracks: nTracks + 1, playlists, gigs: nGigs, cues: cueCount } };
+    return { bytes, stats: { tracks: nTracks + 1, playlists, gigs: nGigs, cues: cueCount }, files, musicFiles };
   } finally {
     db.close();
   }

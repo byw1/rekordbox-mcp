@@ -22,6 +22,7 @@ import { deserialize, serialize } from 'node:v8';
 import type { Cue, HistorySession, PlaylistNode, Track } from './library.js';
 import { camelotCode, parseKey } from './keys.js';
 import { toLocalPath } from './locate.js';
+import { deviceSnapshot, isDeviceExport } from './device-snapshot.js';
 import { matchesSmartList, parseSmartList } from './smartlist.js';
 import { decryptDatabase } from './sqlcipher.js';
 import { MemoryDatabase } from './sqlite.js';
@@ -516,6 +517,7 @@ export class LibraryEngine {
     const { dbPath, cacheDir } = this.opts;
     await this.prime();
     const stamp = await fileStamp(dbPath);
+    if (isDeviceExport(dbPath)) return this.buildDevice(stamp);
     const walPath = dbPath + '-wal';
     const t0 = performance.now();
     const reuseMain = this.plainMain && this.plainMain.stamp === stamp.db;
@@ -548,9 +550,21 @@ export class LibraryEngine {
     }
   }
 
+  /** Builds the snapshot from a USB stick's export.pdb instead of a master.db. */
+  private async buildDevice(stamp: FileStamp): Promise<EngineResult> {
+    const { dbPath, cacheDir } = this.opts;
+    const t0 = performance.now();
+    const snapshot = deviceSnapshot(await fsp.readFile(dbPath), { dbPath, stamp });
+    const removed = this.prev?.tracks.length ?? 0;
+    this.prev = snapshot;
+    if (cacheDir) this.writing = this.writing.then(() => writeSnapshotCache(cacheDir, snapshot));
+    return { snapshot, stats: { rebuilt: snapshot.tracks.length, reused: 0, removed, walOnly: false, decryptMs: 0, indexMs: Math.round(performance.now() - t0) } };
+  }
+
   /** Opens the current library as a SQLite database (for raw SQL), reusing the decrypted main file. */
   async openDatabase(): Promise<MemoryDatabase> {
     const { dbPath } = this.opts;
+    if (isDeviceExport(dbPath)) throw new Error("A USB stick's library isn't a SQL database. Use the search and playlist tools instead.");
     const stamp = await fileStamp(dbPath);
     const walPath = dbPath + '-wal';
     const reuseMain = this.plainMain && this.plainMain.stamp === stamp.db;

@@ -70,6 +70,7 @@ packages/mcp         Claude desktop extension (.mcpb): tools, prompts, in-chat p
 packages/streamdeck  Stream Deck plugin: keys, dials, settings panel
 examples/plugins/    Example plugins to copy
 docs/                Website, guides and reference (published to GitHub Pages)
+web/try              The website's live demo: the real server and panel in a browser tab (npm run check:try)
 scripts/             Fixtures, sample library, icons, docs generation, versioning
 ```
 
