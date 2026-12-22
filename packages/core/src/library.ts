@@ -401,8 +401,10 @@ export class RekordboxLibrary {
     if (byId) return byId;
     const find = (q: string) => this.search({ text: q, limit: 1, sort: 'relevance', includeSamples: true }).tracks[0];
     // People (and AI models) also say "Glue by Bicep".
-    const by = /^["“]?(.+?)["”]?\s+by\s+(.+)$/i.exec(text.trim());
-    const hit = find(text) ?? (by ? find(`${by[2]} - ${by[1]}`) : undefined);
+    const words = text.trim().split(/\s+/);
+    const by = words.findIndex((w, i) => i > 0 && i < words.length - 1 && w.toLowerCase() === 'by');
+    const title = words.slice(0, by).join(' ').replace(/["“”]/g, '');
+    const hit = find(text) ?? (by > 0 ? find(`${words.slice(by + 1).join(' ')} - ${title}`) : undefined);
     return hit ? this.byId.get(hit.id) : undefined;
   }
 

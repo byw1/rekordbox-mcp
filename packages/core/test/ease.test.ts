@@ -134,4 +134,6 @@ describe('one-click fixes', () => {
 it('finds a track said as "title by artist"', async () => {
   const lib = await RekordboxLibrary.openFile(join(import.meta.dirname, 'fixtures', 'small', 'master.db'));
   expect(lib.findTrack('Fever Shine by Bicep')).toMatchObject({ title: 'Fever Shine', artist: 'Bicep' });
+  expect(lib.findTrack('“Fever  Shine”  BY Bicep')).toMatchObject({ title: 'Fever Shine', artist: 'Bicep' });
+  expect(lib.findTrack('by')?.id).toBe(lib.findTrack(' by ')?.id);
 });
