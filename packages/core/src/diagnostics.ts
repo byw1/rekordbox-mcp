@@ -88,7 +88,8 @@ export function redact(text: string, id: { home: string; user: string } = identi
   let s = String(text);
   if (id.home && id.home.length > 1) s = s.replace(new RegExp(escapeRe(id.home), 'gi'), '~');
   if (id.user && id.user.length > 2) s = s.replace(new RegExp(`\\b${escapeRe(id.user)}\\b`, 'gi'), '<user>');
-  s = s.replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '<email>');
+  // 64 is the longest a name before the @ may be; the limit keeps long text fast.
+  s = s.replace(/[\w.+-]{1,64}@[\w-]+\.[\w.-]+/g, '<email>');
   // Quoted names: "Peak Time", 'Glue', “Glue”
   s = s.replace(/"[^"\n]{1,200}"|“[^”\n]{1,200}”|'[^'\n]{2,200}'/g, '"…"');
   // File names inside paths (keep folder structure and extension)
