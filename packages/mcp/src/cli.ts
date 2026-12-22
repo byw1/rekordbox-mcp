@@ -10,7 +10,7 @@
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
-import { cleanUserPath, companionDir, effectiveLibraryPath, findLibraries, locateLibrary, RekordboxLibrary, SharedStore, type LibraryChoice, type PlaylistNode } from '@rekordbox-companion/core';
+import { cleanUserPath, companionDir, demoRequested, demoStateDir, effectiveLibraryPath, ensureDemoLibrary, findLibraries, locateLibrary, RekordboxLibrary, SharedStore, type LibraryChoice, type PlaylistNode } from '@rekordbox-companion/core';
 import { APPS, setupText } from './app-setup.js';
 import { createServer, VERSION } from './server.js';
 
@@ -47,6 +47,7 @@ Options
   --json                machine-readable output
   --tools small         mcp/setup: ten simple tools, for local and smaller models
   --read-only           mcp/setup: never offer changes to the library
+  --demo                use a made-up library, no Rekordbox needed
   --version, --help
 `;
 
@@ -56,6 +57,7 @@ const OPTIONS = {
   json: { type: 'boolean' },
   tools: { type: 'string' },
   'read-only': { type: 'boolean' },
+  demo: { type: 'boolean' },
   minutes: { type: 'string' },
   genre: { type: 'string' },
   playlist: { type: 'string' },
@@ -245,8 +247,9 @@ async function connect(flags: Flags): Promise<{ client: Client; close: () => Pro
   if (flags.library && locateLibrary(flags.library)?.source !== 'override') {
     throw new ToolError(`There is no Rekordbox library at ${flags.library}. Give a "rekordbox" folder, a master.db file or a USB stick exported from Rekordbox.`);
   }
-  const store = new SharedStore();
-  const path = flags.library ?? effectiveLibraryPath(process.env.RBC_LIBRARY_PATH?.trim() || null, store.dir).path;
+  const demo = demoRequested() && !flags.library;
+  const store = new SharedStore(demo ? demoStateDir() : undefined);
+  const path = flags.library ?? (demo ? await ensureDemoLibrary() : effectiveLibraryPath(process.env.RBC_LIBRARY_PATH?.trim() || null, store.dir).path);
   let opened: Promise<RekordboxLibrary> | null = null;
   const server = createServer({
     getLibrary: () => (opened ??= RekordboxLibrary.open({ path, cacheDir: join(companionDir(), 'cache') })),
@@ -269,7 +272,7 @@ async function connect(flags: Flags): Promise<{ client: Client; close: () => Pro
 
 /** Flags the MCP server itself understands, to repeat in an app's settings. */
 function serverFlags(f: Flags): string[] {
-  return [...(f.tools ? ['--tools', f.tools] : []), ...(f.library ? ['--library', resolve(cleanUserPath(f.library))] : []), ...(f['read-only'] ? ['--read-only'] : [])];
+  return [...(f.tools ? ['--tools', f.tools] : []), ...(f.library ? ['--library', resolve(cleanUserPath(f.library))] : []), ...(f['read-only'] ? ['--read-only'] : []), ...(f.demo ? ['--demo'] : [])];
 }
 
 async function main(argv: string[]): Promise<void> {
@@ -279,6 +282,8 @@ async function main(argv: string[]): Promise<void> {
   if (flags.help || command === 'help' || (!command && process.stdin.isTTY)) return void process.stdout.write(HELP);
   if (flags.tools !== undefined && !['small', 'full'].includes(flags.tools)) throw new UsageError('--tools is "small" or "full".');
 
+  if (flags.demo && flags.library) throw new UsageError('Use --demo or --library, not both.');
+  if (flags.demo) process.env.RBC_DEMO = '1';
   if (flags['read-only']) process.env.RBC_READ_ONLY = '1';
 
   if (!command || command === 'mcp') {

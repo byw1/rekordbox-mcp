@@ -28,6 +28,7 @@ export * from './gigprep.js';
 export * from './curate.js';
 export * from './audio.js';
 export * from './sample.js';
+export * from './demo.js';
 export * from './update.js';
 export * from './pdbwrite.js';
 export * from './usbexport.js';

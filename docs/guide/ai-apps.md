@@ -9,7 +9,7 @@ The answers are the same everywhere. The in-chat panel (waveforms, buttons, drag
 
 - [Node.js](https://nodejs.org) 20 or newer.
 - Nothing to install: `npx` fetches the `rekordbox-companion` command from the [latest release](https://github.com/byw1/rekordbox-mcp/releases/latest). If it can't find it, [run it from the source](#run-it-from-the-source). There's also a [Homebrew formula and a Windows download](../../README.md#set-up-about-a-minute) that don't need Node.js set up first.
-- Your Rekordbox library is found automatically. To use another one, or a USB stick, add `--library "/path/to/it"`.
+- Your Rekordbox library is found automatically. To use another one, or a USB stick, add `--library "/path/to/it"`. No Rekordbox at all? Add `--demo` for a [made-up library](demo.md).
 
 Let the command write the settings for you. It prints exactly what to paste:
 

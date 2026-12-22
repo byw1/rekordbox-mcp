@@ -99,6 +99,13 @@ describe.skipIf(!existsSync(CLI))('the rekordbox-companion command', () => {
     await Promise.all([codex.close(), other.close()]);
   });
 
+  it('answers from the made-up library with --demo', async () => {
+    const [stats, both] = await Promise.all([run('stats', '--demo', '--json'), run('stats', '--demo', '--library', '/x')]);
+    expect(stats.code).toBe(0);
+    expect(JSON.parse(stats.out).tracks).toBeGreaterThan(100);
+    expect(both.code).toBe(2);
+  });
+
   it('hides every editing tool with --read-only', async () => {
     const client = await connect('some-app', ['--read-only']);
     const names = (await client.listTools()).tools.map((t) => t.name);

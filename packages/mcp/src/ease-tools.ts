@@ -11,8 +11,12 @@ import * as z from 'zod/v4';
 import {
   chooseLibrary,
   cleanUserPath,
+  DEMO_NOTE,
+  demoChoice,
   diagnoseSetup,
+  ensureDemoLibrary,
   findLibraries,
+  isDemoLibrary,
   locateDevice,
   readPrefs,
   updatePrefs,
@@ -70,6 +74,7 @@ export function registerEaseTools(server: McpServer, deps: EaseToolDeps, panelUr
     const lib = await tryLibrary();
     const activePath = lib?.location.device?.root ?? lib?.location.dbPath ?? null;
     const list = findLibraries({ dir: deps.dir, override: deps.libraryPath, volumeRoots: deps.volumeRoots });
+    list.push(demoChoice());
     if (activePath && !list.some((l) => l.id === activePath)) {
       list.unshift({ id: activePath, name: 'Current library', kind: 'computer', path: activePath, browseOnly: false, modified: null, found: 'chosen' });
     }
@@ -116,10 +121,11 @@ export function registerEaseTools(server: McpServer, deps: EaseToolDeps, panelUr
         headline: report.headline,
         ...(problem ? { problem: `${problem.title} ${problem.fix}`.trim() } : {}),
         otherLibraries: libraries.filter((l) => !l.active).map((l) => l.name),
+        ...(isDemoLibrary(lib?.location.dbPath) ? { demo: DEMO_NOTE } : {}),
         thingsToTry: TOUR.map((t) => t.ask),
         next: report.ok
           ? 'The panel shows a short tour. Tell the user in one or two friendly sentences that their library is connected and suggest one thing to try.'
-          : 'Explain the problem and the fix in plain words; the panel has a button for it.',
+          : 'Explain the problem and the fix in plain words; the panel has a button for it. If they have no Rekordbox library here, offer the demo library: switch_library with use="demo".',
       };
       return ok(model, {
         view: 'welcome',
@@ -129,6 +135,7 @@ export function registerEaseTools(server: McpServer, deps: EaseToolDeps, panelUr
         problem,
         stats: report.stats ? { tracks: report.stats.tracks, playlists: report.stats.playlists, totalHours: report.stats.totalHours, historySessions: report.stats.historySessions } : null,
         libraries,
+        demo: isDemoLibrary(lib?.location.dbPath),
         tour: TOUR,
         prefs,
       });
@@ -143,9 +150,9 @@ export function registerEaseTools(server: McpServer, deps: EaseToolDeps, panelUr
       title: 'Choose library',
       description:
         'Lists every Rekordbox library this computer can see (the main one, libraries on external drives, and exported USB/SD sticks) and switches between them. ' +
-        'Without "use", shows the list. With "use" (an id from the list, or "auto" to go back to finding it automatically), opens that library for every later question. ' +
+        'Without "use", shows the list. With "use" (an id from the list, "demo" for a made-up library to try things on without Rekordbox, or "auto" to go back to finding it automatically), opens that library for every later question. ' +
         'USB sticks can be browsed with usb_library; only on Linux can one be opened here as the (read-only) library.',
-      inputSchema: z.object({ use: z.string().optional().describe('Library id from the list, a folder containing master.db, or "auto"') }),
+      inputSchema: z.object({ use: z.string().optional().describe('Library id from the list, a folder containing master.db, "demo", or "auto"') }),
       annotations: settingsWrite,
       _meta: uiMeta,
     },
@@ -158,7 +165,7 @@ export function registerEaseTools(server: McpServer, deps: EaseToolDeps, panelUr
           note = 'Back to finding the library automatically.';
         } else {
           const all = await libraryList();
-          const pick = all.find((l) => l.id === use || l.name.toLowerCase() === use.toLowerCase()) ?? fromPath(use);
+          const pick = all.find((l) => l.id === use || l.name.toLowerCase() === use.toLowerCase() || (l.kind === 'demo' && use.toLowerCase() === 'demo')) ?? fromPath(use);
           if (!pick) {
             const problem = withFix({ code: 'library-not-listed', title: `There is no library called "${use}" on this computer right now.`, fix: 'If it is on a drive, plug the drive in, then choose it from the list.' });
             return { ...ok(`${problem.title} ${problem.fix}`), isError: true, structuredContent: { view: 'problem', problem: { ...problem, action: { label: 'Show libraries', tool: 'switch_library' } } } };
@@ -169,9 +176,10 @@ export function registerEaseTools(server: McpServer, deps: EaseToolDeps, panelUr
               { view: 'libraries', libraries: all, note: `${pick.name} is a USB stick for CDJs: you can browse it, but your main library stays as it is.`, browse: pick.path },
             );
           }
+          if (pick.kind === 'demo') await ensureDemoLibrary();
           await chooseLibrary(pick.path, deps.dir);
           await deps.switchLibrary(pick.path);
-          note = `Now using ${pick.name}.`;
+          note = pick.kind === 'demo' ? `Now using the demo library. ${DEMO_NOTE}` : `Now using ${pick.name}.`;
         }
       }
       const libraries = await libraryList();
