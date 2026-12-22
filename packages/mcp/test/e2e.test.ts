@@ -2,7 +2,7 @@
  * End-to-end: runs the *built* extension (dist/bundle/server/index.mjs) the way
  * Claude Desktop does, over stdio, against the encrypted test library.
  */
-import { existsSync, mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/client';
@@ -43,7 +43,7 @@ describe.skipIf(!existsSync(SERVER))('built MCP server over stdio', () => {
   it('lists the tools with UI metadata and read-only hints', async () => {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name).sort();
-    expect(names).toEqual(expect.arrayContaining(['build_set', 'check_setup', 'get_playlist', 'gig_prep', 'get_track', 'gig_insights', 'library_health', 'library_overview', 'list_playlists', 'plan_transitions', 'play_history', 'query_library', 'saved_sets', 'search_tracks', 'smart_crates', 'suggest_next_tracks']));
+    expect(names).toEqual(expect.arrayContaining(['build_set', 'check_setup', 'get_playlist', 'gig_prep', 'get_track', 'dj_wrapped', 'gig_insights', 'health_score', 'library_health', 'library_overview', 'list_playlists', 'plan_transitions', 'play_history', 'query_library', 'saved_sets', 'search_tracks', 'share_set', 'smart_crates', 'suggest_next_tracks']));
     const get = tools.find((t) => t.name === 'get_track')!;
     expect((get._meta as any)?.ui?.resourceUri).toBe('ui://rekordbox-companion/panel.html'); // eslint-disable-line @typescript-eslint/no-explicit-any
     expect(get.annotations?.readOnlyHint).toBe(true);
@@ -241,6 +241,36 @@ describe.skipIf(!existsSync(SERVER))('built MCP server over stdio', () => {
     expect(tl.isError).toBeFalsy();
     const t = json(tl);
     expect(t.sessions === 0 || Array.isArray(t.periods)).toBe(true);
+  });
+
+  it('makes DJ Wrapped, a set page with tracklists, and a health score with a before-and-after', async () => {
+    const wr = await call('dj_wrapped', { djName: 'Tester <b>' });
+    expect(wr.isError).toBeFalsy();
+    const w = json(wr);
+    if (w.pageFile) {
+      const page = readFileSync(w.pageFile, 'utf8');
+      expect(page).toContain('Tester &lt;b&gt;');
+      expect(page).not.toContain('Tester <b>');
+      expect((wr.structuredContent?.cards as unknown[]).length).toBeGreaterThan(3);
+    } else expect(w.note).toMatch(/no play history/i);
+    expect((await call('dj_wrapped', { year: 2001 })).isError || w.note).toBeTruthy();
+
+    const s = json(await call('share_set', { trackIds: ['1', '2', '3', '4'], title: 'Test: night', recordingLength: '20:00', hide: [2], link: 'https://youtu.be/abc' }));
+    expect(existsSync(s.pageFile)).toBe(true);
+    expect(s.length).toBe('20:00');
+    expect(s.tracklists.map((t: { for: string }) => t.for)).toEqual(['YouTube chapters', 'Mixcloud', '1001Tracklists']);
+    expect(s.tracklists[0].text).toMatch(/^0:00 .+\n\d+:\d\d ID - ID\n/);
+    expect(readFileSync(s.tracklists[1].file, 'utf8')).toBe(s.tracklists[1].text);
+    const one = json(await call('share_set', { trackIds: ['1', '2'], formats: ['mixcloud'] }));
+    expect(one.tracklists).toHaveLength(1);
+    expect(one.pageFile).toBeUndefined();
+    for (const bad of [{ recordingLength: 'soon' }, { link: 'javascript:alert(1)' }, { hide: [99] }]) expect((await call('share_set', { trackIds: ['1', '2'], ...bad })).isError).toBe(true);
+
+    const h = json(await call('health_score'));
+    expect(h.score).toBeGreaterThan(0);
+    expect(h.compared).toMatch(/First score/);
+    expect(existsSync(h.pageFile)).toBe(true);
+    expect(json(await call('health_score')).compared).toMatch(/Nothing has changed/);
   });
 
   it('serves workflow prompts', async () => {

@@ -123,6 +123,9 @@ const TOOL_ARGS = {
   usb_library: {},
   import_playlist: { text: 'Artist - Title\nSomeone - Something', save: false }, // pasted list: no network
   export_to_usb: { drive: mkdtempSync(join(tmpdir(), 'rbc-stick-')), trackIds: ['1', '2'] }, // plan only: writes nothing without confirm
+  dj_wrapped: { djName: 'Test DJ' },
+  share_set: { trackIds: ['1', '2', '3'], recordingLength: '15:00' },
+  health_score: {},
   find_tracks: { query: 'house 118-130, 3+ stars' },
   similar_tracks: { track: '1', limit: 5 },
   stems_and_loops: { track: '1' },

@@ -11,6 +11,7 @@ import { registerDjTools } from './dj-tools.js';
 import { registerReliabilityTools } from './reliability-tools.js';
 import { registerGigTools } from './gig-tools.js';
 import { registerCrateTools } from './crate-tools.js';
+import { registerShareTools } from './share-tools.js';
 import { registerPowerTools } from './power-tools.js';
 import { registerEaseTools } from './ease-tools.js';
 import { SHORT_REPLY_RULES, sayLine, trimModel } from './voice.js';
@@ -131,6 +132,7 @@ export function createServer(deps: ServerDeps): McpServer {
         'Track ids returned by one tool can be passed to others. ' +
         'Keys are Camelot codes (8A = A minor). Energy is 1–10 (from the DJ\'s own Energy tags when present, otherwise estimated from genre and BPM). ' +
         'For sets use build_set (energy-curve planning), then plan_transitions for exact mix points. gig_insights learns from past gigs; smart_crates and library_health help dig and tidy. ' +
+        'For something to post, use dj_wrapped (a year in review), share_set (set page and tracklists) or health_score (library score, before and after). ' +
         'If a tool says the library could not be found or opened, or the user asks whether setup worked, call check_setup and relay its "what to do" in plain words. ' +
         'Prefer search_tracks filters over query_library; use query_library only for questions the other tools cannot answer.',
       logger: { debug: () => {}, info: () => {}, warn: (...a: unknown[]) => deps.log?.(a.join(' ')), error: (...a: unknown[]) => deps.log?.(a.join(' ')) },
@@ -428,6 +430,7 @@ export function createServer(deps: ServerDeps): McpServer {
   registerDjTools(server, djCtx);
   registerGigTools(server, djCtx);
   registerCrateTools(server, djCtx);
+  registerShareTools(server, djCtx);
   registerPowerTools(server, djCtx, deps.getLibrary);
   if (deps.getEditor) registerEditTools(server, { getLibrary: deps.getLibrary, getEditor: deps.getEditor, exportDir: deps.exportDir, log: deps.log }, PANEL_URI);
   if (deps.switchLibrary) {

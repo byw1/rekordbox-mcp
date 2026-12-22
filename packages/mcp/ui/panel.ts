@@ -5,6 +5,7 @@
  */
 import { App, applyDocumentTheme, applyHostStyleVariables } from '@modelcontextprotocol/ext-apps';
 import { currentLang, fmtNum, pickLang, setLang, t, tn } from './i18n.js';
+import { bindShare, viewShare } from './share.js';
 import { applyTheme, bindEase, easeView, initTheme, type EaseHost } from './ease.js';
 
 type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -568,6 +569,7 @@ function render(d: Any, push: boolean): void {
     case 'prep': html = viewPrep(d); break;
     case 'usb': html = viewUsb(d); break;
     case 'setup': html = viewSetup(d); break;
+    case 'share': html = `${backButton()}${viewShare(d, esc)}`; break;
     default: html = easeView(d, easeHost) ?? `<p class="sub">${esc(t('nothing'))}</p>`;
   }
   stopPreview();
@@ -604,6 +606,7 @@ function render(d: Any, push: boolean): void {
   bindSet(d);
   bindPlaylistOrder(d);
   bindEase(d, root, easeHost);
+  bindShare(d, root, app);
   root.querySelectorAll<HTMLElement>('[data-session]').forEach((el) => {
     const go = (): void => void callAndRender('gig_insights', { session: el.dataset.session! });
     el.addEventListener('click', go);

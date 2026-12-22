@@ -11,6 +11,12 @@ export const LANGS = ['en', 'es', 'de', 'ja', 'pt'] as const;
 export type Lang = (typeof LANGS)[number];
 
 const en = {
+  'share.save': 'Save image',
+  'share.copy': 'Copy',
+  'share.copied': 'Copied',
+  'share.failed': 'Couldn’t save it here. Open the saved page instead.',
+  'share.page': 'Saved page:',
+  'share.gain': '{n} points to win',
   'playlist.dragTip': 'Drag rows (or Alt+↑/↓) to reorder this playlist. Nothing is saved until you preview and apply.',
   'playlist.saveOrder': 'Preview new order',
   'playlist.changed': 'Order changed',
@@ -124,6 +130,12 @@ export type MsgKey = keyof typeof en;
 type Catalog = Record<MsgKey, string>;
 
 const es: Catalog = {
+  'share.save': 'Guardar imagen',
+  'share.copy': 'Copiar',
+  'share.copied': 'Copiado',
+  'share.failed': 'No se pudo guardar aquí. Abre la página guardada.',
+  'share.page': 'Página guardada:',
+  'share.gain': '{n} puntos por ganar',
   'playlist.dragTip': 'Arrastra las filas (o Alt+↑/↓) para reordenar esta lista. No se guarda nada hasta que lo previsualices y apliques.',
   'playlist.saveOrder': 'Previsualizar nuevo orden',
   'playlist.changed': 'Orden cambiado',
@@ -234,6 +246,12 @@ const es: Catalog = {
 };
 
 const de: Catalog = {
+  'share.save': 'Bild speichern',
+  'share.copy': 'Kopieren',
+  'share.copied': 'Kopiert',
+  'share.failed': 'Speichern ging hier nicht. Öffne stattdessen die gespeicherte Seite.',
+  'share.page': 'Gespeicherte Seite:',
+  'share.gain': '{n} Punkte zu holen',
   'playlist.dragTip': 'Zeilen ziehen (oder Alt+↑/↓), um die Playlist umzusortieren. Gespeichert wird erst nach Vorschau und Übernehmen.',
   'playlist.saveOrder': 'Neue Reihenfolge ansehen',
   'playlist.changed': 'Reihenfolge geändert',
@@ -344,6 +362,12 @@ const de: Catalog = {
 };
 
 const ja: Catalog = {
+  'share.save': '画像を保存',
+  'share.copy': 'コピー',
+  'share.copied': 'コピーしました',
+  'share.failed': 'ここでは保存できませんでした。保存されたページを開いてください。',
+  'share.page': '保存したページ:',
+  'share.gain': 'あと {n} 点伸ばせます',
   'playlist.dragTip': '行をドラッグ（または Alt+↑/↓）してプレイリストを並べ替えます。プレビューして適用するまで保存されません。',
   'playlist.saveOrder': '新しい順番をプレビュー',
   'playlist.changed': '順番を変更しました',
@@ -454,6 +478,12 @@ const ja: Catalog = {
 };
 
 const pt: Catalog = {
+  'share.save': 'Salvar imagem',
+  'share.copy': 'Copiar',
+  'share.copied': 'Copiado',
+  'share.failed': 'Não foi possível salvar aqui. Abra a página salva.',
+  'share.page': 'Página salva:',
+  'share.gain': '{n} pontos a ganhar',
   'playlist.dragTip': 'Arraste as linhas (ou Alt+↑/↓) para reordenar esta playlist. Nada é salvo até você pré-visualizar e aplicar.',
   'playlist.saveOrder': 'Pré-visualizar nova ordem',
   'playlist.changed': 'Ordem alterada',

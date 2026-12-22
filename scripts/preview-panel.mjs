@@ -36,6 +36,9 @@ const results = {
   transitions: await call('plan_transitions', { from: '1', to: '3' }),
   gigs: await call('gig_insights'),
   crates: await call('smart_crates'),
+  wrapped: await call('dj_wrapped', { djName: 'DJ Sample' }),
+  'share-set': await call('share_set', { trackIds: ['1', '2', '3', '4', '5'] }),
+  'health-score': await call('health_score'),
 };
 results.changes = await call('edit_library', { changes: [
   { op: 'createPlaylist', name: 'Sunday Sunset', trackIds: ['1', '2', '3', '4'] },
@@ -63,7 +66,7 @@ const harnessJs = (await build({
       import { AppBridge, PostMessageTransport } from '@modelcontextprotocol/ext-apps/app-bridge';
       const RESULT = window.__RESULT__;
       const iframe = document.querySelector('iframe');
-      const bridge = new AppBridge(null, { name: 'preview', version: '1' }, { serverTools: {} }, {
+      const bridge = new AppBridge(null, { name: 'preview', version: '1' }, { serverTools: {}, downloadFile: {} }, {
         hostContext: { theme: window.__THEME__, displayMode: 'inline', locale: window.__LOCALE__ },
       });
       bridge.oninitialized = () => bridge.sendToolResult(RESULT);

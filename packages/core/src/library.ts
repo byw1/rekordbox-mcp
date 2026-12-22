@@ -577,6 +577,25 @@ export class RekordboxLibrary {
     return (this.historyMembers.get(id) ?? []).map((x) => this.byId.get(x)).filter((t): t is Track => !!t);
   }
 
+  /**
+   * When Rekordbox logged each track of a session (ms since epoch), in the same
+   * order as historyTracks(). Null where the library has no time. Sessions
+   * imported from a USB stick often carry the import time on every row, so check
+   * the gaps make sense before trusting them (see buildTracklist).
+   */
+  async historyPlayTimes(id: string): Promise<Array<number | null>> {
+    const count = this.historyTracks(id).length;
+    await this.ready();
+    try {
+      const { rows } = this.query('SELECT ContentID AS C, created_at AS T FROM djmdSongHistory WHERE HistoryID = ? AND COALESCE(rb_local_deleted, 0) = 0 ORDER BY TrackNo', [id], { maxRows: 5000 });
+      const times = rows.filter(([content]) => this.byId.has(String(content))).map(([, at]) => parseRekordboxTime(at));
+      if (times.length === count) return times;
+    } catch {
+      // Older layouts without these columns: no times.
+    }
+    return new Array<null>(count).fill(null);
+  }
+
   /** The most recently played track according to Rekordbox's history. */
   lastPlayed(): { track: Track; session: HistorySession } | null {
     for (const h of this.historyList) {

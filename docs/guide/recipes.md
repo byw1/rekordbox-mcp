@@ -39,6 +39,17 @@ Stuck mid-set? *"What should I play after this?"* (`suggest_next_tracks`), or tu
 - *"Make me a set shaped like my last gig, but with different tracks."* (`build_set`)
 - *"How have my sets changed since last spring?"* — tempo, energy, genres, set length and new music per month, with the shifts and milestones called out (`set_history`).
 
+## Showing it off
+
+![Four DJ Wrapped cards: hours on the decks, top tracks, key wheel and DJ personality](../img/dj-wrapped-cards.png)
+
+- *"Make my DJ Wrapped. My DJ name is …"* — your year as seven images with a caption. Say *"for Stories"* to get tall ones (`dj_wrapped`).
+- *"Make a page for my last gig. The recording is 1:32:10 long and it's at https://youtu.be/…"* — energy curve, tracklist and a link to the recording in one HTML file you can put on any website, plus an image (`share_set`).
+- *"Give me YouTube chapters for that set, and hide track 7."* — also in Mixcloud and 1001Tracklists formats. Hidden tracks show as "ID - ID". Start times come from Rekordbox's history when it has them; otherwise they're estimates, so check a few first (`share_set`).
+- *"Score my library."* — a number out of 100 and what to fix first. Tidy up, ask again, and you get a before-and-after image (`health_score`).
+
+The images save as PNG from the page Claude makes. Nothing is uploaded: you choose what to post.
+
 ## Tidying up
 
 - *"Tidy my library."* — duplicates (and which copy to keep), genre spelling variants, half/double-time BPMs, low bitrates, unanalysed tracks (`library_health`).

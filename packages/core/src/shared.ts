@@ -38,7 +38,8 @@ function slug(s: string): string {
   return s.toLowerCase().normalize('NFKD').replace(/[^\w]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'set';
 }
 
-async function writeAtomic(file: string, data: string): Promise<void> {
+/** Writes a file so readers never see half of it. */
+export async function writeAtomic(file: string, data: string): Promise<void> {
   await fsp.mkdir(join(file, '..'), { recursive: true });
   const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
   await fsp.writeFile(tmp, data, 'utf8');
