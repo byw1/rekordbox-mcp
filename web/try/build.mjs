@@ -27,6 +27,29 @@ const NODE = {
   worker_threads: 'node.ts',
 };
 
+const isName = (n) => /^[A-Za-z_$][\w$]*$/.test(n) && n !== 'default';
+
+/**
+ * A Node module for the browser: our stand-in, plus a stub for every other
+ * name the real module has. A stub only fails if the demo calls it, so new
+ * code that imports more of Node still builds.
+ */
+async function nodeModule(name) {
+  const file = NODE[name] && shim(NODE[name]);
+  let have = [];
+  if (file) {
+    const { metafile } = await build({ entryPoints: [file], bundle: true, external: ['*'], format: 'esm', write: false, metafile: true, outdir: 'x' });
+    have = Object.values(metafile.outputs)[0].exports;
+  }
+  const stubs = Object.keys(await import(`node:${name}`)).filter((n) => isName(n) && !have.includes(n));
+  return [
+    `const off = (name) => function () { throw new Error(name + ' is not available in the live demo'); };`,
+    file ? `export * from ${JSON.stringify(file)};` : '',
+    ...stubs.map((n) => `const _${n} = /* @__PURE__ */ off(${JSON.stringify(`${name}.${n}`)}); export { _${n} as ${n} };`),
+    have.includes('default') ? `export { default } from ${JSON.stringify(file)};` : 'export default {};',
+  ].join('\n');
+}
+
 /** Swaps Node modules and the encrypted-file layer for their in-browser stand-ins. */
 export const browserShims = {
   name: 'browser-shims',
@@ -34,9 +57,9 @@ export const browserShims = {
     b.onResolve({ filter: /^node:/ }, ({ path }) => {
       const name = path.slice(5);
       if (name === 'path') return { path: createRequire(import.meta.url).resolve('path-browserify') };
-      if (NODE[name]) return { path: shim(NODE[name]) };
-      return { errors: [{ text: `The live demo has no stand-in for ${path}. Add one in web/try/shims/.` }] };
+      return { path: name, namespace: 'node-stand-in' };
     });
+    b.onLoad({ filter: /.*/, namespace: 'node-stand-in' }, async ({ path }) => ({ contents: await nodeModule(path), resolveDir: here }));
     b.onResolve({ filter: /^\.\/sqlcipher\.js$/ }, () => ({ path: shim('sqlcipher.ts') }));
     // Workspace packages from source: '@rekordbox-companion/core' or '@rekordbox-companion/plugin-api/host'.
     b.onResolve({ filter: /^@rekordbox-companion\// }, ({ path }) => {

@@ -37,6 +37,11 @@ export const BETA_TOOLS: Readonly<Record<string, string>> = {
   retag_tracks: 'edited libraries have not been confirmed in the real Rekordbox app by enough people yet',
   apply_library_edit: 'edited libraries have not been confirmed in the real Rekordbox app by enough people yet',
   edit_cues: 'edited cues have not been confirmed in the real Rekordbox app or on CDJs by enough people yet',
+  suggest_cues: 'edited cues have not been confirmed in the real Rekordbox app or on CDJs by enough people yet',
+  look_up_tags: 'edited libraries have not been confirmed in the real Rekordbox app by enough people yet',
+  rescue_missing_files: 'relinked libraries have not been confirmed in the real Rekordbox app by enough people yet',
+  import_dj_library: 'conversions have not been confirmed with the real Serato, Traktor and Engine DJ apps by enough people yet',
+  export_dj_library: 'conversions have not been confirmed with the real Serato, Traktor and Engine DJ apps by enough people yet',
   export_to_usb: 'sticks it writes have not been confirmed on real CDJs by enough people yet',
 };
 
