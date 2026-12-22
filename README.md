@@ -15,7 +15,8 @@ Free and open source. Works with Rekordbox 6 and 7 on Mac and Windows.</p>
 
 <h3 align="center"><a href="https://github.com/byw1/rekordbox-mcp/releases/latest/download/Rekordbox-Companion.mcpb">⬇ Download for Claude</a> &nbsp;·&nbsp; <a href="https://github.com/byw1/rekordbox-mcp/releases/latest/download/com.byw1.rekordbox-companion.streamDeckPlugin">⬇ Download for Stream Deck</a></h3>
 
-<p align="center">Double-click the file and press <b>Install</b>. It finds your library by itself.</p>
+<p align="center">Double-click the file and press <b>Install</b>. It finds your library by itself.<br>
+No Rekordbox? <a href="https://byw1.github.io/rekordbox-mcp/try/">Try it in your browser</a> with a made-up library, or turn on <a href="docs/guide/demo.md">demo mode</a> in the app.</p>
 
 ## Try asking
 
