@@ -23,6 +23,8 @@ Rekordbox Companion runs entirely on your computer.
   no file names, paths, playlists, play history, account or name. As with any website, MusicBrainz sees your IP address
   ([its privacy policy](https://metabrainz.org/privacy)). Answers are kept for 60 days in `cache/musicbrainz.json` so nothing is asked twice.
   Tell Claude *"turn off online tag lookup"* to stop; `RBC_ONLINE_LOOKUP=off` in the environment blocks it for good.
+- **Plugins.** [Community plugins](guide/plugins.md) are off until you turn one on. A plugin is someone else's code and could
+  use the network or your files, so only turn on ones you trust.
 - **No tracking by default.** There are no accounts, and anonymous usage statistics are **off** unless you turn them on (see below).
 - **Claude.** The answers to your questions (track names, BPM, keys and so on) are shared with Claude as part of your
   conversation, under Anthropic's privacy policy. Nothing else from your library is sent.

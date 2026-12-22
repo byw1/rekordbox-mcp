@@ -47,6 +47,9 @@ import {
   type TrackInsight,
 } from '@rekordbox-companion/core';
 
+import type { PluginHost } from '@rekordbox-companion/plugin-api/host';
+import { pluginCrates, pluginCurve, pluginShapes } from './plugin-tools.js';
+
 type ToolResult = {
   content: Array<{ type: 'text'; text: string }>;
   structuredContent?: Record<string, unknown>;
@@ -62,6 +65,8 @@ export interface DjToolContext {
   uiMeta: Record<string, unknown>;
   store: SharedStore;
   exportDir?: string;
+  /** Community plugins: their crates and set shapes join the built-in ones */
+  plugins?: PluginHost;
 }
 
 const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
@@ -143,6 +148,7 @@ function tagChanges(brain: DjBrain, limit: number) {
 
 export function registerDjTools(server: McpServer, ctx: DjToolContext): void {
   const { withLibrary, ok, fail, brief, resolveTrack, uiMeta } = ctx;
+  const extraShapes = pluginShapes(ctx.plugins);
 
   // ------------------------------------------------------------------ build_set
   registerAppTool(
@@ -161,7 +167,7 @@ export function registerDjTools(server: McpServer, ctx: DjToolContext): void {
         venue: z.string().optional().describe(`Where you are playing; sets shape, energy, BPM range and how familiar the tracks should be. One of: ${Object.values(VENUES).map((v) => `${v.id} (${v.description})`).join('; ')}. Explicit shape/energy/BPM arguments override it.`),
         durationMin: z.number().min(5).max(600).optional().describe('Target set length in minutes'),
         length: z.number().min(2).max(80).optional().describe('Number of tracks (default 12 if no durationMin)'),
-        shape: shapeEnum.optional().describe(Object.entries(SHAPES).map(([k, v]) => `${k}: ${v}`).join('; ')),
+        shape: (extraShapes.length ? z.enum([...Object.keys(SHAPES), ...extraShapes.map((s) => s.id)]) : shapeEnum).optional().describe([...Object.entries(SHAPES), ...extraShapes.map((s) => [s.id, s.description] as const)].map(([k, v]) => `${k}: ${v}`).join('; ')),
         energyStart: z.number().min(1).max(10).optional(),
         energyEnd: z.number().min(1).max(10).optional(),
         seed: z.string().optional().describe('First track (id or "Artist - Title")'),
@@ -184,10 +190,12 @@ export function registerDjTools(server: McpServer, ctx: DjToolContext): void {
         const brain = DjBrain.for(lib);
         let plan: SetPlan;
         const extra: Record<string, unknown> = {};
+        const customShape = extraShapes.find((s) => s.id === args.shape);
+        const shape = customShape ? undefined : (args.shape as SetShape | undefined);
         if (args.trackIds?.length) {
           const tracks = args.trackIds.map((id) => lib.track(id)).filter((t): t is Track => !!t);
           if (!tracks.length) return fail('None of those track ids exist.');
-          plan = describeSet(brain, tracks, { shape: args.shape });
+          plan = describeSet(brain, tracks, { shape });
         } else {
           let pool: readonly Track[] = lib.allTracks();
           if (args.playlist) {
@@ -217,7 +225,7 @@ export function registerDjTools(server: McpServer, ctx: DjToolContext): void {
           }
           if (venue) extra.venue = { name: venue.name, tips: venue.tips };
           const exclude = args.avoidRecentGigs ? brain.recentlyPlayed(args.avoidRecentGigs) : new Set<string>();
-          let energyCurve: number[] | undefined;
+          let energyCurve: number[] | undefined = customShape && pluginCurve(customShape);
           let bpmCurve: number[] | undefined;
           let length = args.length;
           if (args.like) {
@@ -242,7 +250,7 @@ export function registerDjTools(server: McpServer, ctx: DjToolContext): void {
             seed,
             length,
             durationMin: args.durationMin,
-            shape: args.shape ?? venue?.shape,
+            shape: shape ?? venue?.shape,
             energyStart: args.energyStart ?? (args.shape ? undefined : venue?.energyStart),
             energyEnd: args.energyEnd ?? (args.shape ? undefined : venue?.energyEnd),
             familiarity: venue?.familiarity,
@@ -542,7 +550,7 @@ export function registerDjTools(server: McpServer, ctx: DjToolContext): void {
     async ({ crate, like, save }) =>
       withLibrary(async (lib) => {
         const brain = DjBrain.for(lib);
-        const crates = smartCrates(brain);
+        const crates = [...smartCrates(brain), ...pluginCrates(ctx.plugins, lib)];
         const why: Record<string, string> = {};
         if (like) {
           const p = lib.findPlaylist(like);

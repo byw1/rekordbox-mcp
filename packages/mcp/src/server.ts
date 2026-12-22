@@ -14,6 +14,8 @@ import { registerCrateTools } from './crate-tools.js';
 import { registerPowerTools } from './power-tools.js';
 import { registerLibraryTools } from './library-tools.js';
 import { registerEaseTools } from './ease-tools.js';
+import { registerPlugins } from './plugin-tools.js';
+import type { PluginHost } from '@rekordbox-companion/plugin-api/host';
 import { SHORT_REPLY_RULES, sayLine, trimModel } from './voice.js';
 import {
   diagnoseSetup,
@@ -60,6 +62,8 @@ export interface ServerDeps {
   checkUpdate?: () => Promise<UpdateInfo | null>;
   /** Re-opens the library after the DJ picks another one in the panel (library switching is offered when given). */
   switchLibrary?: (dbPath: string | null) => Promise<void>;
+  /** Community plugins, already loaded (the plugin tools are offered when given). */
+  plugins?: PluginHost;
   /** Where to look for external drives and USB sticks (tests). */
   volumeRoots?: string[];
   /** Home folder to look in for other DJ apps and moved files (tests). */
@@ -430,7 +434,7 @@ export function createServer(deps: ServerDeps): McpServer {
     },
   );
 
-  const djCtx = { withLibrary, ok, fail, brief, resolveTrack, uiMeta, store: deps.store, exportDir: deps.exportDir };
+  const djCtx = { withLibrary, ok, fail, brief, resolveTrack, uiMeta, store: deps.store, exportDir: deps.exportDir, plugins: deps.plugins };
   registerDjTools(server, djCtx);
   registerGigTools(server, djCtx);
   registerCrateTools(server, djCtx);
@@ -440,6 +444,7 @@ export function createServer(deps: ServerDeps): McpServer {
   if (deps.switchLibrary) {
     registerEaseTools(server, { getLibrary: deps.getLibrary, dir: deps.store.dir, libraryPath: deps.libraryPath ?? null, switchLibrary: deps.switchLibrary, volumeRoots: deps.volumeRoots }, PANEL_URI);
   }
+  if (deps.plugins) registerPlugins(server, { ...djCtx, plugins: deps.plugins, getEditor: deps.getEditor });
   registerReliabilityTools(server, { getLibrary: deps.getLibrary, getEditor: deps.getEditor, log: deps.log, telemetry: deps.telemetry, errors: deps.errors, libraryPath: deps.libraryPath, version: VERSION });
 
   return server;
@@ -455,6 +460,8 @@ function instrument(server: McpServer, deps: ServerDeps): void {
   const original = server.registerTool.bind(server) as (...a: unknown[]) => unknown;
   (server as unknown as { registerTool: (...a: unknown[]) => unknown }).registerTool = (name: unknown, config: unknown, handler: unknown) => {
     const fn = handler as (...a: unknown[]) => Promise<ToolResult>;
+    // Which plugins someone uses is their business: usage counts never name them.
+    const counted = String(name).includes('__') ? 'plugin_tool' : String(name);
     const wrapped = async (...args: unknown[]): Promise<ToolResult> => {
       const t0 = performance.now();
       try {
@@ -462,12 +469,12 @@ function instrument(server: McpServer, deps: ServerDeps): void {
         const pendingInput = !!(res as { inputRequests?: unknown } | undefined)?.inputRequests;
         if (!pendingInput) {
           const err = res?.isError ? (res.content?.[0]?.text ?? '') : undefined;
-          void deps.telemetry?.record(String(name), !res?.isError, performance.now() - t0, err);
+          void deps.telemetry?.record(counted, !res?.isError, performance.now() - t0, err);
           if (err !== undefined) void deps.errors?.add(String(name), err);
         }
         return res;
       } catch (e) {
-        void deps.telemetry?.record(String(name), false, performance.now() - t0, (e as Error).message);
+        void deps.telemetry?.record(counted, false, performance.now() - t0, (e as Error).message);
         void deps.errors?.add(String(name), (e as Error).message);
         throw e;
       }

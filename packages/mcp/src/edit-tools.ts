@@ -84,7 +84,7 @@ export const editOpSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('deleteCue'), trackId: z.string(), slot: z.string().optional().describe('Hot cue A–H'), timeMs: z.number().int().min(0).optional().describe('Memory cue near this time'), all: z.enum(['hot', 'memory', 'all']).optional() }),
 ]);
 
-const confirmSchema = z.object({ confirm: z.boolean().describe('Write these changes to the Rekordbox library') });
+const confirmSchema = (label: string) => z.object({ confirm: z.boolean().describe(label) });
 
 type Confirmation = 'yes' | 'no' | 'unsupported' | { pending: ToolResult };
 
@@ -94,7 +94,7 @@ type Confirmation = 'yes' | 'no' | 'unsupported' | { pending: ToolResult };
  * ones. Clients without elicitation fall back to their own tool approval
  * (these tools are marked destructive, so hosts ask before running them).
  */
-export async function confirm(server: McpServer, ctx: unknown, message: string): Promise<Confirmation> {
+export async function confirm(server: McpServer, ctx: unknown, message: string, label = 'Write these changes to Rekordbox'): Promise<Confirmation> {
   const req = (ctx as { mcpReq?: Record<string, unknown> } | undefined)?.mcpReq ?? {};
   const envelope = req.envelope as { clientCapabilities?: { elicitation?: unknown } } | undefined;
   try {
@@ -102,16 +102,16 @@ export async function confirm(server: McpServer, ctx: unknown, message: string):
       if (!envelope.clientCapabilities?.elicitation) return 'unsupported';
       const responses = req.inputResponses as Record<string, unknown> | undefined;
       if (responses && 'confirm' in responses) {
-        return acceptedContent(responses, 'confirm', confirmSchema)?.confirm === true ? 'yes' : 'no';
+        return acceptedContent(responses, 'confirm', confirmSchema(label))?.confirm === true ? 'yes' : 'no';
       }
-      const pending = inputRequired({ inputRequests: { confirm: inputRequired.elicit({ message, requestedSchema: confirmSchema }) } });
+      const pending = inputRequired({ inputRequests: { confirm: inputRequired.elicit({ message, requestedSchema: confirmSchema(label) }) } });
       return { pending: pending as unknown as ToolResult };
     }
     const caps = (server.server as unknown as { getClientCapabilities?: () => { elicitation?: unknown } | undefined }).getClientCapabilities?.();
     if (!caps?.elicitation || typeof req.elicitInput !== 'function') return 'unsupported';
     const res = (await (req.elicitInput as (p: unknown) => Promise<{ action: string; content?: { confirm?: boolean } }>)({
       message,
-      requestedSchema: { type: 'object', properties: { confirm: { type: 'boolean', title: 'Write these changes to Rekordbox' } }, required: ['confirm'] },
+      requestedSchema: { type: 'object', properties: { confirm: { type: 'boolean', title: label } }, required: ['confirm'] },
     })) ?? { action: 'cancel' };
     return res.action === 'accept' && res.content?.confirm === true ? 'yes' : 'no';
   } catch {
