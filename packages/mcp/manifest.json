@@ -20,7 +20,7 @@
     "mcp_config": {
       "command": "node",
       "args": ["${__dirname}/server/index.mjs"],
-      "env": { "RBC_LIBRARY_PATH": "${user_config.library_path}", "RBC_UPDATE_CHECK": "${user_config.update_check}", "RBC_USAGE_STATS": "${user_config.share_usage_stats}" }
+      "env": { "RBC_LIBRARY_PATH": "${user_config.library_path}", "RBC_UPDATE_CHECK": "${user_config.update_check}", "RBC_USAGE_STATS": "${user_config.share_usage_stats}", "RBC_READ_ONLY": "${user_config.read_only}" }
     }
   },
   "tools": [
@@ -58,6 +58,7 @@
     { "name": "export_rekordbox_xml", "description": "Export playlists to a rekordbox.xml file" },
     { "name": "import_rekordbox_xml", "description": "Import playlists from a rekordbox.xml file" },
     { "name": "create_diagnostics_report", "description": "Save a redacted diagnostics report to attach to a bug report" },
+    { "name": "share_library_check", "description": "Test your library on a temporary copy and share an anonymous result, to grow the compatibility list" },
     { "name": "usage_stats", "description": "See or change the opt-in anonymous usage statistics (off by default)" },
     { "name": "repair_library", "description": "Check library files for damage or interrupted changes; recover, list or restore backups" },
     { "name": "plugins", "description": "See the community plugins in your plugins folder, what each may do and whether it is on" },
@@ -90,6 +91,13 @@
       "type": "directory",
       "title": "Rekordbox library folder (optional)",
       "description": "Leave empty to find it automatically. Only set this if your library lives somewhere unusual.",
+      "required": false
+    },
+    "read_only": {
+      "type": "boolean",
+      "title": "Read-only mode",
+      "description": "Turns off every change to your Rekordbox library and USB sticks. Searching, planning sets and exporting files still work.",
+      "default": false,
       "required": false
     },
     "update_check": {

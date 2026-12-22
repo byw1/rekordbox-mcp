@@ -267,6 +267,18 @@ function viewSetup(d: Any): string {
     <p class="sub foot">${esc(t('setup.foot'))}</p>`;
 }
 
+function viewLibraryCheck(d: Any): string {
+  return `
+    <header class="setup-head ${d.failed ? 'bad' : 'good'}"><span class="big" aria-hidden="true">${d.failed ? '!' : '✓'}</span><div><h1>${esc(d.failed ? t('check.failed', { n: d.failed }) : t('check.ok'))}</h1>
+      <p class="sub">${esc(t('check.sub'))}</p></div></header>
+    <ul class="checks">${(d.checks as Any[])
+      .map((c) => `<li class="${c.status === 'skipped' ? 'warn' : esc(c.status)}"><span class="mark" aria-hidden="true">${c.status === 'skipped' ? '–' : (MARK[c.status] ?? '')}</span><span><b>${esc(c.label)}</b>${c.status === 'skipped' ? `<span class="sub"> ${esc(t('check.skipped'))}</span>` : ''}</span></li>`)
+      .join('')}</ul>
+    <details><summary>${esc(t('check.see'))}</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(JSON.stringify(d.report, null, 1))}</pre></details>
+    ${d.report.rekordbox ? `<div class="actions"><button class="primary big-btn" id="sharecheck" data-url="${esc(d.url)}">${esc(t('check.share'))}</button></div>` : `<p class="hint">${esc(t('check.version'))}</p>`}
+    <p class="sub foot">${esc(t('check.foot'))}</p>`;
+}
+
 function trackTable(rows: string, head = true): string {
   const th = head
     ? `<thead><tr><th scope="col">#</th><th scope="col">${esc(t('col.track'))}</th><th scope="col">${esc(t('col.bpm'))}</th><th scope="col">${esc(t('col.key'))}</th><th scope="col">${esc(t('col.time'))}</th><th scope="col"><span class="sr">${esc(t('col.rating'))}</span></th><th scope="col"><span class="sr">Preview</span></th></tr></thead>`
@@ -568,6 +580,7 @@ function render(d: Any, push: boolean): void {
     case 'prep': html = viewPrep(d); break;
     case 'usb': html = viewUsb(d); break;
     case 'setup': html = viewSetup(d); break;
+    case 'librarycheck': html = viewLibraryCheck(d); break;
     default: html = easeView(d, easeHost) ?? `<p class="sub">${esc(t('nothing'))}</p>`;
   }
   stopPreview();
@@ -580,6 +593,9 @@ function render(d: Any, push: boolean): void {
   if (h1) h1.tabIndex = -1;
   // Moving between views inside the panel: put focus on the new heading.
   if (push || history.length) h1?.focus({ preventScroll: true });
+  root.querySelector<HTMLButtonElement>('#sharecheck')?.addEventListener('click', (e) => {
+    void app.openLink({ url: (e.currentTarget as HTMLButtonElement).dataset.url! }).catch(() => undefined);
+  });
   root.querySelectorAll<HTMLAnchorElement>('a[data-link]').forEach((a) =>
     a.addEventListener('click', (e) => {
       e.preventDefault();

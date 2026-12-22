@@ -1,0 +1,79 @@
+name: Library check
+
+# Turns "Library check result" issues into rows on the compatibility page.
+# 1. When one is opened, the report is checked and the result is posted as a comment.
+# 2. When a maintainer adds the "accepted" label, the report is committed to a
+#    branch, ready to merge. Only people with triage rights can add labels.
+# The issue text is untrusted: it only reaches the script as an environment
+# variable, and the script keeps nothing but numbers and words from fixed lists.
+on:
+  issues:
+    types: [opened, labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: library-check-${{ github.event.issue.number }}
+
+jobs:
+  read:
+    if: github.event.action == 'opened' && contains(github.event.issue.labels.*.name, 'library-check')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx tsc -b packages/core
+      - name: Check the report
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: node scripts/ingest-library-check.mjs --comment comment.md
+      - name: Reply
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file comment.md
+
+  accept:
+    if: github.event.action == 'labeled' && github.event.label.name == 'accepted' && contains(github.event.issue.labels.*.name, 'library-check')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx tsc -b packages/core
+      - name: Add the report
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          node scripts/ingest-library-check.mjs --write
+          node scripts/trust-pages.mjs
+      - name: Push a branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "library-check/$ISSUE_NUMBER"
+          git add docs/data/verified docs/compatibility.md
+          git commit -m "docs: add library check from #$ISSUE_NUMBER"
+          git push --force origin "library-check/$ISSUE_NUMBER"
+          gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "Accepted, thank you! A maintainer can add it to the compatibility page here: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/library-check/$ISSUE_NUMBER?expand=1"

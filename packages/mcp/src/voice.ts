@@ -66,6 +66,8 @@ export function sayLine(ui: Any | undefined): string | null {
       return 'Undone.';
     case 'setup':
       return ui.ok ? 'All set, your library is connected.' : (ui.problem?.title ?? ui.headline ?? null);
+    case 'librarycheck':
+      return ui.failed ? `${ui.failed} checks failed.` : 'Everything works with your library.';
     case 'problem':
       return ui.problem ? `${ui.problem.title}${ui.problem.action ? ` Tap "${ui.problem.action.label}".` : ''}` : null;
     case 'libraries': {

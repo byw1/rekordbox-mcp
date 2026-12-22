@@ -31,9 +31,11 @@ Reading works whether Rekordbox is open or closed (changes still in `master.db-w
 
 ## Real-library reports
 
-| Rekordbox | Computer | Library | Result | Open time | Date |
-|---|---|---|---|---|---|
-| 7.3 | macOS (Apple Silicon) | 956 tracks, 5 playlists | ✅ 29 checks | 316 ms | 2026-12-16 |
+**Add yours:** ask Claude to *"check my library and share the result"*. It tests a temporary copy, shows you an anonymous report (rounded counts, no names) and opens a GitHub form with it filled in. Nothing is sent until you press Submit.
+
+| Rekordbox | Computer | Library | Result | Open time | Date | From |
+|---|---|---|---|---|---|---|
+| 7.3 | macOS (Apple Silicon) | 956 tracks, 5 playlists | ✅ 29 checks | 316 ms | 2026-12-16 | maintainer |
 
 Seen in real libraries but not in Rekordbox 6: table `agentNotification`, table `agentNotificationLog`, table `djmdCloudExportPlaylist`, table `djmdCloudExportSongPlaylist`, table `djmdCloudFilterPlaylist`, table `djmdSharedPlaylist`, table `djmdSharedPlaylistUser`, table `sqlite_sequence`.
 

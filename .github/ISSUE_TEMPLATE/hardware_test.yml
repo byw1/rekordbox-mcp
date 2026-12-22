@@ -1,0 +1,56 @@
+name: Real-gear test result
+description: You tried a beta feature in the real Rekordbox app or on a CDJ/XDJ. Tell us how it went.
+labels: ["hardware-test"]
+body:
+  - type: markdown
+    attributes:
+      value: "Thank you! The steps are in the [real-gear checklist](https://github.com/byw1/rekordbox-mcp/blob/main/docs/hardware-tests.md). Leave out any part you didn't try."
+  - type: input
+    id: rekordbox
+    attributes:
+      label: Rekordbox version
+      placeholder: "7.3.0"
+    validations:
+      required: true
+  - type: input
+    id: computer
+    attributes:
+      label: Computer
+      placeholder: "macOS 15, Apple Silicon"
+    validations:
+      required: true
+  - type: input
+    id: player
+    attributes:
+      label: Player and firmware (parts B and C)
+      placeholder: "CDJ-3000, firmware 3.19"
+  - type: dropdown
+    id: edits
+    attributes:
+      label: A. Library editing, and undo, in Rekordbox
+      options: ["Not tried", "Pass", "Fail"]
+  - type: dropdown
+    id: cues-rb
+    attributes:
+      label: B. Edited cues in Rekordbox
+      options: ["Not tried", "Pass", "Fail"]
+  - type: dropdown
+    id: cues-player
+    attributes:
+      label: B. Edited cues on the player
+      options: ["Not tried", "Pass", "Fail"]
+  - type: dropdown
+    id: usb-player
+    attributes:
+      label: C. USB stick on the player
+      options: ["Not tried", "Pass", "Fail"]
+  - type: dropdown
+    id: usb-rb
+    attributes:
+      label: C. The same stick back in Rekordbox
+      options: ["Not tried", "Pass", "Fail"]
+  - type: textarea
+    id: notes
+    attributes:
+      label: What happened?
+      description: Anything that looked wrong, and photos if you have them. Blur track names if you want to.

@@ -25,6 +25,7 @@ What the app does to keep you safe:
 - If any of a plugin's files change after that, it is off again until you say yes.
 - Plugins get a copy of your library. Through the app they can only *suggest* changes: you see the usual preview, and nothing is written until you agree.
 - A plugin that crashes while loading is skipped, and `plugins` tells you why. To start with every plugin off, set `RBC_NO_PLUGINS=1`.
+- In read-only mode no new plugin can be turned on, and changes a plugin suggests are refused. Plugins that were already on keep running, and the app can't stop a plugin's own code from touching files, so turn those off too if you want to be certain.
 
 ## Write your first plugin
 
