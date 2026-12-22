@@ -13,7 +13,7 @@
 import { promises as fsp } from 'node:fs';
 import { join } from 'node:path';
 import type { EditOp } from './edits.js';
-import { normaliseText, similarity, splitArtists, splitTitle, type FetchLike } from './importer.js';
+import { clipName, normaliseText, similarity, splitArtists, splitTitle, type FetchLike } from './importer.js';
 import type { Track } from './library.js';
 import { companionDir } from './locate.js';
 
@@ -43,12 +43,12 @@ export function onlineLookupBlocked(env: NodeJS.ProcessEnv = process.env): boole
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-const quote = (s: string): string => `"${s.replace(/[\\"]/g, ' ').replace(/\s+/g, ' ').trim()}"`;
+const quote = (s: string): string => `"${clipName(s).replace(/[\\"]/g, ' ').replace(/\s+/g, ' ').trim()}"`;
 
 /** What to ask for: artist and title as tagged, or split out of an "Artist - Title" title. */
 export function lookupTerms(t: Pick<Track, 'title' | 'artist'>): { title: string; artists: string[] } | null {
-  let title = t.title.trim();
-  let artist = t.artist.trim();
+  let title = clipName(t.title.trim());
+  let artist = clipName(t.artist.trim());
   if (!artist) {
     const m = /^(.+?)\s+[-–—]\s+(.+)$/.exec(title);
     if (!m) return null;
@@ -61,7 +61,8 @@ export function lookupTerms(t: Pick<Track, 'title' | 'artist'>): { title: string
 
 /** The title without its "(Extended Mix)" part, but with capitals and accents kept. */
 function bareTitle(title: string): string {
-  return title.replace(/\s*[([][^)\]]*[)\]]/g, ' ').replace(/\s+(?:feat|ft|featuring)\.?\s.+$/i, '').replace(/\s+/g, ' ').trim() || title;
+  const t = clipName(title);
+  return t.replace(/\s*[([][^)\]]*[)\]]/g, ' ').replace(/\s+(?:feat|ft|featuring)\.?\s.+$/i, '').replace(/\s+/g, ' ').trim() || t;
 }
 
 export function searchUrl(terms: { title: string; artists: string[] }): string {

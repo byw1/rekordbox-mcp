@@ -25,7 +25,7 @@ interface Section {
 function sections(phrases: Phrase[]): Section[] {
   const out: Section[] = [];
   for (const p of phrases) {
-    const label = p.label.replace(/\s+\d+$/, '');
+    const label = p.label.replace(/ \d+$/, '');
     const last = out[out.length - 1];
     if (last && last.label === label) last.endBeat = p.endBeat;
     else out.push({ label, startBeat: p.startBeat, endBeat: p.endBeat });

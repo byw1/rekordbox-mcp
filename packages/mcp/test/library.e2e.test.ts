@@ -81,7 +81,7 @@ describe.skipIf(!existsSync(SERVER))('repair, enrich and convert tools over stdi
   it('keeps tag lookup off until the user agrees', async () => {
     const r = json(await call('look_up_tags', { trackIds: ['1'] }));
     expect(r.off).toBe(true);
-    expect(r.message).toMatch(/musicbrainz\.org/);
+    expect(r.message).toContain('go to musicbrainz.org');
     expect(json(await call('companion_settings')).onlineLookup).toBe(false);
     expect(json(await call('companion_settings', { onlineLookup: true })).onlineLookup).toBe(true);
     // Nothing to ask about: no request is made.

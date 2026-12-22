@@ -181,6 +181,16 @@ describe('MusicBrainz lookup', () => {
     expect(await ask('Losing It', [rec({ 'artist-credit': [{ name: 'Nobody' }] })])).toBeNull();
   });
 
+  it('stays quick on a damaged title full of spaces', () => {
+    const t0 = Date.now();
+    for (const junk of [' ', '(', 'a - ', '(ft ']) {
+      const title = `a${junk.repeat(200_000)}b`;
+      const terms = lookupTerms({ title, artist: '' }) ?? { title, artists: [title] };
+      expect(searchUrl(terms).length).toBeLessThan(10_000);
+    }
+    expect(Date.now() - t0).toBeLessThan(2000);
+  });
+
   it('waits its turn, retries when busy, remembers answers and explains failures', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'rbc-mb-'));
     let n = 0;
