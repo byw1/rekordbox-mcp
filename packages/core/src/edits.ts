@@ -39,7 +39,13 @@ export type EditOp =
   /** Sets a hot cue (slot A–H, replacing what is there) or adds a memory cue ("memory"), optionally as a loop. */
   | { op: 'setCue'; trackId: string; slot: string; timeMs: number; loopEndMs?: number | null; comment?: string }
   /** Removes a hot cue by slot, a memory cue by time, or all hot/memory cues of a track. */
-  | { op: 'deleteCue'; trackId: string; slot?: string; timeMs?: number; all?: 'hot' | 'memory' | 'all' };
+  | { op: 'deleteCue'; trackId: string; slot?: string; timeMs?: number; all?: 'hot' | 'memory' | 'all' }
+  /** Sets the release year (null clears it). */
+  | { op: 'setYear'; trackIds: string[]; year: number | null }
+  /** Sets the record label (creating it if new); empty or null clears it. */
+  | { op: 'setLabel'; trackIds: string[]; label: string | null }
+  /** Points a track at the place its audio file moved to. The file type must stay the same, so the analysis and cues still fit. */
+  | { op: 'relocateTrack'; trackId: string; path: string };
 
 export interface Change {
   area: 'playlist' | 'track' | 'tag';
@@ -91,6 +97,8 @@ export class EditRunner {
   readonly warnings: string[] = [];
   /** Tracks whose cues changed (their analysis files must be updated to match). */
   readonly cueTracks = new Set<string>();
+  /** Tracks whose audio file moved: id → old and new path (their analysis files name the path too). */
+  readonly movedTracks = new Map<string, { from: string; to: string }>();
   private usn: number | null = null;
   private readonly now: Date;
   private readonly ts: string;
@@ -278,6 +286,9 @@ export class EditRunner {
       case 'sortFolder': return this.sortFolder(op.folder, op.descending, op.foldersFirst);
       case 'setCue': return this.setCue(op);
       case 'deleteCue': return this.deleteCue(op);
+      case 'setYear': return this.setYear(op.trackIds, op.year);
+      case 'setLabel': return this.setLabel(op.trackIds, op.label);
+      case 'relocateTrack': return this.relocateTrack(op.trackId, op.path);
       default: throw new EditError(`Unknown change "${(op as { op: string }).op}".`);
     }
   }
@@ -634,6 +645,54 @@ export class EditRunner {
     if (!moving.length) return;
     this.touch('djmdContent', moving, { GenreID: target.id });
     this.changes.push({ area: 'track', action: 'retag genre', target: `${moving.length} track${moving.length > 1 ? 's' : ''}`, before: [...new Set(src.map((g) => g.Name))].join(', '), after: target.name });
+  }
+
+  // ------------------------------------------------------------- year and label
+
+  private setYear(ids: string[], year: number | null): void {
+    if (year !== null && !(Number.isInteger(year) && year >= 1900 && year <= 2100)) throw new EditError('Give a four-digit year, like 2019.');
+    this.contentField(ids, 'ReleaseYear', year, (v) => (num(v) ? String(num(v)) : 'no year'), 'year');
+  }
+
+  private setLabel(ids: string[], label: string | null): void {
+    if (!this.cols('djmdLabel').size) throw new EditError('This library has no label table.');
+    const rows = this.db.all(`SELECT ID, Name FROM djmdLabel l WHERE ${this.alive('l', 'djmdLabel')}`).map((r) => ({ id: str(r.ID), name: str(r.Name) }));
+    const want = label?.trim() ?? '';
+    let id: string | null = null;
+    if (want) {
+      id = (rows.find((r) => r.name === want) ?? rows.find((r) => norm(r.name) === norm(want)))?.id ?? null;
+      if (!id) {
+        id = this.newNumericId('djmdLabel');
+        this.insert('djmdLabel', { ID: id, Name: want, UUID: randomUUID(), rb_local_usn: this.bump() });
+        rows.push({ id, name: want });
+      }
+    }
+    const names = new Map(rows.map((r) => [r.id, r.name]));
+    this.contentField(ids, 'LabelID', id, (v) => names.get(str(v)) || 'no label', 'label');
+  }
+
+  // ------------------------------------------------------------- moved files
+
+  private relocateTrack(trackId: string, path: string): void {
+    const t = this.tracks([trackId])[0]!;
+    // Rekordbox stores forward slashes on every system.
+    const to = path.trim().replace(/\\/g, '/');
+    if (!/^(\/|[A-Za-z]:\/)/.test(to) || to.endsWith('/')) throw new EditError(`"${path}" is not a full path to a file.`);
+    const row = this.db.get('SELECT FolderPath, FileNameL, OrgFolderPath FROM djmdContent WHERE ID=?', [t.id]) ?? {};
+    const from = str(row.FolderPath);
+    if (from === to) return;
+    const ext = (p: string): string => /\.([A-Za-z0-9]+)$/.exec(p)?.[1]?.toLowerCase() ?? '';
+    const same = (a: string, b: string): boolean => a === b || [a, b].every((x) => x === 'aif' || x === 'aiff');
+    if (!same(ext(from), ext(to))) throw new EditError(`"${t.label}" is a .${ext(from)} file and the new one is .${ext(to)}. A different format would put the beat grid and cues out of place, so import it as a new track instead.`);
+    const other = this.db.get(`SELECT ID FROM djmdContent c WHERE ${this.alive('c', 'djmdContent')} AND FolderPath=? AND ID<>?`, [to, t.id]);
+    if (other) throw new EditError(`The file for "${t.label}" is already in your library as another track (id ${str(other.ID)}). Merge the two copies instead.`);
+    const values: Record<string, BindValue> = { FolderPath: to };
+    const name = to.split('/').pop()!;
+    if (str(row.FileNameL) !== name) values.FileNameL = name;
+    if (str(row.OrgFolderPath) === from && from) values.OrgFolderPath = to;
+    this.touch('djmdContent', [t.id], values);
+    this.movedTracks.set(t.id, { from: this.movedTracks.get(t.id)?.from ?? from, to });
+    this.changes.push({ area: 'track', action: 'relink file', target: t.label, before: from || 'no file', after: to });
   }
 
   // ------------------------------------------------------------- folders
