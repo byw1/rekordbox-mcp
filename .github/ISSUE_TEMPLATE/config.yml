@@ -6,6 +6,9 @@ contact_links:
   - name: Security problem
     url: https://github.com/byw1/rekordbox-mcp/security/advisories/new
     about: Please report security issues privately.
+  - name: Build it yourself as a plugin
+    url: https://github.com/byw1/rekordbox-mcp/blob/main/docs/guide/plugins.md
+    about: Add your own Claude tools, crates, exports and Stream Deck keys.
   - name: Troubleshooting guide
     url: https://github.com/byw1/rekordbox-mcp/blob/main/docs/troubleshooting.md
     about: Fixes for the most common setup problems.

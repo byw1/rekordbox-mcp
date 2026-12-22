@@ -59,6 +59,8 @@
     { "name": "create_diagnostics_report", "description": "Save a redacted diagnostics report to attach to a bug report" },
     { "name": "usage_stats", "description": "See or change the opt-in anonymous usage statistics (off by default)" },
     { "name": "repair_library", "description": "Check library files for damage or interrupted changes; recover, list or restore backups" },
+    { "name": "plugins", "description": "See the community plugins in your plugins folder, what each may do and whether it is on" },
+    { "name": "set_plugin", "description": "Turn a community plugin on or off (asks you first)" },
     { "name": "import_playlist", "description": "Import a Spotify, Beatport or SoundCloud playlist (or pasted list): match to your library, list what's missing" },
     { "name": "export_to_usb", "description": "Put a set or playlists on a USB stick or SD card that CDJs can play (plan first)" },
     { "name": "set_history", "description": "How your sets have changed over the months: tempo, energy, genres, new music" }

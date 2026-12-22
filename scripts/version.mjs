@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const P = (p) => join(root, p);
 const files = {
-  json: ['package.json', 'packages/core/package.json', 'packages/mcp/package.json', 'packages/streamdeck/package.json', 'packages/mcp/manifest.json'],
+  json: ['package.json', 'packages/core/package.json', 'packages/plugin-api/package.json', 'packages/mcp/package.json', 'packages/streamdeck/package.json', 'packages/mcp/manifest.json'],
   sd: 'packages/streamdeck/com.byw1.rekordbox-companion.sdPlugin/manifest.json',
   server: 'packages/mcp/src/server.ts',
 };

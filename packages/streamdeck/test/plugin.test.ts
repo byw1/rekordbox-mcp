@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PluginHost } from '@rekordbox-companion/plugin-api/host';
 import { renderKey, wrap } from '../src/render.js';
 
 const ROOT = join(import.meta.dirname, '..', '..', '..');
@@ -59,6 +60,10 @@ describe.skipIf(!existsSync(PLUGIN))('plugin against a fake Stream Deck', () => 
     writeFileSync(join(dir, 'sets', 'friday.json'), JSON.stringify({ id: 'friday', name: 'Friday', createdAt: new Date().toISOString(), tracks }));
     writeFileSync(join(dir, 'active-set.json'), JSON.stringify({ setId: 'friday', position: 0, updatedAt: new Date().toISOString() }));
 
+    // A community plugin the DJ turned on in Claude
+    cpSync(join(ROOT, 'examples/plugins/wedding-tools'), join(dir, 'plugins', 'wedding-tools'), { recursive: true });
+    await new PluginHost({ dir }).setEnabled('wedding-tools', true);
+
     wss = new WebSocketServer({ port: 0 });
     const port = (wss.address() as { port: number }).port;
     const connected = new Promise<WebSocket>((resolve) => wss.on('connection', resolve));
@@ -82,6 +87,9 @@ describe.skipIf(!existsSync(PLUGIN))('plugin against a fake Stream Deck', () => 
     for (const a of ['now', 'next', 'prev', 'set', 'mix', 'wheel', 'timer', 'session', 'sets', 'clock', 'ask']) {
       sock.send(JSON.stringify({ event: 'willAppear', action: `${P}.${a}`, context: a, device: 'dev', payload: { controller: 'Keypad', coordinates: { column: 0, row: 0 }, isInMultiAction: false, settings: {} } }));
     }
+    for (const [context, pluginKey] of [['plugin', 'wedding-tools/requests'], ['plugin-gone', 'nope/key'], ['plugin-unset', undefined]]) {
+      sock.send(JSON.stringify({ event: 'willAppear', action: `${P}.plugin`, context, device: 'dev', payload: { controller: 'Keypad', coordinates: { column: 0, row: 0 }, isInMultiAction: false, settings: { pluginKey } } }));
+    }
     for (const a of ['dial-mix', 'dial-set', 'dial-bpm', 'dial-timeline']) {
       sock.send(JSON.stringify({ event: 'willAppear', action: `${P}.${a}`, context: a, device: 'dev', payload: { controller: 'Encoder', coordinates: { column: 0, row: 0 }, isInMultiAction: false, settings: {} } }));
     }
@@ -95,6 +103,20 @@ describe.skipIf(!existsSync(PLUGIN))('plugin against a fake Stream Deck', () => 
   afterAll(() => {
     proc?.kill();
     wss?.close();
+  });
+
+  it('draws and runs a key from a community plugin', async () => {
+    const face = (ctx: string) => decodeURIComponent(images.get(ctx) ?? '');
+    await waitFor(() => face('plugin').includes('REQUESTS') && face('plugin-gone').includes('missing'));
+    expect(face('plugin')).toContain('>0<');
+    expect(face('plugin-gone')).toContain('missing');
+    expect(face('plugin-unset')).toContain('settings');
+    await tap('plugin');
+    await waitFor(() => face('plugin').includes('>1<'));
+    expect(face('plugin')).toContain('>1<');
+    await tap('plugin', 650);
+    await waitFor(() => face('plugin').includes('>0<'));
+    expect(face('plugin')).toContain('>0<');
   });
 
   it('draws the last played track from history', () => {

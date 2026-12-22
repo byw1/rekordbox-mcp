@@ -1,0 +1,15 @@
+{
+  "name": "hello-crate",
+  "version": "1.0.0",
+  "description": "The smallest useful plugin: one smart crate.",
+  "author": "Rekordbox Companion",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "rekordboxCompanion": {
+    "apiVersion": 1,
+    "name": "Hello crate",
+    "entry": "index.mjs",
+    "permissions": ["library:read"]
+  }
+}
