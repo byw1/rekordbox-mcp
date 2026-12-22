@@ -1,0 +1,12 @@
+{
+  "name": "rekordbox-mcp",
+  "owner": { "name": "byw1", "url": "https://github.com/byw1" },
+  "metadata": { "description": "Rekordbox Companion: talk to your Rekordbox DJ library in Claude." },
+  "plugins": [
+    {
+      "name": "rekordbox-companion",
+      "description": "Search your Rekordbox DJ library, plan sets that mix, and tidy playlists and tags with preview, backup and undo.",
+      "source": { "source": "github", "repo": "byw1/rekordbox-mcp", "ref": "claude-plugin" }
+    }
+  ]
+}
