@@ -66,3 +66,7 @@ The images save as PNG from the page Claude makes. Nothing is uploaded: you choo
 ## Got a recipe?
 
 Look through the [recipe gallery](gallery.md), or [share yours](https://github.com/byw1/rekordbox-mcp/issues/new?template=recipe.yml).
+
+## How it picks tracks
+
+Every track gets an energy level from 1 to 10. If you tag energy yourself (a My Tag like "Peak time", or "Energy 7" in the comment, as Mixed In Key writes it), that wins; otherwise it's estimated from genre and BPM. Sets are planned with a beam search that follows an energy curve while keeping every mix harmonic and in tempo, and gives a bonus to transitions you've actually played before in your Rekordbox history.

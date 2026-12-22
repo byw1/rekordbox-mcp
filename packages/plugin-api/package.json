@@ -1,6 +1,6 @@
 {
   "name": "@rekordbox-companion/plugin-api",
-  "version": "0.1.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "main": "dist/index.js",
@@ -19,7 +19,7 @@
     "build": "tsc -b"
   },
   "dependencies": {
-    "@rekordbox-companion/core": "0.1.0",
+    "@rekordbox-companion/core": "0.4.0",
     "zod": "^4.6.7"
   }
 }

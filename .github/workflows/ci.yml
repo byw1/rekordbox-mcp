@@ -7,9 +7,7 @@ on:
   pull_request:
 
 permissions:
-  contents: write
-  id-token: write      # build provenance attestations on release tags
-  attestations: write
+  contents: read # the release jobs at the end ask for more, only on version tags
 
 jobs:
   build:
@@ -21,6 +19,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run version:check
       - run: npm run typecheck
       - run: npm run build
       - run: npm test
@@ -39,34 +38,40 @@ jobs:
           MCPB_SIGN_PKCS11_URI: ${{ secrets.MCPB_SIGN_PKCS11_URI }}
           MCPB_SIGN_PKCS11_PIN: ${{ secrets.MCPB_SIGN_PKCS11_PIN }}
         run: node scripts/sign-installers.mjs sign
-      - name: Checksums
-        run: node scripts/sign-installers.mjs checksums
-      - name: Build provenance
-        # Proves each installer was built by this workflow from this commit:
-        # `gh attestation verify <file> --repo byw1/rekordbox-mcp`
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: actions/attest-build-provenance@v2
-        with:
-          subject-path: |
-            out/Rekordbox-Companion.mcpb
-            out/com.byw1.rekordbox-companion.streamDeckPlugin
+      - name: npm package and Claude Code plugin
+        run: |
+          node scripts/package-channels.mjs npm
+          node scripts/package-channels.mjs check
+          node scripts/package-channels.mjs plugin
       - uses: actions/upload-artifact@v4
         with:
           name: installers
           path: |
             out/Rekordbox-Companion.mcpb
             out/com.byw1.rekordbox-companion.streamDeckPlugin
-            out/SHA256SUMS.txt
-      - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+            out/rekordbox-companion.tgz
+      - uses: actions/upload-artifact@v4
         with:
-          files: |
-            out/Rekordbox-Companion.mcpb
-            out/com.byw1.rekordbox-companion.streamDeckPlugin
-            out/SHA256SUMS.txt
-          body_path: .github/release-body.md
-          generate_release_notes: true
+          name: claude-plugin
+          path: out/claude-plugin/
+          include-hidden-files: true
+
+  windows-package:
+    # The command as one .exe folder for winget, started once on the sample library.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node scripts/package-channels.mjs windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-package
+          path: out/rekordbox-companion-windows-x64.zip
 
   bench:
     # Fails the PR when a hot path gets more than 50% slower than
@@ -150,3 +155,166 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
+
+  # ------------------------------------------------------------------ releases
+  # Everything below runs only on a version tag, after every job above passed.
+  # RELEASING.md explains the flow, docs/publishing.md each channel.
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, windows-package, bench, e2e-installers, smoke-mac-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write # build provenance
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: The tag matches the version in the code
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: installers
+          path: release
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-package
+          path: release
+      - run: node scripts/sign-installers.mjs checksums release
+      - name: Build provenance
+        # Proves each file was built by this workflow from this commit:
+        # `gh attestation verify <file> --repo byw1/rekordbox-mcp`
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            release/*.mcpb
+            release/*.streamDeckPlugin
+            release/*.tgz
+            release/*.zip
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release/*
+          body_path: .github/release-body.md
+          generate_release_notes: true
+      - name: Registry, Homebrew and winget manifests
+        run: node scripts/package-channels.mjs manifests release
+        env:
+          NPM_PUBLISH: ${{ vars.NPM_PUBLISH }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manifests
+          path: |
+            out/server.json
+            out/rekordbox-companion.rb
+            out/winget/
+
+  npm:
+    # Off until the package exists on npm and trusts this workflow (docs/publishing.md).
+    if: startsWith(github.ref, 'refs/tags/v') && vars.NPM_PUBLISH == 'true'
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing: no token to store
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v4
+        with:
+          name: installers
+      - run: npm publish ./rekordbox-companion.tgz --access public
+
+  mcp-registry:
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.npm.result != 'failure' }}
+    needs: [release, npm]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # proves to the registry that this is byw1's repository
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.28
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: manifests
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          archive=mcp-publisher_linux_amd64.tar.gz
+          base="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl -fsSLO "$base/$archive"
+          curl -fsSLO "$base/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+      - run: ./mcp-publisher login github-oidc
+      - run: ./mcp-publisher publish
+
+  homebrew:
+    # Installs the new formula on a Mac first, then commits it to Formula/ on main.
+    needs: release
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: manifests
+          path: manifests
+      - name: Install and test it
+        run: |
+          brew tap-new --no-git byw1/check
+          cp manifests/rekordbox-companion.rb "$(brew --repository byw1/check)/Formula/"
+          brew install byw1/check/rekordbox-companion
+          brew test byw1/check/rekordbox-companion
+      - name: Commit it
+        run: |
+          mkdir -p Formula
+          cp manifests/rekordbox-companion.rb Formula/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula
+          git diff --cached --quiet && exit 0
+          git commit -m "chore: Homebrew formula for ${GITHUB_REF_NAME}"
+          git pull --rebase origin main
+          git push origin HEAD:main
+
+  claude-plugin:
+    # The ready-to-run plugin lives on its own branch, so the built files stay out of main.
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: claude-plugin
+          path: plugin
+      - env:
+          REMOTE: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
+        run: |
+          git clone --quiet --depth 1 --branch claude-plugin "$REMOTE" branch || { git init --quiet -b claude-plugin branch && git -C branch remote add origin "$REMOTE"; }
+          find branch -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -R plugin/. branch/
+          cd branch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && exit 0
+          git commit --quiet -m "Rekordbox Companion ${GITHUB_REF_NAME}"
+          git push origin claude-plugin
