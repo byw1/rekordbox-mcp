@@ -1,0 +1,25 @@
+name: Homebrew
+
+# Installs the formula in Formula/ and runs its test when it changes by hand.
+# Releases test and commit a new one themselves (the homebrew job in ci.yml).
+
+on:
+  pull_request:
+    paths: ['Formula/**', '.github/workflows/homebrew.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  formula:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install and test it
+        run: |
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew tap-new --no-git byw1/check
+          cp Formula/rekordbox-companion.rb "$(brew --repository byw1/check)/Formula/"
+          brew install byw1/check/rekordbox-companion
+          brew test byw1/check/rekordbox-companion
