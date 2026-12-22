@@ -38,6 +38,11 @@
     "demo:hero": "node scripts/demo/hero.mjs",
     "package": "node scripts/package-channels.mjs"
   },
+  "overrides": {
+    "external-editor": {
+      "tmp": "^0.2.7"
+    }
+  },
   "devDependencies": {
     "@types/node": "^22.10.0",
     "esbuild": "^0.28.2",
