@@ -753,7 +753,7 @@ export class RekordboxLibrary {
     const real = this.tracks.filter((t) => !t.isSample);
     const groups = new Map<string, Track[]>();
     for (const t of real) {
-      const k = normalise(`${t.artist}|${t.title}`).replace(/\s*\((original mix|extended mix|original)\)\s*/g, '').trim();
+      const k = normalise(`${t.artist}|${t.title}`).replace(/\s+/g, ' ').replace(/ ?\((original mix|extended mix|original)\) ?/g, '').trim();
       if (!t.title) continue;
       const g = groups.get(k) ?? [];
       g.push(t);

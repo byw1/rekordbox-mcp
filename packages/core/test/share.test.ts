@@ -23,6 +23,7 @@ import {
   setCard,
   startsFromHistory,
   textEms,
+  titleKey,
   totalScore,
   webLink,
   wrappedCards,
@@ -255,5 +256,19 @@ describe('library health score', () => {
     expect(cmp.before).toBe(totalScore(records[0]!.parts.filter((p) => p.id !== 'files')));
     expect(healthCard(now, cmp).svg).toContain('where it was on 2026-01-01');
     expect(compareHealth(records[0]!, messy)).toBeNull();
+  });
+});
+
+describe('odd titles', () => {
+  it('stays fast on long runs of spaces and brackets', () => {
+    const nasty = [`a${' '.repeat(50_000)}b`, '(ft'.repeat(20_000), '('.repeat(50_000)];
+    const began = performance.now();
+    for (const title of nasty) {
+      titleKey(title);
+      parseClock(title);
+      formatTracklist(buildTracklist([track({ title })]), 'mixcloud');
+    }
+    expect(performance.now() - began).toBeLessThan(2000);
+    expect(titleKey('Strobe  (feat. Someone) - Original Mix')).toBe('strobe');
   });
 });

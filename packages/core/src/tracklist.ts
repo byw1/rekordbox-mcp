@@ -106,7 +106,7 @@ function oneLine(s: string): string {
 
 /** "(Original Mix)" says nothing on a tracklist. Remixes and edits stay. */
 function cleanTitle(s: string): string {
-  return s.replace(/\s*[([]original( mix)?[)\]]\s*$/i, '') || s;
+  return s.trim().replace(/[([]original( mix)?[)\]]$/i, '').trim() || s;
 }
 
 /** 0:00, 59:59, 1:02:03 */
@@ -122,9 +122,9 @@ export function clockTime(sec: number, style: 'short' | 'padded' | 'full' = 'sho
 
 /** "1:02:30", "62:30" or "62m" / "1h 2m" → seconds. Null when it isn't a length. */
 export function parseClock(v: string): number | null {
-  const s = v.trim().toLowerCase();
+  const s = oneLine(v).toLowerCase();
   if (/^\d{1,3}(:[0-5]?\d){1,2}$/.test(s)) return s.split(':').reduce((a, p) => a * 60 + Number(p), 0);
-  const m = /^(?:(\d+)\s*h(?:ours?|rs?)?)?\s*(?:(\d+)\s*m(?:in(?:ute)?s?)?)?\s*(?:(\d+)\s*s(?:ec(?:ond)?s?)?)?$/.exec(s);
+  const m = /^(?:(\d{1,6}) ?h(?:ours?|rs?)?)? ?(?:(\d{1,6}) ?m(?:in(?:ute)?s?)?)? ?(?:(\d{1,6}) ?s(?:ec(?:ond)?s?)?)?$/.exec(s);
   return m && (m[1] || m[2] || m[3]) ? Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0) : null;
 }
 
@@ -143,7 +143,7 @@ export function formatTracklist(list: Tracklist, format: TracklistFormat): { tex
         return `${clockTime(e.startSec)} ${entryName(e)}`.replace(/</g, '(').replace(/>/g, ')');
       case 'mixcloud': {
         // Mixcloud splits on " - ", so a dash inside a name would end up in the wrong field.
-        const field = (s: string) => s.replace(/\s+[-–—]\s+/g, ', ');
+        const field = (s: string) => oneLine(s).replace(/ [-–—] /g, ', ');
         return `${e.hidden ? 'ID' : field(e.artist) || 'Unknown artist'} - ${e.hidden ? 'ID' : field(cleanTitle(e.title))} - ${clockTime(e.startSec, 'full')}`;
       }
       case '1001tracklists':
