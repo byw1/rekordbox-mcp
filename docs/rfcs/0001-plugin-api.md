@@ -1,8 +1,21 @@
 # RFC 0001: Plugin API
 
-- **Status:** Draft, open for comments in [#10](https://github.com/byw1/rekordbox-mcp/issues/10)
+- **Status:** Accepted; Phases 1 and 2 are built (see [As built](#as-built) and the [plugin guide](../guide/plugins.md)). Phase 3 is open for comments in [#10](https://github.com/byw1/rekordbox-mcp/issues/10)
 - **Author:** Rekordbox Companion maintainers
 - **Created:** 2026-12-16
+
+## As built
+
+Version 1 ships local plugins in both apps. Where it differs from the design below, this list is right:
+
+- **Who a plugin is lives in `package.json`**, not in the code: id (`name`), version, permissions and `apiVersion`. That way the DJ sees what a plugin asks for before any of its code runs.
+- **No build step.** A plugin is one `.mjs` file. It can export a function that receives `z`, so it has nothing to import.
+- **Turning a plugin on records a fingerprint of its files** in `plugins.json`. If they change, the plugin is off until the DJ turns it on again. The apps' settings screens can't list plugins, so Claude does it (`plugins`, `set_plugin`).
+- **State** is in `<companion folder>/plugin-data/<id>.json`, outside the plugin's own folder.
+- **Stream Deck keys** all appear as one action, *Plugin Key*, because Stream Deck needs every action listed in the app's manifest.
+- **Exports** go to `Music/Rekordbox Companion`, like the built-in ones, and the app names the file.
+- **Left out of version 1:** `energyEstimators`, `transitionScorers` and `ctx.sets`. They change results everywhere, so we'd like to see a real plugin that needs them first.
+- **Built-in features were not moved into plugins.** Plugin crates and set shapes join the built-in ones where they are used.
 
 ## Summary
 

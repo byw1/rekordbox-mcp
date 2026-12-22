@@ -5,8 +5,8 @@ Rekordbox Companion runs entirely on your computer.
 - **Reading.** It reads your Rekordbox library (`master.db` and analysis files) into a private copy in memory. Reading never changes them.
 - **Changing.** It changes your library only when you ask Claude to and confirm a preview, only while Rekordbox is closed,
   and only after it has saved a verified backup in its own folder. Every change can be undone.
-- **Read-only mode.** Turn it on in the Claude extension settings (or set `RBC_READ_ONLY=1`) and nothing can change your Rekordbox library,
-  its analysis files or a USB stick. Saved sets and files you ask to export still work.
+- **Read-only mode.** Turn it on in the Claude extension settings (or set `RBC_READ_ONLY=1`) and the app refuses every change to your Rekordbox library,
+  its analysis files or a USB stick. Saved sets and files you ask to export still work. A community plugin you already turned on is its own program, which this switch cannot fully control.
 - **Its own files.** Saved sets, the change history, backups and the diagnostics reports you ask for live in its app-data folder
   (`~/Library/Application Support/Rekordbox Companion` on a Mac, `%APPDATA%\Rekordbox Companion` on Windows).
   Playlist files you ask for go in `Music/Rekordbox Companion`.
@@ -19,6 +19,8 @@ Rekordbox Companion runs entirely on your computer.
   information about you or your library. When you ask Claude to import a Spotify, Beatport or SoundCloud playlist link, it
   downloads that one public page (no account or key, nothing about your library is sent); matching happens on your computer. Turn it off with **Check for updates** in the Claude extension settings or any
   Stream Deck key's settings. It never downloads or installs anything by itself.
+- **Plugins.** [Community plugins](guide/plugins.md) are off until you turn one on. A plugin is someone else's code and could
+  use the network or your files, so only turn on ones you trust.
 - **No tracking by default.** There are no accounts, and anonymous usage statistics are **off** unless you turn them on (see below).
 - **Claude.** The answers to your questions (track names, BPM, keys and so on) are shared with Claude as part of your
   conversation, under Anthropic's privacy policy. Nothing else from your library is sent.

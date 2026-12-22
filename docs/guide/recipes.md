@@ -54,4 +54,4 @@ Stuck mid-set? *"What should I play after this?"* (`suggest_next_tracks`), or tu
 
 ## Got a recipe?
 
-Share it in [Discussions](https://github.com/byw1/rekordbox-mcp/discussions) or add it here in a pull request.
+Look through the [recipe gallery](gallery.md), or [share yours](https://github.com/byw1/rekordbox-mcp/issues/new?template=recipe.yml).

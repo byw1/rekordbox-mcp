@@ -55,6 +55,14 @@ describe.skipIf(!existsSync(SERVER))('read-only mode over stdio', () => {
     expect(on.filter((t) => t.annotations?.destructiveHint).map((t) => t.name)).toEqual([]);
   });
 
+  it('turns no new plugin on, but can still turn one off', async () => {
+    const on = await ro.callTool({ name: 'set_plugin', arguments: { id: 'any-plugin', on: true } });
+    expect(on.isError).toBe(true);
+    expect(JSON.stringify(on.content)).toContain('Read-only mode is on');
+    const off = await ro.callTool({ name: 'set_plugin', arguments: { id: 'any-plugin', on: false } });
+    expect(JSON.stringify(off.content)).not.toContain('Read-only mode is on');
+  });
+
   it('tells Claude and the setup checklist', async () => {
     expect(ro.getInstructions()).toContain('READ-ONLY MODE IS ON');
     expect(rw.getInstructions()).not.toContain('READ-ONLY MODE IS ON');

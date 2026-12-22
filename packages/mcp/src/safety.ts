@@ -21,8 +21,15 @@ export const WRITE_TOOLS: ReadonlySet<string> = new Set([
   'export_to_usb',
 ]);
 
-/** Tools with a mix of reads and writes: they stay, and the core refuses the writing half. */
-const MIXED_TOOLS: ReadonlySet<string> = new Set(['repair_library']);
+/**
+ * Tools that stay in read-only mode without their risky half, and whether what
+ * is left only reads. The core refuses repair_library's writes; set_plugin can
+ * only turn plugins off, which still saves a setting.
+ */
+const MIXED_TOOLS: ReadonlyMap<string, { readOnlyHint: boolean }> = new Map([
+  ['repair_library', { readOnlyHint: true }],
+  ['set_plugin', { readOnlyHint: false }],
+]);
 
 /** Beta tools and what has not been confirmed yet. */
 export const BETA_TOOLS: Readonly<Record<string, string>> = {
@@ -49,7 +56,8 @@ export function applySafety(server: McpServer, opts: { readOnly: boolean }): voi
     let cfg = config as ToolConfig;
     if (opts.readOnly) {
       if (WRITE_TOOLS.has(tool) || (cfg.annotations?.destructiveHint === true && !MIXED_TOOLS.has(tool))) return undefined;
-      if (MIXED_TOOLS.has(tool)) cfg = { ...cfg, annotations: { ...cfg.annotations, readOnlyHint: true, destructiveHint: false } };
+      const mixed = MIXED_TOOLS.get(tool);
+      if (mixed) cfg = { ...cfg, annotations: { ...cfg.annotations, ...mixed, destructiveHint: false } };
     }
     const beta = Object.hasOwn(BETA_TOOLS, tool) ? BETA_TOOLS[tool] : undefined;
     if (beta) cfg = { ...cfg, title: `${cfg.title ?? tool} (beta)`, description: `${cfg.description ?? ''} BETA: ${beta}. Tell the user it is beta the first time you use it in a chat.` };
