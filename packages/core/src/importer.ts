@@ -538,17 +538,21 @@ export interface MatchOptions {
 /** Index of a library for matching many external tracks quickly. */
 export class TrackMatcher {
   private prepared = new Map<string, Prepared>();
-  private postings = new Map<string, Track[]>();
+  /** Word → positions in `tracks`. */
+  private postings = new Map<string, number[]>();
+  /** Shared words per track for the current search, plus one (0 = not seen); cleared after each search. */
+  private seen: Uint16Array;
 
   constructor(readonly tracks: readonly Track[]) {
-    for (const t of tracks) {
+    this.seen = new Uint16Array(tracks.length);
+    for (const [i, t] of tracks.entries()) {
       if (t.isSample) continue;
       // Files tagged only "Artist - Title" in the title field.
       const dash = !t.artist ? /^(.+?)\s+[-–—]\s+(.+)$/.exec(clipName(t.title)) : null;
       const p = dash ? prepare(dash[2]!, splitArtists(dash[1]!)) : prepare(t.title, splitArtists(t.artist), undefined, t.remixer ? splitArtists(t.remixer) : undefined);
       if (t.remixer && !p.version && /remix|edit|rework|dub/i.test(t.title)) p.version = normaliseText(`${t.remixer} remix`);
       this.prepared.set(t.id, p);
-      for (const w of new Set(p.tokens.length ? p.tokens : p.base.split(' '))) (this.postings.get(w) ?? this.postings.set(w, []).get(w)!).push(t);
+      for (const w of new Set(p.tokens.length ? p.tokens : p.base.split(' '))) (this.postings.get(w) ?? this.postings.set(w, []).get(w)!).push(i);
     }
   }
 
@@ -572,17 +576,37 @@ export class TrackMatcher {
 
   candidates(ext: ExternalTrack, limit = 5): MatchCandidate[] {
     const a = prepare(ext.title, ext.artists, ext.mix, ext.remixers);
-    const counts = new Map<Track, number>();
-    for (const w of a.tokens.length ? a.tokens : a.base.split(' ')) for (const t of this.postings.get(w) ?? []) counts.set(t, (counts.get(t) ?? 0) + 1);
-    // Also look through the artist's tracks, for retitled or misspelt songs.
-    if (a.artists.length && counts.size < 400) {
-      for (const t of this.tracks) {
-        if (counts.has(t) || t.isSample) continue;
-        const b = this.prepared.get(t.id);
-        if (b && artistScore(a.artists, b.artists) === 1) counts.set(t, 0);
+    const { seen, tracks } = this;
+    const found: number[] = [];
+    for (const w of a.tokens.length ? a.tokens : a.base.split(' ')) {
+      for (const i of this.postings.get(w) ?? []) {
+        if (!seen[i]) {
+          seen[i] = 1;
+          found.push(i);
+        }
+        seen[i]!++;
       }
     }
-    const pool = [...counts.entries()].sort((x, y) => y[1] - x[1]).slice(0, 300).map(([t]) => t);
+    // Also look through the artist's tracks, for retitled or misspelt songs.
+    if (a.artists.length && found.length < 400) {
+      for (const [i, t] of tracks.entries()) {
+        if (seen[i] || t.isSample) continue;
+        const b = this.prepared.get(t.id);
+        if (b && artistScore(a.artists, b.artists) === 1) {
+          seen[i] = 1;
+          found.push(i);
+        }
+      }
+    }
+    // The 300 tracks sharing the most words, first found first. A common word
+    // can match the whole library, so group by count instead of sorting it all.
+    const byCount: Track[][] = [];
+    for (const i of found) {
+      const group = (byCount[seen[i]!] ??= []);
+      if (group.length < 300) group.push(tracks[i]!);
+      seen[i] = 0;
+    }
+    const pool = byCount.reverse().flat().slice(0, 300);
     return pool
       .map((t) => ({ track: t, score: this.scorePrepared(a, ext, this.prepared.get(t.id)!, t) }))
       .filter((c) => c.score > 0.3)
