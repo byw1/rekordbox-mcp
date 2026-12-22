@@ -8,6 +8,9 @@ Add a line under **Unreleased** in every user-facing PR. `npm run version:bump` 
 
 ### Added
 - Read-only mode: one switch in the extension settings (or `RBC_READ_ONLY=1`) turns off every change to your Rekordbox library and USB sticks. The core refuses the writes itself, and the editing tools disappear from Claude.
+- Share a library check: ask Claude to "check my library and share the result". It tests a temporary copy, shows an anonymous report and opens a filled-in GitHub form, so the compatibility list can grow with one click.
+- A real-gear checklist with open results (docs/hardware-tests.md), and an honest comparison with other Rekordbox tools (docs/comparison.md).
+- Security: CodeQL, dependency audits and the OpenSSF Scorecard run on the repository for free.
 - Beta labels: library editing, cue editing and USB export now say "beta" until several people confirm them in the real Rekordbox app and on real players.
 - Streaming imports, USB export and set history: `import_playlist` reads public Spotify, Beatport and SoundCloud playlists (or pasted lists and CSVs), matches them to the library and lists what's missing with store links; `export_to_usb` writes CDJ-ready sticks (audio, analysis and a new export.pdb writer), planned first and never overwriting a Rekordbox-made stick without a backup; `set_history` shows how sets evolved month by month. The USB reader now reads row counts the way Rekordbox packs them, fixing pages with more than 255 rows.
 - Library writes: genre changes and bulk retagging (`retag_tracks`, genre spelling fixes), playlist folder paths ("Gigs/2026/December") and A–Z folder sorting, drag-to-reorder playlists in the panel, and cue editing (`edit_cues`: hot cues A–H, memory cues and loops by bar, beat or phrase) written to both the library and the track's analysis files, backed up, verified and undoable ([#78](https://github.com/byw1/rekordbox-mcp/pull/78)).

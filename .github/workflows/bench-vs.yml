@@ -21,8 +21,8 @@ jobs:
   bench:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -30,16 +30,20 @@ jobs:
       - run: npm run build
       - uses: astral-sh/setup-uv@v6
       - name: davehenke/rekordbox-mcp
+        env:
+          REF: ${{ inputs.davehenke_ref }}
         run: |
           git clone https://github.com/davehenke/rekordbox-mcp "$RUNNER_TEMP/davehenke"
           cd "$RUNNER_TEMP/davehenke"
-          git checkout "${{ inputs.davehenke_ref }}"
+          git checkout "$REF"
           uv sync
           # pyrekordbox needs the database key once (the sample library uses the standard key)
           uv run python -m pyrekordbox download-key || true
-      - run: node scripts/bench-vs.mjs --tracks "${{ inputs.tracks }}" --dir "davehenke=$RUNNER_TEMP/davehenke"
+      - env:
+          TRACKS: ${{ inputs.tracks }}
+        run: node scripts/bench-vs.mjs --tracks "$TRACKS" --dir "davehenke=$RUNNER_TEMP/davehenke"
       - run: node scripts/trust-pages.mjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: bench-vs
           path: |

@@ -57,6 +57,7 @@
     { "name": "export_rekordbox_xml", "description": "Export playlists to a rekordbox.xml file" },
     { "name": "import_rekordbox_xml", "description": "Import playlists from a rekordbox.xml file" },
     { "name": "create_diagnostics_report", "description": "Save a redacted diagnostics report to attach to a bug report" },
+    { "name": "share_library_check", "description": "Test your library on a temporary copy and share an anonymous result, to grow the compatibility list" },
     { "name": "usage_stats", "description": "See or change the opt-in anonymous usage statistics (off by default)" },
     { "name": "repair_library", "description": "Check library files for damage or interrupted changes; recover, list or restore backups" },
     { "name": "import_playlist", "description": "Import a Spotify, Beatport or SoundCloud playlist (or pasted list): match to your library, list what's missing" },

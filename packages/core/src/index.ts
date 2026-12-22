@@ -19,6 +19,7 @@ export * from './diagnose.js';
 export * from './repair.js';
 export * from './telemetry.js';
 export * from './diagnostics.js';
+export * from './librarycheck.js';
 export * from './journey.js';
 export * from './venues.js';
 export * from './pdb.js';

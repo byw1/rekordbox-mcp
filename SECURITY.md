@@ -20,6 +20,7 @@ Include what you found, how to reproduce it (with a [sample library](CONTRIBUTIN
 ## In scope
 
 - Any way for the Claude extension or Stream Deck plugin to write to `master.db` without the preview → confirm → backup flow
+- Any way to change a library or USB stick while read-only mode is on
 - Corrupting a library or a backup, or making undo fail silently
 - SQL injection or escaping the read-only sandbox of `query_library`
 - Path traversal through playlist names, XML import, saved sets or settings
@@ -31,6 +32,16 @@ Include what you found, how to reproduce it (with a [sample library](CONTRIBUTIN
 - The fact that Rekordbox's database key is public. It has been published by the community for years (see pyrekordbox); this project does not add to that exposure.
 - Issues in Rekordbox, Claude or the Stream Deck app themselves. Report those to their vendors.
 
+## Automatic checks
+
+- **CodeQL** scans the code and the workflows on every pull request and every week.
+- **npm audit** fails the build if a package we ship has a known vulnerability. Dependabot proposes updates.
+- **[OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/byw1/rekordbox-mcp)** rates the repository's security practices independently.
+- **Fuzzing** feeds damaged libraries and analysis files to the readers every night.
+- **Releases** carry SHA-256 checksums and GitHub build provenance ([how to check](docs/signing.md)).
+
 ## Our safety design
+
+**Read-only mode** in the extension settings (or `RBC_READ_ONLY=1`) turns off every change to the library and USB sticks.
 
 See [Safe by design](README.md#safe-by-design) and [the architecture guide](docs/guide/architecture.md#safe-writes).

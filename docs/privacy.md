@@ -38,6 +38,10 @@ Everything waiting to be sent is in a readable file (`telemetry/pending.json` in
 
 There is no statistics server yet, so today nothing leaves your computer even with statistics on. If the project adds one, its address will be listed here and in the release notes before any data is sent.
 
+## Sharing a library check
+
+When you ask Claude to *"check my library and share the result"*, the extension tests a temporary copy of your library, deletes the copy, and shows you a short report: versions, rounded counts, timings and pass/fail. It has no track, artist, playlist or file names. A button opens a GitHub form with the report filled in. Nothing is sent until you press Submit there. The post is public and shows your GitHub username.
+
 ## Diagnostics reports
 
 When you ask Claude to *"create a diagnostics report"*, the extension saves a Markdown file you can attach to a bug report. It contains versions, your operating system, library size, the Rekordbox database layout (table and column names), setup and file checks, and recent error messages. Your home folder and user name become `~` and `<user>`, the library and app folders become `<library folder>` and `<companion folder>`, and quoted names, file names and email addresses are removed. Nothing is sent: you decide whether to attach it.
