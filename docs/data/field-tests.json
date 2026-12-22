@@ -6,14 +6,14 @@
       "id": "library-edits",
       "name": "Library editing (playlists, ratings, colours, comments, genres, My Tags)",
       "status": "beta",
-      "tools": ["edit_library", "retag_tracks", "apply_library_edit"],
+      "tools": ["edit_library", "retag_tracks", "apply_library_edit", "look_up_tags"],
       "tests": ["playlist-and-tags", "undo"]
     },
     {
       "id": "cue-edits",
       "name": "Cue editing (hot cues, memory cues, loops)",
       "status": "beta",
-      "tools": ["edit_cues"],
+      "tools": ["edit_cues", "suggest_cues"],
       "tests": ["cues-in-rekordbox", "cues-on-player"]
     },
     {
@@ -22,6 +22,20 @@
       "status": "beta",
       "tools": ["export_to_usb"],
       "tests": ["usb-on-player", "usb-in-rekordbox"]
+    },
+    {
+      "id": "file-rescue",
+      "name": "Missing-file rescue",
+      "status": "beta",
+      "tools": ["rescue_missing_files"],
+      "tests": ["relinked-in-rekordbox"]
+    },
+    {
+      "id": "convert",
+      "name": "Conversion to and from Serato, Traktor and Engine DJ",
+      "status": "beta",
+      "tools": ["import_dj_library", "export_dj_library"],
+      "tests": ["convert-import", "convert-serato", "convert-traktor", "convert-engine"]
     }
   ],
   "tests": {
@@ -30,7 +44,12 @@
     "cues-in-rekordbox": "Rekordbox shows new hot cues, memory cues and loops in the right place",
     "cues-on-player": "A CDJ or XDJ shows the same cues after Rekordbox exports the track",
     "usb-on-player": "A CDJ or XDJ loads and plays a stick written by export_to_usb, with playlists, waveforms, beat grid and cues",
-    "usb-in-rekordbox": "Rekordbox reads the same stick without errors"
+    "usb-in-rekordbox": "Rekordbox reads the same stick without errors",
+    "relinked-in-rekordbox": "Rekordbox plays relinked tracks and shows their cues, beat grid and waveform",
+    "convert-import": "Playlists and cues from a real Serato, Traktor or Engine DJ library show up in Rekordbox in the right place",
+    "convert-serato": "Serato shows the new crates, and cues in the MP3 copies are in the right place",
+    "convert-traktor": "Traktor imports the collection file with playlists, cues and beat grid",
+    "convert-engine": "Engine DJ Desktop imports the file with playlists, cues and beat grids"
   },
   "results": []
 }

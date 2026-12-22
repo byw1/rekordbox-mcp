@@ -7,6 +7,7 @@ Add a line under **Unreleased** in every user-facing PR. `npm run version:bump` 
 ## [Unreleased]
 
 ### Added
+- Convert, repair and enrich: `import_dj_library` brings playlists, cues, loops and ratings from Serato, Traktor and Engine DJ, and `export_dj_library` takes Rekordbox playlists to them; `rescue_missing_files` finds moved or renamed files and relinks them, keeping playlists, cues and grids; `suggest_cues` proposes cues at the intro, breakdown, drop and outro from Rekordbox's phrase analysis; `look_up_tags` fills missing years, labels and genres from MusicBrainz, off until you allow it because it sends artist and title to musicbrainz.org. `edit_library` can now set years and labels. Every library change is previewed, backed up and undoable. See the [guide](docs/guide/convert-and-repair.md).
 - Read-only mode: one switch in the extension settings (or `RBC_READ_ONLY=1`) turns off every change to your Rekordbox library and USB sticks. The core refuses the writes itself, and the editing tools disappear from Claude.
 - Share a library check: ask Claude to "check my library and share the result". It tests a temporary copy, shows an anonymous report and opens a filled-in GitHub form, so the compatibility list can grow with one click.
 - A real-gear checklist with open results (docs/hardware-tests.md), and an honest comparison with other Rekordbox tools (docs/comparison.md).

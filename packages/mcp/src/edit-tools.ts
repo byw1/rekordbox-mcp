@@ -31,7 +31,7 @@ export interface EditToolDeps {
   log?: (msg: string) => void;
 }
 
-type ToolResult = {
+export type ToolResult = {
   content: Array<{ type: 'text'; text: string }>;
   structuredContent?: Record<string, unknown>;
   isError?: boolean;
@@ -68,6 +68,8 @@ export const editOpSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('removeMyTag'), trackIds: ids, tag: z.string().min(1) }),
   z.object({ op: z.literal('mergeTracks'), keep: z.string().describe('The copy to keep (library_health suggests one)'), remove: ids.describe('Duplicate copies to fold into it') }),
   z.object({ op: z.literal('setGenre'), trackIds: ids, genre: z.string().nullable().describe('Genre name (created if new; matched ignoring case and dashes); null or "" clears') }),
+  z.object({ op: z.literal('setYear'), trackIds: ids, year: z.number().int().min(1900).max(2100).nullable().describe('Release year; null clears') }),
+  z.object({ op: z.literal('setLabel'), trackIds: ids, label: z.string().nullable().describe('Record label (created if new); null clears') }),
   z.object({ op: z.literal('renameGenre'), from: z.string().min(1).describe('Genre to retag (spelling variants included)'), to: z.string().min(1) }),
   z.object({ op: z.literal('ensureFolder'), path: z.string().min(1).describe('Folder path like "Gigs/2026/December"; missing folders are created'), ref: z.string().optional() }),
   z.object({ op: z.literal('sortFolder'), folder: z.string().nullable().optional().describe('Folder id, name or path; omit for the top level'), descending: z.boolean().optional(), foldersFirst: z.boolean().optional() }),
@@ -117,11 +119,13 @@ export async function confirm(server: McpServer, ctx: unknown, message: string, 
   }
 }
 
-export function planModel(plan: EditPlan) {
+/** What Claude sees of a preview. Long previews are cut; the panel still shows every change. */
+export function planModel(plan: EditPlan, maxChanges = Infinity) {
   return {
     planId: plan.id,
     summary: plan.summary,
-    changes: plan.changes.map((c) => `${c.action}: ${c.target}${c.before !== undefined ? ` (was ${c.before})` : ''}${c.after !== undefined ? ` → ${c.after}` : ''}`),
+    changes: plan.changes.slice(0, maxChanges).map((c) => `${c.action}: ${c.target}${c.before !== undefined ? ` (was ${c.before})` : ''}${c.after !== undefined ? ` → ${c.after}` : ''}`),
+    moreChanges: plan.changes.length > maxChanges ? plan.changes.length - maxChanges : undefined,
     warnings: plan.warnings.length ? plan.warnings : undefined,
     rekordboxOpen: plan.rekordboxRunning,
     next: plan.changes.length
@@ -131,24 +135,26 @@ export function planModel(plan: EditPlan) {
   };
 }
 
+/** Runs a write tool; any failure comes back in plain English with a one-click fix for the panel. */
+export async function guardEdit(fn: () => Promise<ToolResult>, log?: (msg: string) => void, fixCtx: { planId?: string; editId?: string } = {}): Promise<ToolResult> {
+  try {
+    return await fn();
+  } catch (e) {
+    if (!(e instanceof EditError)) log?.(`edit tool error: ${(e as Error).stack ?? e}`);
+    const problem = explainEditError(e, fixCtx);
+    const text = problem.fix ? `${problem.title} ${problem.fix}` : problem.title;
+    return { ...fail(text), structuredContent: { view: 'problem', problem } };
+  }
+}
+
+export const previewUi = (plan: EditPlan, title: string) => ({ view: 'changes', title, plan });
+
 export function registerEditTools(server: McpServer, deps: EditToolDeps, panelUri: string): void {
   const uiMeta = { ui: { resourceUri: panelUri } };
   const write = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false } as const;
   const previewOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const;
 
-  /** Runs a write tool; any failure comes back in plain English with a one-click fix for the panel. */
-  async function guard(fn: () => Promise<ToolResult>, fixCtx: { planId?: string; editId?: string } = {}): Promise<ToolResult> {
-    try {
-      return await fn();
-    } catch (e) {
-      if (!(e instanceof EditError)) deps.log?.(`edit tool error: ${(e as Error).stack ?? e}`);
-      const problem = explainEditError(e, fixCtx);
-      const text = problem.fix ? `${problem.title} ${problem.fix}` : problem.title;
-      return { ...fail(text), structuredContent: { view: 'problem', problem } };
-    }
-  }
-
-  const previewUi = (plan: EditPlan, title: string) => ({ view: 'changes', title, plan });
+  const guard = (fn: () => Promise<ToolResult>, fixCtx?: { planId?: string; editId?: string }) => guardEdit(fn, deps.log, fixCtx);
 
   // ------------------------------------------------------------- edit_library
   registerAppTool(
@@ -160,7 +166,7 @@ export function registerEditTools(server: McpServer, deps: EditToolDeps, panelUr
         'Stage changes to the Rekordbox library and show a preview of exactly what will change. Writes NOTHING: ' +
         'after the user agrees, call apply_library_edit with the returned planId. Changes: createPlaylist (or folder, optionally with tracks), ' +
         'renamePlaylist, deletePlaylist, movePlaylist, addTracks, removeTracks, reorderPlaylist, setRating, setColor, setComment, addMyTag, removeMyTag, ' +
-        'setGenre, renameGenre (merge spelling variants), ensureFolder (folder path like "Gigs/2026", created as needed), sortFolder (A–Z), setCue and deleteCue (hot cues A–H, memory cues, loops; also updates the analysis files). ' +
+        'setGenre, setYear, setLabel, renameGenre (merge spelling variants), ensureFolder (folder path like "Gigs/2026", created as needed), sortFolder (A–Z), setCue and deleteCue (hot cues A–H, memory cues, loops; also updates the analysis files). ' +
         'Batch related changes into one call; use "ref" on a created folder and pass it as "parent" of later creates; "parent" also takes a folder path. For cues at a bar or phrase, use edit_cues.',
       inputSchema: z.object({ changes: z.array(editOpSchema).min(1).max(200) }),
       annotations: previewOnly,

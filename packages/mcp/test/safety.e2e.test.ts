@@ -81,6 +81,19 @@ describe.skipIf(!existsSync(SERVER))('read-only mode over stdio', () => {
     expect(readFileSync(join(lib, 'master.db')).equals(before)).toBe(true);
   });
 
+  it('still reports on missing files and conversions, but writes no Serato crates', async () => {
+    const found = await ro.callTool({ name: 'rescue_missing_files', arguments: { trackIds: ['1'] } });
+    expect(found.isError).toBeFalsy();
+    expect(text(found)).not.toContain('planId');
+    const cues = await ro.callTool({ name: 'suggest_cues', arguments: { track: '1', addToExisting: true } });
+    expect(cues.isError).toBeFalsy();
+    expect((await ro.callTool({ name: 'export_dj_library', arguments: { app: 'serato' } })).isError).toBeFalsy();
+    const r = await ro.callTool({ name: 'export_dj_library', arguments: { app: 'serato', confirm: true } });
+    expect(r.isError).toBe(true);
+    expect(text(r)).toContain('Read-only mode is on');
+    expect(existsSync(join(lib, '..', 'Music', '_Serato_'))).toBe(false);
+  });
+
   it('labels beta tools in their title and description', async () => {
     for (const t of (await rw.listTools()).tools) {
       const beta = t.name in BETA_TOOLS;
