@@ -132,6 +132,8 @@ const TOOL_ARGS = {
   stems_and_loops: { track: '1' },
   check_analysis: { limit: 10 },
   retag_tracks: { fromGenre: 'House', set: { rating: 4 } },
+  suggest_cues: { track: '1', addToExisting: true },
+  export_dj_library: { app: 'serato' }, // plan only: writes nothing without confirm
   edit_cues: { track: '1', set: [{ slot: 'B', at: { ms: 45000 } }] },
 };
 /** Tools that change things or need a preview id; covered by packages/mcp/test/edit.e2e.test.ts. */

@@ -13,6 +13,7 @@ import { registerGigTools } from './gig-tools.js';
 import { registerCrateTools } from './crate-tools.js';
 import { registerShareTools } from './share-tools.js';
 import { registerPowerTools } from './power-tools.js';
+import { registerLibraryTools } from './library-tools.js';
 import { registerEaseTools } from './ease-tools.js';
 import { applySafety, READ_ONLY_INSTRUCTIONS } from './safety.js';
 import { registerPlugins } from './plugin-tools.js';
@@ -25,6 +26,7 @@ import {
   readPrefs,
   withFix,
   type LibraryEditor,
+  type LookupOptions,
   problemText,
   reportText,
   RekordboxLibrary,
@@ -69,6 +71,10 @@ export interface ServerDeps {
   plugins?: PluginHost;
   /** Where to look for external drives and USB sticks (tests). */
   volumeRoots?: string[];
+  /** Home folder to look in for other DJ apps and moved files (tests). */
+  home?: string;
+  /** Replaces the network call of look_up_tags (tests). */
+  lookupFetch?: LookupOptions['fetchImpl'];
 }
 
 type ToolResult = {
@@ -445,6 +451,7 @@ export function createServer(deps: ServerDeps): McpServer {
   registerShareTools(server, djCtx);
   registerPowerTools(server, djCtx, deps.getLibrary);
   if (deps.getEditor) registerEditTools(server, { getLibrary: deps.getLibrary, getEditor: deps.getEditor, exportDir: deps.exportDir, log: deps.log }, PANEL_URI);
+  if (deps.getEditor) registerLibraryTools(server, { ...djCtx, getEditor: deps.getEditor, dir: deps.store.dir, log: deps.log, volumeRoots: deps.volumeRoots, home: deps.home, lookupFetch: deps.lookupFetch }, PANEL_URI);
   if (deps.switchLibrary) {
     registerEaseTools(server, { getLibrary: deps.getLibrary, dir: deps.store.dir, libraryPath: deps.libraryPath ?? null, switchLibrary: deps.switchLibrary, volumeRoots: deps.volumeRoots }, PANEL_URI);
   }

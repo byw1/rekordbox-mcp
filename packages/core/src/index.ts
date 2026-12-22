@@ -46,3 +46,7 @@ export * from './wrapped.js';
 export * from './healthscore.js';
 export * from './tracklist.js';
 export * from './setpage.js';
+export * from './rescue.js';
+export * from './autocues.js';
+export * from './musicbrainz.js';
+export * from './convert/index.js';
