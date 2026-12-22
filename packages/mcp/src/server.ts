@@ -19,7 +19,9 @@ import { registerPlugins } from './plugin-tools.js';
 import type { PluginHost } from '@rekordbox-companion/plugin-api/host';
 import { SHORT_REPLY_RULES, sayLine, trimModel } from './voice.js';
 import {
+  DEMO_NOTE,
   diagnoseSetup,
+  isDemoLibrary,
   friendlyError,
   readOnlyFromEnv,
   readPrefs,
@@ -140,7 +142,7 @@ export function createServer(deps: ServerDeps): McpServer {
         (readOnlyMode ? READ_ONLY_INSTRUCTIONS : '') +
         "Access to the user's Rekordbox DJ library (tracks, playlists, play history, cues, phrases). " +
         'The user is usually a DJ, not a technical person: use plain words, never file paths or error codes unless asked. ' +
-        'On first use, or when the user asks how to get started, call welcome. To use a different library, a library on an external drive, or a USB stick, call switch_library. ' +
+        'On first use, or when the user asks how to get started, call welcome. To use a different library, a library on an external drive, or a USB stick, call switch_library. To try things without Rekordbox, switch_library with use="demo" opens a made-up library; say so when results come from it. ' +
         'If the user says "booth mode", "I\'m mixing" or "keep it short", call companion_settings (shortReplies and/or theme "booth"). When a tool result starts with "Say:", reply with that line in your own words and nothing more. ' +
         'Reading tools never change the library. To change it (playlists, ratings, colours, comments, My Tags), call edit_library to preview, show the user the changes, ' +
         'and only after they agree call apply_library_edit; Rekordbox must be closed, every write is backed up, and undo_library_edit reverts it. ' +
@@ -164,7 +166,8 @@ export function createServer(deps: ServerDeps): McpServer {
     } catch (e) {
       const problem = friendlyError(e);
       if (problem.code === 'unexpected') deps.log?.(`tool error: ${(e as Error).stack ?? e}`);
-      return { ...fail(`${problemText(problem)} (Call check_setup to show the user a setup checklist.)`), structuredContent: { view: 'problem', problem } };
+      const demoHint = deps.switchLibrary && NO_LIBRARY.has(problem.code) ? ' No Rekordbox here? Offer the made-up demo library: switch_library with use="demo".' : '';
+      return { ...fail(`${problemText(problem)} (Call check_setup to show the user a setup checklist.${demoHint})`), structuredContent: { view: 'problem', problem } };
     }
   }
 
@@ -205,13 +208,15 @@ export function createServer(deps: ServerDeps): McpServer {
         const recent = lib.histories().slice(0, 5);
         const playlists = lib.playlistList().filter((p) => p.kind !== 'folder').sort((a, b) => b.trackCount - a.trackCount).slice(0, 10);
         const update = await safeUpdate();
+        const demo = isDemoLibrary(lib.location.dbPath);
         const model = {
+          ...(demo ? { demo: DEMO_NOTE } : {}),
           ...stats,
           recentSessions: recent,
           biggestPlaylists: playlists.map((p) => ({ id: p.id, name: p.name, tracks: p.trackCount })),
           ...(update?.available ? { updateAvailable: `Rekordbox Companion ${update.latest} is available (you have ${update.current}). Download: ${update.url}` } : {}),
         };
-        return ok(model, { view: 'overview', stats, recent, playlists, update: update?.available ? update : null });
+        return ok(model, { view: 'overview', demo, stats, recent, playlists, update: update?.available ? update : null });
       }),
   );
 
@@ -490,6 +495,9 @@ function instrument(server: McpServer, deps: ServerDeps): void {
     return original(name, config, wrapped);
   };
 }
+
+/** Problems that mean there is no Rekordbox library on this computer, where trying the demo makes sense. */
+const NO_LIBRARY = new Set(['not-installed', 'never-opened', 'not-found', 'unsupported-os']);
 
 /** Problems a plain retry can fix: the panel button re-runs the same tool. */
 const RETRYABLE = new Set(['busy-saving', 'file-locked', 'out-of-memory']);

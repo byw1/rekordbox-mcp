@@ -4,6 +4,7 @@
     { "path": "packages/core" },
     { "path": "packages/plugin-api" },
     { "path": "packages/mcp" },
-    { "path": "packages/streamdeck" }
+    { "path": "packages/streamdeck" },
+    { "path": "web/try" }
   ]
 }

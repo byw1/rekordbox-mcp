@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Try it live · Rekordbox Companion</title>
+<meta name="description" content="Ask a made-up Rekordbox library what mixes next, build a set, or tidy it up. Runs in your browser: nothing to install, nothing uploaded.">
+<meta property="og:title" content="Try Rekordbox Companion in your browser">
+<meta property="og:description" content="Ask a demo DJ library what mixes next, build a set, or make a playlist. Nothing to install.">
+<meta property="og:image" content="https://byw1.github.io/rekordbox-mcp/img/panel-set-dark.png">
+<link rel="icon" href="../img/icon.png">
+<style>
+  :root { --bg: #141413; --panel: #1f1f1d; --card: #262624; --fg: #f3f1ea; --muted: #a7a39a; --line: #34332f; --accent: #ff5a36; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+  a { color: inherit; }
+  .wrap { width: 100%; max-width: 760px; margin: 0 auto; padding: 0 20px; }
+  header .wrap { max-width: 1040px; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-top: 18px; padding-bottom: 18px; }
+  .brand { display: flex; gap: 10px; align-items: center; font-weight: 650; text-decoration: none; }
+  .brand img { width: 32px; height: 32px; border-radius: 8px; }
+  .get { background: #c8401c; color: #fff; text-decoration: none; font-weight: 600; font-size: 15px; padding: 9px 16px; border-radius: 10px; white-space: nowrap; }
+  .get:hover { background: #ad3515; }
+  main { flex: 1; }
+  .intro { padding-top: 28px; }
+  h1 { font-size: clamp(28px, 5vw, 40px); line-height: 1.1; letter-spacing: -.02em; margin: 0 0 12px; }
+  .intro p { color: var(--muted); margin: 0 0 10px; max-width: 62ch; }
+  #status { font-size: 14px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .chip { font: inherit; font-size: 15px; text-align: left; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 9px 14px; cursor: pointer; }
+  .chip:hover { border-color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .turn { padding-top: 28px; scroll-margin-top: 8px; }
+  .turn:last-child { min-height: 70vh; }
+  .me { width: fit-content; max-width: 85%; margin: 0 0 14px auto; background: var(--card); border-radius: 16px; padding: 10px 16px; overflow-wrap: anywhere; }
+  .say { margin: 0 0 12px; white-space: pre-line; overflow-wrap: anywhere; }
+  .thinking { color: var(--muted); margin: 0; }
+  .used { color: var(--muted); font-size: 13.5px; margin-bottom: 8px; }
+  .used summary { cursor: pointer; }
+  .used pre { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; overflow: auto; max-height: 260px; font-size: 12.5px; line-height: 1.4; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  iframe { width: 100%; height: 160px; border: 0; display: block; color-scheme: dark; }
+  footer { color: var(--muted); font-size: 13.5px; padding: 40px 0 24px; }
+  form { position: sticky; bottom: 0; background: linear-gradient(transparent, var(--bg) 24px); padding: 28px 0 18px; }
+  .box { display: flex; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 7px; }
+  .box:focus-within { border-color: var(--accent); }
+  #q { flex: 1; min-width: 0; font: inherit; color: var(--fg); background: transparent; border: 0; outline: 0; padding: 8px 10px; }
+  #q::placeholder { color: var(--muted); }
+  .box button { font: inherit; font-weight: 600; color: #fff; background: #c8401c; border: 0; border-radius: 10px; padding: 8px 18px; cursor: pointer; }
+  .busy .box button { opacity: .5; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <a class="brand" href="../"><img src="../img/icon.png" alt="">Rekordbox Companion</a>
+  <a class="get" href="../#setup">Use your own library</a>
+</div></header>
+<main class="wrap">
+  <div class="intro">
+    <h1>Ask a DJ library anything</h1>
+    <p>This is the real thing, running in your browser on a made-up library. Build sets, make playlists, undo them: it all happens in this tab, and nothing is uploaded.</p>
+    <p>There is no AI on this page. Simple word rules pick the tool for you, so plain questions work best. In Claude, you can phrase things any way you like.</p>
+    <p id="status" role="status">Building the demo library…</p>
+  </div>
+  <div id="starters"></div>
+  <div id="log" aria-live="polite"></div>
+  <noscript><p>The demo needs JavaScript.</p></noscript>
+</main>
+<form id="ask"><div class="wrap"><div class="box">
+  <label class="sr" for="q">Your question</label>
+  <input id="q" autocomplete="off" enterkeyhint="send" maxlength="300" placeholder="Ask about tracks, sets, gigs or playlists">
+  <button type="submit">Ask</button>
+</div></div></form>
+<footer class="wrap">Tracks and artists are invented, so there is no sound. <a href="https://github.com/byw1/rekordbox-mcp">Source on GitHub</a>. Not affiliated with AlphaTheta or Pioneer DJ.</footer>
+</body>
+</html>
