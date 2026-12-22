@@ -106,10 +106,11 @@ Something not working? The [troubleshooting guide](docs/troubleshooting.md) cove
 
 - **Reading never changes anything.** It works from a private copy in memory, even while Rekordbox is open.
 - **You approve every library change.** You see a preview first. It then writes only while Rekordbox is closed, after a verified backup, and *"undo that"* puts the backup back.
+- **You can lock it.** Read-only mode, one switch in the settings, turns off every change to your library and USB sticks.
 - **Editing, cues and USB export are in beta.** They pass their tests, including edit and undo on a copy of a real Rekordbox 7.3 library, but few people have used them yet. Test a USB stick on a player before a gig.
 - **Your library stays on your computer.** Your AI app sees only the answers to what you ask. There's no account, and usage statistics are off unless you turn them on.
 
-See what has been tested in [compatibility](docs/compatibility.md) and [benchmarks](docs/benchmarks.md).
+See what has been tested in [compatibility](docs/compatibility.md) and [benchmarks](docs/benchmarks.md). Choosing between tools? Here's [how it compares with other Rekordbox tools](docs/comparison.md).
 
 ## Privacy Policy
 
