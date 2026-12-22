@@ -31,6 +31,9 @@ function found() {
   const out = {};
   for (const f of files.json) out[f] = JSON.parse(readFileSync(P(f), 'utf8')).version;
   out[files.sd] = JSON.parse(readFileSync(P(files.sd), 'utf8')).Version.replace(/\.0$/, '');
+  for (const f of ['packages/mcp/package.json', 'packages/streamdeck/package.json']) {
+    out[`${f} (core dependency)`] = JSON.parse(readFileSync(P(f), 'utf8')).dependencies['@rekordbox-companion/core'];
+  }
   out[files.server] = /const VERSION = '([^']+)'/.exec(readFileSync(P(files.server), 'utf8'))?.[1];
   return out;
 }
@@ -66,6 +69,9 @@ const setField = (f, field, value) => {
   writeFileSync(P(f), text.replace(re, `$1"${value}"`));
 };
 for (const f of files.json) setField(f, 'version', next);
+// The apps depend on core at its exact version; npm looks for it online if they disagree.
+const CORE = '@rekordbox-companion/core';
+for (const f of ['packages/mcp/package.json', 'packages/streamdeck/package.json']) setField(f, CORE, next);
 setField(files.sd, 'Version', `${next}.0`);
 writeFileSync(P(files.server), readFileSync(P(files.server), 'utf8').replace(/const VERSION = '[^']+'/, `const VERSION = '${next}'`));
 
@@ -73,7 +79,10 @@ writeFileSync(P(files.server), readFileSync(P(files.server), 'utf8').replace(/co
 try {
   editJson('package-lock.json', (d) => {
     d.version = next;
-    for (const [k, v] of Object.entries(d.packages ?? {})) if (k === '' || k.startsWith('packages/')) v.version = next;
+    for (const [k, v] of Object.entries(d.packages ?? {})) if (k === '' || k.startsWith('packages/')) {
+      v.version = next;
+      if (v.dependencies?.[CORE]) v.dependencies[CORE] = next;
+    }
   });
 } catch {}
 

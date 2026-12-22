@@ -8,7 +8,7 @@
   },
   "dependencies": {
     "@elgato/streamdeck": "^3.0.8",
-    "@rekordbox-companion/core": "0.1.0"
+    "@rekordbox-companion/core": "0.4.0"
   },
   "devDependencies": {
     "@elgato/cli": "^1.10.7"
