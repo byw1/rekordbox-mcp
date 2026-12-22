@@ -115,7 +115,7 @@ See what has been tested in [compatibility](docs/compatibility.md) and [benchmar
 
 ## Privacy Policy
 
-Your library is never uploaded by Rekordbox Companion. It makes two kinds of network request: an optional daily check for a new version, and downloading a public playlist page when you ask it to import one. The full policy is in [docs/privacy.md](docs/privacy.md).
+Your library is never uploaded by Rekordbox Companion. It makes three kinds of network request: an optional daily check for a new version, downloading a public playlist page when you ask it to import one, and an online tag lookup that is off until you allow it. The lookup sends a track's artist and title to MusicBrainz. The full policy is in [docs/privacy.md](docs/privacy.md).
 
 ## Contribute
 
