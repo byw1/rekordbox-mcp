@@ -33,4 +33,4 @@ Include what you found, how to reproduce it (with a [sample library](CONTRIBUTIN
 
 ## Our safety design
 
-See [Safe by design](README.md#safe-by-design) and [the architecture guide](docs/guide/architecture.md#safe-writes).
+See [Is it safe for my library?](README.md#is-it-safe-for-my-library) and [the architecture guide](docs/guide/architecture.md#safe-writes).

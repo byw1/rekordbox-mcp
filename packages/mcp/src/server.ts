@@ -37,7 +37,7 @@ import {
 import { leanJson } from './lean.js';
 
 export const PANEL_URI = 'ui://rekordbox-companion/panel.html';
-export const VERSION = '0.1.0';
+export const VERSION = '0.4.0';
 
 export interface ServerDeps {
   /** Returns the (lazily opened, auto-refreshed) library. */

@@ -10,6 +10,7 @@
  * "Unreleased" notes in CHANGELOG.md under the new version. It never tags or
  * publishes: see RELEASING.md.
  */
+import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,13 +22,21 @@ const files = {
   sd: 'packages/streamdeck/com.byw1.rekordbox-companion.sdPlugin/manifest.json',
   server: 'packages/mcp/src/server.ts',
 };
+const REPO = 'https://github.com/byw1/rekordbox-mcp';
+const hasTag = (v) => spawnSync('git', ['rev-parse', '-q', '--verify', `refs/tags/v${v}`], { cwd: root }).status === 0;
 const current = JSON.parse(readFileSync(P('package.json'), 'utf8')).version;
 const arg = process.argv[2];
+
+// Our packages depend on each other at the exact version; npm looks for them online if they disagree.
+const SCOPE = '@rekordbox-companion/';
+const internalDeps = () =>
+  files.json.flatMap((f) => Object.entries(JSON.parse(readFileSync(P(f), 'utf8')).dependencies ?? {}).filter(([d]) => d.startsWith(SCOPE)).map(([d, v]) => [f, d, v]));
 
 function found() {
   const out = {};
   for (const f of files.json) out[f] = JSON.parse(readFileSync(P(f), 'utf8')).version;
   out[files.sd] = JSON.parse(readFileSync(P(files.sd), 'utf8')).Version.replace(/\.0$/, '');
+  for (const [f, dep, v] of internalDeps()) out[`${f} (${dep})`] = v;
   out[files.server] = /const VERSION = '([^']+)'/.exec(readFileSync(P(files.server), 'utf8'))?.[1];
   return out;
 }
@@ -63,6 +72,7 @@ const setField = (f, field, value) => {
   writeFileSync(P(f), text.replace(re, `$1"${value}"`));
 };
 for (const f of files.json) setField(f, 'version', next);
+for (const [f, dep] of internalDeps()) setField(f, dep, next);
 setField(files.sd, 'Version', `${next}.0`);
 writeFileSync(P(files.server), readFileSync(P(files.server), 'utf8').replace(/const VERSION = '[^']+'/, `const VERSION = '${next}'`));
 
@@ -70,7 +80,10 @@ writeFileSync(P(files.server), readFileSync(P(files.server), 'utf8').replace(/co
 try {
   editJson('package-lock.json', (d) => {
     d.version = next;
-    for (const [k, v] of Object.entries(d.packages ?? {})) if (k === '' || k.startsWith('packages/')) v.version = next;
+    for (const [k, v] of Object.entries(d.packages ?? {})) if (k === '' || k.startsWith('packages/')) {
+      v.version = next;
+      for (const d of Object.keys(v.dependencies ?? {})) if (d.startsWith(SCOPE)) v.dependencies[d] = next;
+    }
   });
 } catch {}
 
@@ -81,7 +94,8 @@ if (cl.includes('## [Unreleased]')) {
     P('CHANGELOG.md'),
     cl
       .replace('## [Unreleased]', `## [Unreleased]\n\n## [${next}] - ${today}`)
-      .replace(/\[Unreleased\]: (.*)\/compare\/v[^.]+\.[^.]+\.[^.]+\.\.\.HEAD/, `[Unreleased]: $1/compare/v${next}...HEAD\n[${next}]: $1/compare/v${current}...v${next}`),
+      // The first release has no earlier tag to compare with.
+      .replace(/\[Unreleased\]: .*/, `[Unreleased]: ${REPO}/compare/v${next}...HEAD\n[${next}]: ${hasTag(current) ? `${REPO}/compare/v${current}...v${next}` : `${REPO}/releases/tag/v${next}`}`),
   );
 }
 console.log(`${current} → ${next}. Review CHANGELOG.md, then open a release PR (see RELEASING.md).`);
