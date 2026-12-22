@@ -68,7 +68,7 @@ describe('missing-file rescue', () => {
     expect(plan.changes).toHaveLength(4);
     await editor.apply(plan.id);
     const after = await open();
-    expect(after.track('1')!.path).toBe(fwd(join(moved, '00001.mp3')));
+    expect(fwd(after.track('1')!.path)).toBe(fwd(join(moved, '00001.mp3')));
     expect(after.cues('1')).toEqual(lib.cues('1'));
     expect(readAnlzPath(readFileSync(dat))).toBe(fwd(join(moved, '00001.mp3')));
     expect((await findMovedFiles(after, { trackIds: ['1', '2'], home: join(dir, 'home') })).missing).toBe(0);
