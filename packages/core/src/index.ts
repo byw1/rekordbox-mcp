@@ -8,6 +8,7 @@ export * from './shared.js';
 export { decryptDatabase, encryptDatabase, rekordboxPassphrase, DecryptError } from './sqlcipher.js';
 export { MemoryDatabase, QueryTimeoutError } from './sqlite.js';
 export * from './edits.js';
+export * from './readonly.js';
 export * from './editor.js';
 export * from './rbxml.js';
 export { isRekordboxRunning, processListHasRekordbox } from './process.js';

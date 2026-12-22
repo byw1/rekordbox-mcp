@@ -13,10 +13,12 @@ import { registerGigTools } from './gig-tools.js';
 import { registerCrateTools } from './crate-tools.js';
 import { registerPowerTools } from './power-tools.js';
 import { registerEaseTools } from './ease-tools.js';
+import { applySafety, READ_ONLY_INSTRUCTIONS } from './safety.js';
 import { SHORT_REPLY_RULES, sayLine, trimModel } from './voice.js';
 import {
   diagnoseSetup,
   friendlyError,
+  readOnlyFromEnv,
   readPrefs,
   withFix,
   type LibraryEditor,
@@ -58,6 +60,8 @@ export interface ServerDeps {
   checkUpdate?: () => Promise<UpdateInfo | null>;
   /** Re-opens the library after the DJ picks another one in the panel (library switching is offered when given). */
   switchLibrary?: (dbPath: string | null) => Promise<void>;
+  /** Hide every tool that changes a library or USB stick (default: the RBC_READ_ONLY switch). */
+  readOnly?: boolean;
   /** Where to look for external drives and USB sticks (tests). */
   volumeRoots?: string[];
 }
@@ -117,11 +121,13 @@ function summarise(tracks: PublicTrack[]) {
 const trackRef = z.string().describe('Track id, or text like "Artist - Title" to look it up');
 
 export function createServer(deps: ServerDeps): McpServer {
+  const readOnlyMode = deps.readOnly ?? readOnlyFromEnv();
   const server = new McpServer(
     { name: 'rekordbox-companion', version: VERSION },
     {
       capabilities: { tools: {}, resources: {}, prompts: {} },
       instructions:
+        (readOnlyMode ? READ_ONLY_INSTRUCTIONS : '') +
         "Access to the user's Rekordbox DJ library (tracks, playlists, play history, cues, phrases). " +
         'The user is usually a DJ, not a technical person: use plain words, never file paths or error codes unless asked. ' +
         'On first use, or when the user asks how to get started, call welcome. To use a different library, a library on an external drive, or a USB stick, call switch_library. ' +
@@ -137,6 +143,7 @@ export function createServer(deps: ServerDeps): McpServer {
     } as never,
   );
 
+  applySafety(server, { readOnly: readOnlyMode });
   instrument(server, deps);
   shortReplies(server, deps);
 
@@ -316,7 +323,7 @@ export function createServer(deps: ServerDeps): McpServer {
         const tracks = lib.playlistTracks(p.id).map(toPublic);
         const shown = tracks.slice(0, limit ?? 200);
         const note = p.kind === 'smart' ? 'Smart playlist: tracks were computed from its rules and may differ slightly from Rekordbox for rare conditions.' : undefined;
-        return ok({ id: p.id, name: p.name, summary: summarise(tracks), note, tracks: shown.map(brief) }, { view: 'tracks', title: p.name, total: tracks.length, tracks: shown, playlistId: p.id, reorderable: !!deps.getEditor && p.kind === 'playlist' && shown.length === tracks.length && tracks.length > 1 });
+        return ok({ id: p.id, name: p.name, summary: summarise(tracks), note, tracks: shown.map(brief) }, { view: 'tracks', title: p.name, total: tracks.length, tracks: shown, playlistId: p.id, reorderable: !!deps.getEditor && !readOnlyMode && p.kind === 'playlist' && shown.length === tracks.length && tracks.length > 1 });
       }),
   );
 
@@ -410,6 +417,7 @@ export function createServer(deps: ServerDeps): McpServer {
         // diagnoseSetup explains why
       }
       const report = await diagnoseSetup({ library: lib, path: deps.libraryPath ?? null, companionDir: deps.store.dir });
+      report.checks.push({ id: 'mode', label: 'Read-only mode', status: 'ok', detail: readOnlyMode ? 'On: nothing can change your library or USB sticks' : 'Off: changes are previewed, backed up and undoable' });
       const update = await safeUpdate();
       if (update) {
         report.checks.push(

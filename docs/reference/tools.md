@@ -49,9 +49,9 @@ The Claude extension exposes **40 tools** and **15 prompts**. Read-only tools ne
 
 ## apply_library_edit
 
-**Apply library changes**
+**Apply library changes (beta)**
 
-Writes a previewed change set (from edit_library or import_rekordbox_xml) to the Rekordbox library. Only call after the user has seen the preview and agreed. Rekordbox must be closed. A verified backup is taken first; undo_library_edit reverts it.
+Writes a previewed change set (from edit_library or import_rekordbox_xml) to the Rekordbox library. Only call after the user has seen the preview and agreed. Rekordbox must be closed. A verified backup is taken first; undo_library_edit reverts it. BETA: edited libraries have not been confirmed in the real Rekordbox app by enough people yet. Tell the user it is beta the first time you use it in a chat.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -127,9 +127,9 @@ _No arguments._
 
 ## edit_cues
 
-**Edit hot cues and memory cues**
+**Edit hot cues and memory cues (beta)**
 
-Previews cue changes for a track: set hot cues A–H (replacing what is in the slot), add memory cues, make loops, delete cues. Positions can be bars, beats or phrases (from the beat grid and phrase analysis) or milliseconds, and snap to the nearest beat. Writes NOTHING: returns a preview and planId for apply_library_edit. When applied, the cues are written to the library and to the track's analysis files (.DAT/.EXT, which CDJs read), each backed up and verified; undo_library_edit restores both.
+Previews cue changes for a track: set hot cues A–H (replacing what is in the slot), add memory cues, make loops, delete cues. Positions can be bars, beats or phrases (from the beat grid and phrase analysis) or milliseconds, and snap to the nearest beat. Writes NOTHING: returns a preview and planId for apply_library_edit. When applied, the cues are written to the library and to the track's analysis files (.DAT/.EXT, which CDJs read), each backed up and verified; undo_library_edit restores both. BETA: edited cues have not been confirmed in the real Rekordbox app or on CDJs by enough people yet. Tell the user it is beta the first time you use it in a chat.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -150,9 +150,9 @@ Edits made to the Rekordbox library through this extension (newest first), wheth
 
 ## edit_library
 
-**Preview library changes**
+**Preview library changes (beta)**
 
-Stage changes to the Rekordbox library and show a preview of exactly what will change. Writes NOTHING: after the user agrees, call apply_library_edit with the returned planId. Changes: createPlaylist (or folder, optionally with tracks), renamePlaylist, deletePlaylist, movePlaylist, addTracks, removeTracks, reorderPlaylist, setRating, setColor, setComment, addMyTag, removeMyTag, setGenre, renameGenre (merge spelling variants), ensureFolder (folder path like "Gigs/2026", created as needed), sortFolder (A–Z), setCue and deleteCue (hot cues A–H, memory cues, loops; also updates the analysis files). Batch related changes into one call; use "ref" on a created folder and pass it as "parent" of later creates; "parent" also takes a folder path. For cues at a bar or phrase, use edit_cues.
+Stage changes to the Rekordbox library and show a preview of exactly what will change. Writes NOTHING: after the user agrees, call apply_library_edit with the returned planId. Changes: createPlaylist (or folder, optionally with tracks), renamePlaylist, deletePlaylist, movePlaylist, addTracks, removeTracks, reorderPlaylist, setRating, setColor, setComment, addMyTag, removeMyTag, setGenre, renameGenre (merge spelling variants), ensureFolder (folder path like "Gigs/2026", created as needed), sortFolder (A–Z), setCue and deleteCue (hot cues A–H, memory cues, loops; also updates the analysis files). Batch related changes into one call; use "ref" on a created folder and pass it as "parent" of later creates; "parent" also takes a folder path. For cues at a bar or phrase, use edit_cues. BETA: edited libraries have not been confirmed in the real Rekordbox app by enough people yet. Tell the user it is beta the first time you use it in a chat.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -172,9 +172,9 @@ Writes playlists (with their tracks, ratings, colours and cues) to a rekordbox.x
 
 ## export_to_usb
 
-**Export to USB for CDJs**
+**Export to USB for CDJs (beta)**
 
-Puts a set or playlists on a USB stick or SD card that Pioneer/AlphaTheta CDJs and XDJs can play: copies the audio into Contents/, copies each track's analysis (beat grid, waveforms, cues) and writes the PIONEER/rekordbox/export.pdb library. Always run without confirm first: that returns a plan (what gets copied, space needed, tracks that can't go: streaming-only or missing files, unanalysed tracks) and writes nothing. Show it to the user, then call again with confirm=true. Sticks this extension wrote get new playlists merged in (same name in the same folder is replaced). A stick whose library Rekordbox wrote is never touched unless replace=true, which backs up its database files on the stick first (music files stay). For sticks that hold your main Rekordbox export, prefer exporting from Rekordbox itself. Give a saved set id, trackIds, a playlist, or several playlists; defaults to the active set.
+Puts a set or playlists on a USB stick or SD card that Pioneer/AlphaTheta CDJs and XDJs can play: copies the audio into Contents/, copies each track's analysis (beat grid, waveforms, cues) and writes the PIONEER/rekordbox/export.pdb library. Always run without confirm first: that returns a plan (what gets copied, space needed, tracks that can't go: streaming-only or missing files, unanalysed tracks) and writes nothing. Show it to the user, then call again with confirm=true. Sticks this extension wrote get new playlists merged in (same name in the same folder is replaced). A stick whose library Rekordbox wrote is never touched unless replace=true, which backs up its database files on the stick first (music files stay). For sticks that hold your main Rekordbox export, prefer exporting from Rekordbox itself. Give a saved set id, trackIds, a playlist, or several playlists; defaults to the active set. BETA: sticks it writes have not been confirmed on real CDJs by enough people yet. Tell the user it is beta the first time you use it in a chat.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
@@ -370,9 +370,9 @@ Checks the Rekordbox library FILES (not track metadata; use library_health for t
 
 ## retag_tracks
 
-**Bulk retag tracks**
+**Bulk retag tracks (beta)**
 
-Bulk retagging in one previewed change: pick tracks by a plain-English query (same grammar as find_tracks), a playlist, a current genre, or ids, then set the genre, add/remove a My Tag, set rating, colour or comment for all of them. Writes NOTHING: returns a preview and planId for apply_library_edit. With suggestGenreFixes=true it instead lists genre spelling variants ("Tech-House", "tech house") and the renameGenre changes that would merge them.
+Bulk retagging in one previewed change: pick tracks by a plain-English query (same grammar as find_tracks), a playlist, a current genre, or ids, then set the genre, add/remove a My Tag, set rating, colour or comment for all of them. Writes NOTHING: returns a preview and planId for apply_library_edit. With suggestGenreFixes=true it instead lists genre spelling variants ("Tech-House", "tech house") and the renameGenre changes that would merge them. BETA: edited libraries have not been confirmed in the real Rekordbox app by enough people yet. Tell the user it is beta the first time you use it in a chat.
 
 | Argument | Type | Required | Description |
 |---|---|---|---|
