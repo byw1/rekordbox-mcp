@@ -13,6 +13,7 @@ Install `com.byw1.rekordbox-companion.streamDeckPlugin`, then drag keys from the
 | **Set Timer** | Stopwatch for your set, plus minutes of set left | Start / pause | Reset |
 | **Session Stats** | Tonight's tracks played, BPM journey and % of mixes in key | Flip view | |
 | **Set Picker** | Sets you saved from Claude | Next set | Load it |
+| **Plugin Key** | A key from a [community plugin](plugins.md) you turned on | Up to the plugin | Up to the plugin |
 
 | Dial (Stream Deck +) | Turn | Push | Touch |
 |---|---|---|---|

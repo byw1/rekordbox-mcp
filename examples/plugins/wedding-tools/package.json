@@ -1,0 +1,15 @@
+{
+  "name": "wedding-tools",
+  "version": "1.0.0",
+  "description": "First-dance crate, wedding set shape, clean-version finder, running order export and a request counter key.",
+  "author": "Rekordbox Companion",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "rekordboxCompanion": {
+    "apiVersion": 1,
+    "name": "Wedding DJ tools",
+    "entry": "index.mjs",
+    "permissions": ["library:read", "library:propose-edit", "files:export"]
+  }
+}
