@@ -47,7 +47,7 @@ The directory [no longer takes `.mcpb` files](https://claude.com/docs/connectors
 1. Open <https://claude.ai/directory/manage>, then **Submit new → Plugin bundle**.
 2. Repository `byw1/rekordbox-mcp`, plugin path empty, branch `claude-plugin`. Select **Validate**.
 3. Expect to be **held for a reviewer**: the server is one bundled file larger than 256 KiB, plus SQLite's WebAssembly file. That is a hold, not a rejection.
-4. Data handling: it reads the music library on the user's computer, sends it to no service, keeps saved sets and backups on that computer until the user deletes them, and isn't aimed at under-18s. Mention the daily version check on GitHub and playlist pages fetched on request.
+4. Data handling: it reads the music library on the user's computer, never uploads it, keeps saved sets and backups on that computer until the user deletes them, and isn't aimed at under-18s. Mention the daily version check on GitHub, playlist pages fetched on request, and the tag lookup, which is off until the user allows it and then sends a track's artist and title to MusicBrainz.
 5. Keep **Scheduled check only** or the webhook for updates, then **Submit for review**.
 
 ## Awesome lists and Glama (once, about 10 minutes)
