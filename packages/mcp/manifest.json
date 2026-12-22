@@ -70,7 +70,10 @@
     { "name": "set_plugin", "description": "Turn a community plugin on or off (asks you first)" },
     { "name": "import_playlist", "description": "Import a Spotify, Beatport or SoundCloud playlist (or pasted list): match to your library, list what's missing" },
     { "name": "export_to_usb", "description": "Put a set or playlists on a USB stick or SD card that CDJs can play (plan first)" },
-    { "name": "set_history", "description": "How your sets have changed over the months: tempo, energy, genres, new music" }
+    { "name": "set_history", "description": "How your sets have changed over the months: tempo, energy, genres, new music" },
+    { "name": "dj_wrapped", "description": "DJ Wrapped: your year behind the decks as images to post" },
+    { "name": "share_set", "description": "A web page for a set, plus tracklists for YouTube, Mixcloud and 1001Tracklists" },
+    { "name": "health_score", "description": "Score your library out of 100, see what to fix first, and get a before-and-after image" }
   ],
   "prompts": [
     { "name": "get-started", "description": "Show me around", "text": "I'm new to Rekordbox Companion. Call welcome and show me around." },
@@ -85,6 +88,7 @@
     { "name": "fix-analysis", "description": "Fix misanalysed tracks", "arguments": ["playlist"], "text": "Run check_analysis with deep=true (playlist: ${arguments.playlist}) and group the fixes by what to do in Rekordbox." },
     { "name": "sounds-like", "description": "More like this", "arguments": ["track"], "text": "Call similar_tracks for ${arguments.track} and list the 8 closest, saying how each sounds compared with mine." },
     { "name": "mashup-ideas", "description": "Mashup and stem ideas", "arguments": ["track"], "text": "Call stems_and_loops for ${arguments.track} and suggest 5 mashups or stem tricks I could play." },
+    { "name": "my-dj-wrapped", "description": "My year behind the decks, ready to post", "arguments": ["name"], "text": "Make my DJ Wrapped with dj_wrapped (DJ name: ${arguments.name}) and tell me the highlights." },
     { "name": "ask-library", "description": "Ask my library in plain English", "arguments": ["question"], "text": "Call find_tracks with query ${arguments.question} and list the best matches." }
   ],
   "compatibility": {

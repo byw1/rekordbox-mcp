@@ -35,6 +35,7 @@
     "sd-profiles": "node scripts/make-sd-profile.mjs",
     "verify-library": "node scripts/verify-library.mjs",
     "bench:vs": "node scripts/bench-vs.mjs",
+    "share-images": "node scripts/make-share-images.mjs",
     "trust-pages": "node scripts/trust-pages.mjs",
     "demo:hero": "node scripts/demo/hero.mjs",
     "package": "node scripts/package-channels.mjs"

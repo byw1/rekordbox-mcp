@@ -7,6 +7,7 @@ Add a line under **Unreleased** in every user-facing PR. `npm run version:bump` 
 ## [Unreleased]
 
 ### Added
+- Things to post: `dj_wrapped` turns a year of play history into seven images (hours on the decks, top tracks, sound, key wheel, busiest month, DJ personality and a summary); `share_set` makes a one-file web page and image for a set, plus tracklists with start times for YouTube chapters, Mixcloud and 1001Tracklists, with "ID - ID" for unreleased tracks; `health_score` rates the library out of 100, says what to fix first, and remembers earlier scores for a before-and-after image. Images save as PNG from the panel or the saved page, and nothing is uploaded.
 - Works with any AI app: a `rekordbox-companion` command that starts the MCP server for Claude Code, Cursor, VS Code, ChatGPT and Codex, Gemini and others, with `setup <app>` to print the settings and a guide saying which apps were tested. Codex and Claude Code now get the short text reply instead of the panel's data.
 - Command line without AI: `search`, `next`, `mix`, `set`, `track`, `playlists`, `history`, `health` and more, as text or `--json`.
 - Small tool set for local models (`--tools small`): ten simple, read-only tools that take about a tenth of the context, and forgive common mistakes in arguments.

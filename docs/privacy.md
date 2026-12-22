@@ -9,7 +9,9 @@ Rekordbox Companion runs entirely on your computer.
   its analysis files or a USB stick. Saved sets and files you ask to export still work. A community plugin you already turned on is its own program, which this switch cannot fully control.
 - **Its own files.** Saved sets, the change history, backups and the diagnostics reports you ask for live in its app-data folder
   (`~/Library/Application Support/Rekordbox Companion` on a Mac, `%APPDATA%\Rekordbox Companion` on Windows).
-  Playlist files you ask for go in `Music/Rekordbox Companion`.
+  Playlist files you ask for go in `Music/Rekordbox Companion`, and so do the images, set pages and tracklists you ask for. They are never uploaded; you decide what to post.
+- **Health scores.** Each time you ask for a library score, the date, track count and scores are kept in `health-scores.json` in the app-data
+  folder so it can show a before and after. No track names are in it.
 - **Startup cache.** So it starts instantly, it keeps a copy of the library details it reads (titles, artists, BPM, keys,
   playlists, history, cues) in `cache/` in that same folder, readable only by your user account.
   It is rebuilt whenever Rekordbox changes the library. Deleting the folder is always safe; `RBC_CACHE=off` in the

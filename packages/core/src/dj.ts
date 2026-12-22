@@ -802,13 +802,14 @@ const VERSION_WORDS = /\b(original|extended|club|radio|edit|clean|dirty|explicit
 const REMIX_WORDS = /\b(remix|rework|re ?edit|dub|vip|bootleg|flip|refix|cover|live|instrumental|acapella|a cappella)\b/;
 
 export function titleKey(title: string): string {
-  let t = title.toLowerCase();
-  t = t.replace(/\s*[([]\s*(feat|ft)\.?[^)\]]*[)\]]/g, ' ').replace(/\s+(feat|ft)\.?\s+.*$/g, ' ');
-  t = t.replace(/[([]([^)\]]*)[)\]]/g, (_m, inner: string) => {
+  // Single spaces and bounded brackets keep these patterns fast on any title.
+  let t = title.toLowerCase().replace(/\s+/g, ' ');
+  t = t.replace(/[([] ?(feat|ft)\.?[^)\]]{0,300}[)\]]/g, ' ').replace(/ (feat|ft)\.? .*$/g, ' ');
+  t = t.replace(/[([]([^)\]]{0,300})[)\]]/g, (_m, inner: string) => {
     const n = norm(inner);
     return REMIX_WORDS.test(n) || !VERSION_WORDS.test(n) ? ` ${n} ` : ' ';
   });
-  t = t.replace(/\s+-\s+(original|extended|radio|club)( mix| edit| version)?\s*$/i, ' ');
+  t = t.replace(/\s+/g, ' ').replace(/ - (original|extended|radio|club)( mix| edit| version)? ?$/i, ' ');
   return norm(t);
 }
 
