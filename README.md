@@ -15,7 +15,8 @@ Free and open source. Works with Rekordbox 6 and 7 on Mac and Windows.</p>
 
 <h3 align="center"><a href="https://github.com/byw1/rekordbox-mcp/releases/latest/download/Rekordbox-Companion.mcpb">⬇ Download for Claude</a> &nbsp;·&nbsp; <a href="https://github.com/byw1/rekordbox-mcp/releases/latest/download/com.byw1.rekordbox-companion.streamDeckPlugin">⬇ Download for Stream Deck</a></h3>
 
-<p align="center">Double-click the file and press <b>Install</b>. It finds your library by itself.</p>
+<p align="center">Double-click the file and press <b>Install</b>. It finds your library by itself.<br>
+No Rekordbox? <a href="https://byw1.github.io/rekordbox-mcp/try/">Try it in your browser</a> with a made-up library, or turn on <a href="docs/guide/demo.md">demo mode</a> in the app.</p>
 
 ## Try asking
 
@@ -35,7 +36,7 @@ There are [many more recipes](docs/guide/recipes.md), grouped by the moment you'
 | **Plan sets** | Follows an energy curve, stays in key and in tempo, and learns from mixes you've played before |
 | **Mix advice** | Where to mix out, where to cue, how many bars to blend, and why two tracks work together |
 | **Gig prep** | Checks files, analysis, cues and your USB stick, then writes a printable set sheet |
-| **Look back** | What you played, how your sets have changed, and favourites you've forgotten |
+| **Look back** | What you played, how your sets have changed, and favourites you've forgotten. *"Make my DJ Wrapped"* turns a year into images to post |
 | **Import** | Matches Spotify, Beatport and SoundCloud playlists to your library and lists what's missing |
 | **Tidy up** *(beta)* | Playlists, folders, ratings, genres, My Tags, cues and duplicates, with preview and undo |
 | **Convert and repair** *(beta)* | [Moves playlists and cues](docs/guide/convert-and-repair.md) to and from Serato, Traktor and Engine DJ, relinks missing files, suggests cues, fills empty tags |
@@ -109,14 +110,15 @@ Something not working? The [troubleshooting guide](docs/troubleshooting.md) cove
 
 - **Reading never changes anything.** It works from a private copy in memory, even while Rekordbox is open.
 - **You approve every library change.** You see a preview first. It then writes only while Rekordbox is closed, after a verified backup, and *"undo that"* puts the backup back.
+- **You can lock it.** Read-only mode, one switch in the settings, turns off every change to your library and USB sticks.
 - **Editing, cues and USB export are in beta.** They pass their tests, including edit and undo on a copy of a real Rekordbox 7.3 library, but few people have used them yet. Test a USB stick on a player before a gig.
 - **Your library stays on your computer.** Your AI app sees only the answers to what you ask. There's no account, and usage statistics are off unless you turn them on.
 
-See what has been tested in [compatibility](docs/compatibility.md) and [benchmarks](docs/benchmarks.md).
+See what has been tested in [compatibility](docs/compatibility.md) and [benchmarks](docs/benchmarks.md). Choosing between tools? Here's [how it compares with other Rekordbox tools](docs/comparison.md).
 
 ## Privacy Policy
 
-Your library is never uploaded by Rekordbox Companion. It makes two kinds of network request: an optional daily check for a new version, and downloading a public playlist page when you ask it to import one. The full policy is in [docs/privacy.md](docs/privacy.md).
+Your library is never uploaded by Rekordbox Companion. It makes three kinds of network request: an optional daily check for a new version, downloading a public playlist page when you ask it to import one, and an online tag lookup that is off until you allow it. The lookup sends a track's artist and title to MusicBrainz. The full policy is in [docs/privacy.md](docs/privacy.md).
 
 ## Contribute
 

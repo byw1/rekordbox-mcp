@@ -51,7 +51,7 @@ On the repo's front page, gear icon next to **About**:
 ## 4. Protect `main` (2 min)
 
 **Settings → Rules → Rulesets → New branch ruleset**: target `main`, enable *Require a pull request before merging*
-and *Require status checks to pass* (pick `build` and both `smoke-mac-windows` jobs), and *Block force pushes*.
+and *Require status checks to pass* (pick `build` and both `smoke-mac-windows` jobs, not *Apple Silicon*, which can fail just because GitHub has no free machine), and *Block force pushes*.
 Add yourself to the bypass list so you can still fix things in a hurry.
 
 ## 5. Security and contributor basics (1 min)

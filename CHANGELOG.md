@@ -6,6 +6,8 @@ Add a line under **Unreleased** in every user-facing PR. `npm run version:bump` 
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-22
+
 ### Added
 - Things to post: `dj_wrapped` turns a year of play history into seven images (hours on the decks, top tracks, sound, key wheel, busiest month, DJ personality and a summary); `share_set` makes a one-file web page and image for a set, plus tracklists with start times for YouTube chapters, Mixcloud and 1001Tracklists, with "ID - ID" for unreleased tracks; `health_score` rates the library out of 100, says what to fix first, and remembers earlier scores for a before-and-after image. Images save as PNG from the panel or the saved page, and nothing is uploaded.
 - Works with any AI app: a `rekordbox-companion` command that starts the MCP server for Claude Code, Cursor, VS Code, ChatGPT and Codex, Gemini and others, with `setup <app>` to print the settings and a guide saying which apps were tested. Codex and Claude Code now get the short text reply instead of the panel's data.
@@ -21,10 +23,6 @@ Add a line under **Unreleased** in every user-facing PR. `npm run version:bump` 
 - A real-gear checklist with open results (docs/hardware-tests.md), and an honest comparison with other Rekordbox tools (docs/comparison.md).
 - Security: CodeQL, dependency audits and the OpenSSF Scorecard run on the repository for free.
 - Beta labels: library editing, cue editing and USB export now say "beta" until several people confirm them in the real Rekordbox app and on real players.
-
-## [0.4.0] - 2026-12-22
-
-### Added
 - Install it your way: an npm package (`rekordbox-companion`), a Homebrew formula, a Windows package for winget, a Claude Code plugin and an MCP Registry entry, all built and published by the release workflow after every test passes ([docs/publishing.md](docs/publishing.md)).
 - A shorter README with one animation, and corrected safety wording on the website: editing is in beta, and every change is previewed, backed up and undoable.
 - Plugins (beta): add your own Claude tools, prompts, smart crates, set shapes, exports and Stream Deck keys from a folder with two files. Plugins are off until you turn them on (`plugins`, `set_plugin`), are switched off again if their files change, and can only suggest library changes. `npm run plugin -- new` and `check` help you write one; guide in docs/guide/plugins.md ([#10](https://github.com/byw1/rekordbox-mcp/issues/10)).
