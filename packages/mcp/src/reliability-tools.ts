@@ -5,12 +5,19 @@
  */
 import { basename } from 'node:path';
 import type { McpServer } from '@modelcontextprotocol/server';
+import { registerAppTool } from '@modelcontextprotocol/ext-apps/server';
 import * as z from 'zod/v4';
 import {
+  checkLibraryCopy,
   checkLibraryFiles,
+  checkTotals,
   createDiagnosticsReport,
   EditError,
+  LIBRARY_CHECKS,
+  libraryCheckUrl,
+  friendlyError,
   newIssueUrl,
+  problemText,
   TELEMETRY_POLICY,
   type ErrorLog,
   type LibraryEditor,
@@ -35,7 +42,46 @@ type ToolResult = { content: Array<{ type: 'text'; text: string }>; structuredCo
 const ok = (model: unknown): ToolResult => ({ content: [{ type: 'text', text: typeof model === 'string' ? model : JSON.stringify(model) }] });
 const fail = (message: string): ToolResult => ({ content: [{ type: 'text', text: message }], isError: true });
 
-export function registerReliabilityTools(server: McpServer, deps: ReliabilityToolDeps): void {
+export function registerReliabilityTools(server: McpServer, deps: ReliabilityToolDeps, panelUri: string): void {
+  // ------------------------------------------------- share_library_check
+  registerAppTool(
+    server,
+    'share_library_check',
+    {
+      title: 'Check my library and share the result',
+      description:
+        'Tests Rekordbox Companion on a temporary copy of the library (reading everything, plus one change and its undo; the real library is only read) and makes an anonymous report: versions, rounded counts and pass/fail, no names. ' +
+        'Returns a link to a GitHub form with the report filled in, which helps grow the compatibility list. Nothing is sent until the user presses Submit there. ' +
+        'Use when the user wants to share or contribute a compatibility result, or asks whether everything works with their Rekordbox version.',
+      inputSchema: z.object({
+        rekordboxVersion: z.string().regex(/^\d{1,2}(\.\d{1,3}){1,3}$/).optional().describe('Only if the user told you, e.g. "7.3.0" (Rekordbox → About); normally found automatically'),
+      }),
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      _meta: { ui: { resourceUri: panelUri } },
+    },
+    async ({ rekordboxVersion }) => {
+      try {
+        const report = await checkLibraryCopy(await deps.getLibrary(), { companion: deps.version, rekordbox: rekordboxVersion });
+        const url = libraryCheckUrl(REPO, report);
+        const totals = checkTotals(report);
+        const checks = Object.entries(report.checks).map(([id, status]) => ({ id, label: LIBRARY_CHECKS[id as keyof typeof LIBRARY_CHECKS], status }));
+        const model = {
+          ...totals,
+          checks: checks.map((c) => `${c.status}: ${c.label}`),
+          report,
+          shareLink: url,
+          next:
+            (report.rekordbox ? '' : 'The Rekordbox version was not found: ask the user (Rekordbox → About) and call this again with rekordboxVersion before sharing. ') +
+            'Tell the user the result in one line. To share it they press the button or open shareLink, look it over and press Submit on GitHub (needs a free GitHub account; the post is public and shows their username). Nothing has been sent.',
+        };
+        return { ...ok(model), structuredContent: { view: 'librarycheck', ...totals, checks, report, url } };
+      } catch (e) {
+        const p = friendlyError(e);
+        return { ...fail(problemText(p)), structuredContent: { view: 'problem', problem: p } };
+      }
+    },
+  );
+
   // ------------------------------------------------- create_diagnostics_report
   server.registerTool(
     'create_diagnostics_report',

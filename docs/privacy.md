@@ -5,6 +5,8 @@ Rekordbox Companion runs entirely on your computer.
 - **Reading.** It reads your Rekordbox library (`master.db` and analysis files) into a private copy in memory. Reading never changes them.
 - **Changing.** It changes your library only when you ask Claude to and confirm a preview, only while Rekordbox is closed,
   and only after it has saved a verified backup in its own folder. Every change can be undone.
+- **Read-only mode.** Turn it on in the Claude extension settings (or set `RBC_READ_ONLY=1`) and the app refuses every change to your Rekordbox library,
+  its analysis files or a USB stick. Saved sets and files you ask to export still work. A community plugin you already turned on is its own program, which this switch cannot fully control.
 - **Its own files.** Saved sets, the change history, backups and the diagnostics reports you ask for live in its app-data folder
   (`~/Library/Application Support/Rekordbox Companion` on a Mac, `%APPDATA%\Rekordbox Companion` on Windows).
   Playlist files you ask for go in `Music/Rekordbox Companion`, and so do the images, set pages and tracklists you ask for. They are never uploaded; you decide what to post.
@@ -39,6 +41,10 @@ It never collects track, artist, playlist or file names, folder paths, search te
 Everything waiting to be sent is in a readable file (`telemetry/pending.json` in the app-data folder); ask Claude *"show my usage stats"* to see it. Turning statistics off deletes the id and anything not yet sent. `RBC_TELEMETRY=off` in the environment turns them off for good, for managed machines.
 
 There is no statistics server yet, so today nothing leaves your computer even with statistics on. If the project adds one, its address will be listed here and in the release notes before any data is sent.
+
+## Sharing a library check
+
+When you ask Claude to *"check my library and share the result"*, the extension tests a temporary copy of your library, deletes the copy, and shows you a short report: versions, rounded counts, timings and pass/fail. It has no track, artist, playlist or file names. A button opens a GitHub form with the report filled in. Nothing is sent until you press Submit there. The post is public and shows your GitHub username.
 
 ## Diagnostics reports
 

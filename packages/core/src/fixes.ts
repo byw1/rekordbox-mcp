@@ -6,6 +6,7 @@
  */
 import { EditError } from './edits.js';
 import { RekordboxRunningError, StalePlanError } from './editor.js';
+import { READ_ONLY_FIX, READ_ONLY_MESSAGE, ReadOnlyError } from './readonly.js';
 import { explainError, ISSUES_URL, type FixAction, type FriendlyProblem } from './problems.js';
 
 const CHECK_AGAIN: FixAction = { label: 'Check again', tool: 'check_setup' };
@@ -74,6 +75,7 @@ export function explainEditError(e: unknown, ctx: { planId?: string; editId?: st
       action,
     };
   }
+  if (e instanceof ReadOnlyError) return { code: 'read-only', title: READ_ONLY_MESSAGE, fix: READ_ONLY_FIX };
   if (e instanceof StalePlanError) {
     return {
       code: 'library-changed',

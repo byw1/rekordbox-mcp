@@ -39,6 +39,7 @@ const results = {
   wrapped: await call('dj_wrapped', { djName: 'DJ Sample' }),
   'share-set': await call('share_set', { trackIds: ['1', '2', '3', '4', '5'] }),
   'health-score': await call('health_score'),
+  librarycheck: await call('share_library_check', { rekordboxVersion: '7.3.0' }),
 };
 results.changes = await call('edit_library', { changes: [
   { op: 'createPlaylist', name: 'Sunday Sunset', trackIds: ['1', '2', '3', '4'] },

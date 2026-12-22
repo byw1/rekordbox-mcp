@@ -18,6 +18,7 @@ import { existsSync, promises as fsp } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import type { RekordboxLibrary, Track } from './library.js';
 import { toLocalPath } from './locate.js';
+import { ReadOnlyError, readOnlyFromEnv } from './readonly.js';
 import { writeExportPdb, type PdbPlaylistIn, type PdbTrackIn } from './pdbwrite.js';
 
 export const USB_MANIFEST = 'companion-export.json';
@@ -338,7 +339,8 @@ async function writeAtomic(path: string, data: Buffer | string): Promise<void> {
 }
 
 /** Runs an export. Re-plans first and throws if the plan is blocked. */
-export async function runUsbExport(lib: RekordboxLibrary, opts: UsbExportOptions & { writtenBy?: string; onProgress?: (done: number, total: number) => void }): Promise<UsbExportResult> {
+export async function runUsbExport(lib: RekordboxLibrary, opts: UsbExportOptions & { writtenBy?: string; readOnly?: boolean; onProgress?: (done: number, total: number) => void }): Promise<UsbExportResult> {
+  if (opts.readOnly ?? readOnlyFromEnv()) throw new ReadOnlyError();
   const plan = await planUsbExport(lib, opts);
   if (plan.mode === 'blocked') throw new Error(plan.blocked ?? 'Export blocked');
   const root = plan.root;

@@ -9,6 +9,9 @@
 - [Troubleshooting](../troubleshooting.md)
 - [Accessibility](../accessibility.md)
 - [Privacy](../privacy.md)
+- [Compatibility](../compatibility.md)
+- [Real-gear tests](../hardware-tests.md): help beta features graduate
+- [How it compares](../comparison.md) with other Rekordbox tools
 
 **Reference**
 - [Claude tools and prompts](../reference/tools.md) (generated from the code)
