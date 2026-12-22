@@ -1,0 +1,23 @@
+name: Library check result
+description: Share an anonymous library check to grow the compatibility list. Claude fills this in for you.
+labels: ["library-check"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! Ask Claude to *"check my library and share the result"* and it opens this form filled in. Look it over, then press **Submit**.
+
+        The report has rounded counts, versions and pass/fail results: no track, artist, playlist or file names. The issue itself is public and shows your GitHub username.
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: Filled in for you. Please don't edit it.
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything to add? (optional)
+      description: For example, something that looked wrong in Claude.

@@ -58,6 +58,8 @@ export function pluginCrates(host: PluginHost | undefined, lib: RekordboxLibrary
 export interface PluginToolDeps extends DjToolContext {
   plugins: PluginHost;
   getEditor?: () => Promise<LibraryEditor>;
+  /** Read-only mode: plugins can be turned off, but no new plugin code can be turned on. */
+  readOnlyMode: boolean;
 }
 
 function adds(p: LoadedPlugin): string[] {
@@ -129,6 +131,7 @@ export function registerPlugins(server: McpServer, deps: PluginToolDeps): void {
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
     async ({ id, on }, ctx) => {
+      if (on && deps.readOnlyMode) return fail('Read-only mode is on, so no new plugins can be turned on: a plugin is a program with the same access to this computer as the app. To allow it, turn off Read-only mode in Claude under Settings → Extensions → Rekordbox Companion and restart Claude.');
       try {
         const { manifest, hash } = on ? await host.describe(id) : { manifest: null, hash: undefined };
         if (manifest) {

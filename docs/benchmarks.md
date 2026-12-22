@@ -37,29 +37,7 @@ Measured on linux x64, 4 × Intel(R) Xeon(R) Processor @ 2.10GHz, 16 GB, Node 22
 
 Not measured yet: [davehenke/rekordbox-mcp](https://github.com/davehenke/rekordbox-mcp). Run the **Benchmark vs other MCPs** workflow (Actions tab) to fill in their columns.
 
-## Features
-
-From each project's source and README (December 2026).
-
-| | Rekordbox Companion | davehenke/rekordbox-mcp |
-|---|---|---|
-| Install | Double-click a `.mcpb` in Claude Desktop | Python 3.12, uv, a terminal and a JSON config edit |
-| Encryption key | Built in | Must be downloaded with pyrekordbox first |
-| Rekordbox open while reading | Yes, including unsaved changes in the WAL | Yes (pyrekordbox) |
-| Search | Indexed in memory; text, BPM (with half/double time), key and compatible keys, rating, colour, My Tags, dates, play counts | Filters the whole library in Python on each call; text, BPM, key, genre, rating |
-| Hot cues, beat grid, phrases | Yes (database and ANLZ files) | No |
-| Set building and mixing advice | Energy-curve sets, phrase-aware transitions, next-track suggestions, gig insights | No |
-| Smart playlists | Contents evaluated | Listed |
-| USB / CDJ exports | Reads export.pdb, compares with the laptop | No |
-| Changes to your library | Preview first, only while Rekordbox is closed, verified backup, undo, crash-safe journal | Direct writes; backup at most once per 5 minutes and a failed backup only warns |
-| Rekordbox XML import/export | Yes | No |
-| Add new audio files to the collection | No (use Rekordbox) | Yes |
-| In-chat panels (MCP Apps) | Yes | No |
-| Stream Deck plugin | Yes | No |
-| Errors | Plain-language with a fix | Returned as normal-looking results |
-| Tested on macOS and Windows in CI | Yes, from the packed installers | No CI |
-
-Also listed in MCP directories: [Rekordbox Smart MCP](https://glama.ai/mcp/servers/interfluve-wav/rekordbox-smart-mcp) (works from rekordbox.xml exports). Not benchmarked yet; add it to `bench/competitors.json`.
+For features, strengths and weaknesses, see [how Rekordbox Companion compares](comparison.md).
 
 ## Run it yourself
 

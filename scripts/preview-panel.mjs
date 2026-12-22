@@ -36,6 +36,7 @@ const results = {
   transitions: await call('plan_transitions', { from: '1', to: '3' }),
   gigs: await call('gig_insights'),
   crates: await call('smart_crates'),
+  librarycheck: await call('share_library_check', { rekordboxVersion: '7.3.0' }),
 };
 results.changes = await call('edit_library', { changes: [
   { op: 'createPlaylist', name: 'Sunday Sunset', trackIds: ['1', '2', '3', '4'] },

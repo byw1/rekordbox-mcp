@@ -79,7 +79,11 @@ Writes are deliberately separate from reads (`edits.ts`, `editor.ts`):
 5. **Write**: re-encrypts the edited image with the original salt (`encryptDatabase`), checks it reads back, bumps Rekordbox's USN counters, keeps `masterPlaylists6.xml` in step, and swaps it in atomically, removing stale `-wal`/`-shm`.
 6. **Undo**: restores the backup. The last 30 are kept.
 
-Hot cue editing is intentionally missing: cues also live in the ANLZ analysis files, and changing only the database would make them drift.
+Cue edits (`edit_cues`) also rewrite the track's ANLZ analysis files (`anlzcues.ts`), which are backed up, verified and restored by undo along with the library.
+
+**Read-only mode** (`readonly.ts`): with the extension setting on, or `RBC_READ_ONLY=1`, `LibraryEditor` and `runUsbExport` refuse every write themselves, whatever calls them, and the extension hides the tools that need them (`mcp/src/safety.ts`). New code that changes a library or a stick must go through one of those two, or check `readOnlyFromEnv()`.
+
+**Beta labels**: features that pass our tests but too few people have confirmed on real gear are listed in `BETA_TOOLS` (`mcp/src/safety.ts`) with their evidence in `docs/data/field-tests.json`.
 
 ## Testing
 

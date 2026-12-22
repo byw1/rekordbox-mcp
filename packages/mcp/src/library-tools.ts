@@ -26,6 +26,7 @@ import {
   planConvertExport,
   planConvertImport,
   readPrefs,
+  ReadOnlyError,
   relinkOps,
   runConvertExport,
   runNaturalQuery,
@@ -91,7 +92,7 @@ export function registerLibraryTools(server: McpServer, deps: LibraryToolDeps, p
       const { next, ...rest } = planModel(plan, ROWS);
       return ok({ ...report, ...rest, next: [report.next, next].filter(Boolean).join(' ') }, previewUi(plan, title));
     } catch (e) {
-      if ((e as Error).name !== 'ReadOnlyError') throw e;
+      if (!(e instanceof ReadOnlyError)) throw e;
       return ok({ ...report, next: (e as Error).message });
     }
   };
@@ -402,6 +403,8 @@ export function registerLibraryTools(server: McpServer, deps: LibraryToolDeps, p
             next: 'Nothing was written. Show the user this plan; if they agree and Serato is closed, call again with the same arguments and confirm=true.',
           });
         }
+        // Serato's own folder can be on a USB drive, so the switch covers it too.
+        if (app === 'serato' && (await deps.getEditor()).readOnly) throw new ReadOnlyError();
         const r = await runConvertExport(lib, plan);
         return ok({
           ...report,

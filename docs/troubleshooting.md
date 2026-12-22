@@ -51,3 +51,7 @@ Ask Claude to *"create a diagnostics report"*. It saves a file with versions, se
 ## Rekordbox says the library is damaged, or the computer crashed during a change
 
 Ask Claude to *"check my library files"*. Rekordbox Companion keeps a journal of every change while it writes, so after a crash, power cut or full disk it either finishes the change or puts the library back exactly as it was the next time it starts. The check also tests the library's integrity seal and structure and lists the backups it keeps (one before every change). If something is damaged, Claude can restore a backup for you; your current files are backed up first, so that can be reverted too. Close Rekordbox before repairing.
+
+## "Read-only mode is on"
+
+Changes to your library are switched off. To allow them, open Claude → Settings → Extensions → Rekordbox Companion, turn off **Read-only mode** (or remove `RBC_READ_ONLY` where you set it) and restart Claude. Ask *"check my Rekordbox setup"* to see whether it is on.
