@@ -125,7 +125,8 @@ const STAMP = '2024-01-01 00:00:00.000 +00:00';
 export async function buildSampleLibrary(template: Buffer, opts: SampleLibraryOptions = {}): Promise<SampleLibraryResult> {
   const nTracks = Math.max(50, Math.floor(opts.tracks ?? 1500));
   const nGigs = Math.max(0, Math.floor(opts.gigs ?? 12));
-  const musicDir = (opts.musicDir ?? '/Users/dj/Music/Sample Library').replace(/[\\/]+$/, '');
+  let musicDir = opts.musicDir ?? '/Users/dj/Music/Sample Library';
+  while (/[\\/]$/.test(musicDir)) musicDir = musicDir.slice(0, -1);
   const r = rng(opts.seed ?? 7);
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)]!;
   const between = (a: number, b: number): number => a + r() * (b - a);
