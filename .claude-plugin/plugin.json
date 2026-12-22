@@ -1,0 +1,24 @@
+{
+  "name": "rekordbox-companion",
+  "displayName": "Rekordbox Companion",
+  "version": "0.4.0",
+  "description": "Search your Rekordbox DJ library, plan sets that mix, and tidy playlists and tags with preview, backup and undo.",
+  "author": {
+    "name": "byw1",
+    "url": "https://github.com/byw1"
+  },
+  "homepage": "https://byw1.github.io/rekordbox-mcp/",
+  "repository": "https://github.com/byw1/rekordbox-mcp",
+  "license": "MIT",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "rekordbox",
+    "dj",
+    "claude",
+    "music-library",
+    "pioneer-dj",
+    "stream-deck"
+  ]
+}
