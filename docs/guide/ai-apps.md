@@ -8,13 +8,13 @@ The answers are the same everywhere. The in-chat panel (waveforms, buttons, drag
 ## Before you start
 
 - [Node.js](https://nodejs.org) 20 or newer.
-- The `rekordbox-companion` command. Once it is on npm there is nothing to install: `npx` fetches it. If npm says the package doesn't exist yet, [run it from the source](#run-it-from-the-source).
+- Nothing to install: `npx` fetches the `rekordbox-companion` command from the [latest release](https://github.com/byw1/rekordbox-mcp/releases/latest). If it can't find it, [run it from the source](#run-it-from-the-source). There's also a [Homebrew formula and a Windows download](../../README.md#set-up-about-a-minute) that don't need Node.js set up first.
 - Your Rekordbox library is found automatically. To use another one, or a USB stick, add `--library "/path/to/it"`. No Rekordbox at all? Add `--demo` for a made-up library.
 
 Let the command write the settings for you. It prints exactly what to paste:
 
 ```bash
-npx -y rekordbox-companion setup cursor
+npx -y https://github.com/byw1/rekordbox-mcp/releases/latest/download/rekordbox-companion.tgz setup cursor
 ```
 
 Swap `cursor` for `claude-code`, `vscode`, `codex`, `gemini`, `antigravity`, `lmstudio`, `claude-desktop` or `other`.
@@ -27,7 +27,7 @@ Then ask your AI app: *"Check my Rekordbox setup."*
 ### Claude Code
 
 ```bash
-claude mcp add --scope user rekordbox -- npx -y rekordbox-companion
+claude mcp add --scope user rekordbox -- npx -y https://github.com/byw1/rekordbox-mcp/releases/latest/download/rekordbox-companion.tgz
 ```
 
 ### Cursor
@@ -37,7 +37,7 @@ Put this in `~/.cursor/mcp.json` (create it if needed), then check that **rekord
 ```json
 {
   "mcpServers": {
-    "rekordbox": { "command": "npx", "args": ["-y", "rekordbox-companion"] }
+    "rekordbox": { "command": "npx", "args": ["-y", "https://github.com/byw1/rekordbox-mcp/releases/latest/download/rekordbox-companion.tgz"] }
   }
 }
 ```
@@ -45,20 +45,20 @@ Put this in `~/.cursor/mcp.json` (create it if needed), then check that **rekord
 ### VS Code
 
 ```bash
-code --add-mcp '{"name":"rekordbox","type":"stdio","command":"npx","args":["-y","rekordbox-companion"]}'
+code --add-mcp '{"name":"rekordbox","type":"stdio","command":"npx","args":["-y","https://github.com/byw1/rekordbox-mcp/releases/latest/download/rekordbox-companion.tgz"]}'
 ```
 
-Or without a terminal: open the Command Palette, run **MCP: Add Server**, pick **Command (stdio)** and enter `npx -y rekordbox-companion`.
+Or without a terminal: open the Command Palette, run **MCP: Add Server**, pick **Command (stdio)** and enter `npx -y https://github.com/byw1/rekordbox-mcp/releases/latest/download/rekordbox-companion.tgz`.
 
 ### ChatGPT desktop app and Codex
 
 They share one setting, so do this once:
 
 ```bash
-codex mcp add rekordbox -- npx -y rekordbox-companion
+codex mcp add rekordbox -- npx -y https://github.com/byw1/rekordbox-mcp/releases/latest/download/rekordbox-companion.tgz
 ```
 
-Or in the ChatGPT desktop app: **Settings → MCP servers → Add server → STDIO**, enter `npx -y rekordbox-companion`, save and restart.
+Or in the ChatGPT desktop app: **Settings → MCP servers → Add server → STDIO**, enter `npx -y https://github.com/byw1/rekordbox-mcp/releases/latest/download/rekordbox-companion.tgz`, save and restart.
 
 ChatGPT in the browser can't start programs on your computer, so it can't use this.
 
@@ -69,7 +69,7 @@ Put this in `~/.gemini/settings.json`:
 ```json
 {
   "mcpServers": {
-    "rekordbox": { "command": "npx", "args": ["-y", "rekordbox-companion"] }
+    "rekordbox": { "command": "npx", "args": ["-y", "https://github.com/byw1/rekordbox-mcp/releases/latest/download/rekordbox-companion.tgz"] }
   }
 }
 ```
@@ -82,11 +82,11 @@ Same block as Gemini CLI, in `~/.gemini/config/mcp_config.json`.
 
 ### Any other app
 
-Use the command `npx` with the arguments `-y rekordbox-companion`. Most apps take the same `mcpServers` block as Cursor.
+Use the command `npx` with the arguments `-y https://github.com/byw1/rekordbox-mcp/releases/latest/download/rekordbox-companion.tgz`. Most apps take the same `mcpServers` block as Cursor.
 
 ### On Windows
 
-Many apps can't start `npx` directly on Windows. Use the command `cmd` with the arguments `/c npx -y rekordbox-companion`. `setup` prints it that way for you.
+Many apps can't start `npx` directly on Windows. Use the command `cmd` with the arguments `/c npx -y https://github.com/byw1/rekordbox-mcp/releases/latest/download/rekordbox-companion.tgz`. `setup` prints it that way for you.
 
 ## Local models, with no AI subscription
 
@@ -101,7 +101,7 @@ The full set of 40 tools takes about 13,000 tokens before you've asked anything,
 ```json
 {
   "mcpServers": {
-    "rekordbox": { "command": "npx", "args": ["-y", "rekordbox-companion", "--tools", "small"] }
+    "rekordbox": { "command": "npx", "args": ["-y", "https://github.com/byw1/rekordbox-mcp/releases/latest/download/rekordbox-companion.tgz", "--tools", "small"] }
   }
 }
 ```
@@ -164,6 +164,6 @@ node packages/mcp/dist/bundle/server/cli.mjs setup cursor
 
 ## If something's wrong
 
-- **No tools show up.** Run `npx -y rekordbox-companion check` in a terminal. If that works, restart the AI app fully.
+- **No tools show up.** Run `npx -y https://github.com/byw1/rekordbox-mcp/releases/latest/download/rekordbox-companion.tgz check` in a terminal. If that works, restart the AI app fully.
 - **The AI makes up tracks.** Common with small local models. Use `--tools small`, a longer context, or a bigger model.
 - **It can't find the library.** See [troubleshooting](../troubleshooting.md), or [Linux](linux.md).

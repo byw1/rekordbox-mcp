@@ -1,16 +1,24 @@
 /** How to add the server to each AI app: `rekordbox-companion setup <app>`. Guide: docs/guide/ai-apps.md. */
+import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+/** What npx installs. The package on the latest release; change to 'rekordbox-companion' once it is on npm. */
+export const PACKAGE = 'https://github.com/byw1/rekordbox-mcp/releases/latest/download/rekordbox-companion.tgz';
 
 export interface Launch {
   command: string;
   args: string[];
 }
 
-/** The command an AI app should run: npx for an installed package, this very file for a copy built from source. */
-export function launchCommand(cliUrl: string, flags: string[], os: string = process.platform): Launch {
+/** The command an AI app should run: the Windows .exe or Homebrew command if that's what is running, npx for an npm package, this very file for a copy built from source. */
+export function launchCommand(cliUrl: string, flags: string[], os: string = process.platform, execPath: string = process.execPath): Launch {
+  if (/^rekordbox-companion(\.exe)?$/i.test(basename(execPath.replace(/\\/g, '/')))) return { command: execPath, args: flags };
   const file = fileURLToPath(cliUrl);
+  // Homebrew's bin link survives upgrades; the versioned Cellar folder doesn't.
+  const brew = /^(.*)\/Cellar\/rekordbox-companion\//.exec(file);
+  if (brew) return { command: `${brew[1]}/bin/rekordbox-companion`, args: flags };
   if (/[\\/]node_modules[\\/]rekordbox-companion[\\/]/.test(file)) {
-    const npx = ['npx', '-y', 'rekordbox-companion', ...flags];
+    const npx = ['npx', '-y', PACKAGE, ...flags];
     // Apps start programs without a shell, and on Windows npx is a script that needs one.
     return os === 'win32' ? { command: 'cmd', args: ['/c', ...npx] } : { command: npx[0]!, args: npx.slice(1) };
   }

@@ -5,7 +5,7 @@ Rekordbox itself doesn't run on Linux, but Rekordbox Companion does. Give it a l
 Use it [in an AI app](ai-apps.md) or [on the command line](command-line.md). The quickest check, with a stick or drive plugged in:
 
 ```bash
-npx -y rekordbox-companion check
+npx -y https://github.com/byw1/rekordbox-mcp/releases/latest/download/rekordbox-companion.tgz check
 ```
 
 (Not on npm yet? [Run it from the source](ai-apps.md#run-it-from-the-source).)

@@ -2,7 +2,7 @@
 
 Both apps (the Claude extension and the Stream Deck plugin) share one version number and ship together.
 
-**Only a maintainer publishes a release.** Nothing in CI tags or publishes on its own.
+**Only a maintainer publishes a release**, by pushing a version tag. CI then tests, builds and publishes to every channel in [docs/publishing.md](docs/publishing.md).
 
 ## Versioning
 
@@ -24,8 +24,8 @@ After 1.0, a breaking change to tool arguments, saved-set files or Stream Deck s
    git switch main && git pull
    git tag v0.4.0 && git push origin v0.4.0
    ```
-5. CI builds `Rekordbox-Companion.mcpb` and `com.byw1.rekordbox-companion.streamDeckPlugin`, creates the GitHub release with the text from `.github/release-body.md` plus auto-generated notes (grouped by PR label, see `.github/release.yml`), and the website's download buttons point at it.
-6. Optional: update the Claude extension directory and Elgato Marketplace listings (copy in [docs/listing](docs/listing/README.md)).
+5. CI runs every test again. Only if all pass, it creates the GitHub release (text from `.github/release-body.md` plus notes grouped by PR label), then updates the MCP Registry, the Homebrew formula, the Claude Code plugin and, once set up, npm. If one of those fails, re-run that job alone.
+6. winget and the Elgato Marketplace need an upload by hand. See [docs/publishing.md](docs/publishing.md).
 
 ## Checks
 

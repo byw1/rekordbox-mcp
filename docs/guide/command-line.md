@@ -3,7 +3,13 @@
 `rekordbox-companion` answers questions about your Rekordbox library in a terminal. No AI, no account, nothing sent anywhere.
 It uses the same tools as the AI apps, works while Rekordbox is open, and only reads your library.
 
-You need [Node.js](https://nodejs.org) 20 or newer. The examples assume the command is installed (`npm install -g rekordbox-companion`); with `npx -y rekordbox-companion …` there's nothing to install. If it isn't on npm yet, [run it from the source](ai-apps.md#run-it-from-the-source).
+You need [Node.js](https://nodejs.org) 20 or newer. Install the command once:
+
+```bash
+npm install -g https://github.com/byw1/rekordbox-mcp/releases/latest/download/rekordbox-companion.tgz
+```
+
+If that address doesn't work, [run it from the source](ai-apps.md#run-it-from-the-source).
 
 ```console
 $ rekordbox-companion search deep house 120-124 8A --limit 3
