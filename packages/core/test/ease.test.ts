@@ -81,11 +81,11 @@ describe('library choice and prefs', () => {
 
   it('reads defaults and keeps only known values', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'rbc-prefs-'));
-    expect(readPrefs(dir)).toEqual({ onboardedAt: null, theme: 'auto', shortReplies: false });
+    expect(readPrefs(dir)).toEqual({ onboardedAt: null, theme: 'auto', shortReplies: false, onlineLookup: false });
     const p = await updatePrefs({ theme: 'booth', shortReplies: true }, dir);
     expect(p).toMatchObject({ theme: 'booth', shortReplies: true });
     writeFileSync(join(dir, 'prefs.json'), JSON.stringify({ theme: 'neon', shortReplies: 'yes', extra: 1 }));
-    expect(readPrefs(dir)).toEqual({ onboardedAt: null, theme: 'auto', shortReplies: false });
+    expect(readPrefs(dir)).toEqual({ onboardedAt: null, theme: 'auto', shortReplies: false, onlineLookup: false });
     writeFileSync(join(dir, 'prefs.json'), '{broken');
     expect(readPrefs(dir).theme).toBe('auto');
   });

@@ -12,6 +12,7 @@ import { registerReliabilityTools } from './reliability-tools.js';
 import { registerGigTools } from './gig-tools.js';
 import { registerCrateTools } from './crate-tools.js';
 import { registerPowerTools } from './power-tools.js';
+import { registerLibraryTools } from './library-tools.js';
 import { registerEaseTools } from './ease-tools.js';
 import { SMALL_INSTRUCTIONS, SMALL_REPLY_BUDGET, textOnlyReplies, useSmallTools, type ToolSet } from './tool-sets.js';
 import { applySafety, READ_ONLY_INSTRUCTIONS } from './safety.js';
@@ -25,6 +26,7 @@ import {
   readPrefs,
   withFix,
   type LibraryEditor,
+  type LookupOptions,
   problemText,
   reportText,
   RekordboxLibrary,
@@ -73,6 +75,10 @@ export interface ServerDeps {
   tools?: ToolSet;
   /** For the command line: whole replies, never shortened for a model or for the booth. */
   wholeReplies?: boolean;
+  /** Home folder to look in for other DJ apps and moved files (tests). */
+  home?: string;
+  /** Replaces the network call of look_up_tags (tests). */
+  lookupFetch?: LookupOptions['fetchImpl'];
 }
 
 type ToolResult = {
@@ -451,6 +457,7 @@ export function createServer(deps: ServerDeps): McpServer {
   registerCrateTools(server, djCtx);
   registerPowerTools(server, djCtx, deps.getLibrary);
   if (deps.getEditor) registerEditTools(server, { getLibrary: deps.getLibrary, getEditor: deps.getEditor, exportDir: deps.exportDir, log: deps.log }, PANEL_URI);
+  if (deps.getEditor) registerLibraryTools(server, { ...djCtx, getEditor: deps.getEditor, dir: deps.store.dir, log: deps.log, volumeRoots: deps.volumeRoots, home: deps.home, lookupFetch: deps.lookupFetch }, PANEL_URI);
   if (deps.switchLibrary) {
     registerEaseTools(server, { getLibrary: deps.getLibrary, dir: deps.store.dir, libraryPath: deps.libraryPath ?? null, switchLibrary: deps.switchLibrary, volumeRoots: deps.volumeRoots }, PANEL_URI);
   }

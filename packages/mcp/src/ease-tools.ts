@@ -196,24 +196,28 @@ export function registerEaseTools(server: McpServer, deps: EaseToolDeps, panelUr
       title: 'Companion settings',
       description:
         'Shows or changes Rekordbox Companion preferences: theme "booth" (dark, high contrast, big buttons for dark DJ booths) or "auto" (follows Claude), ' +
-        'and shortReplies (one-line answers that are easy to glance at or hear while mixing). Use when the user says things like "booth mode", "I\'m mixing", "keep it short" or "normal answers again".',
+        'and shortReplies (one-line answers that are easy to glance at or hear while mixing). Use when the user says things like "booth mode", "I\'m mixing", "keep it short" or "normal answers again". ' +
+        'onlineLookup allows look_up_tags to ask MusicBrainz about tracks (it sends artist and title to musicbrainz.org). It is off by default: turn it on only after telling the user that and getting a yes.',
       inputSchema: z.object({
         theme: z.enum(['auto', 'booth']).optional(),
         shortReplies: z.boolean().optional(),
+        onlineLookup: z.boolean().optional().describe('Allow tag lookup on MusicBrainz. Only true after the user agreed'),
       }),
       annotations: settingsWrite,
       _meta: uiMeta,
     },
-    async ({ theme, shortReplies }) => {
+    async ({ theme, shortReplies, onlineLookup }) => {
       const patch: Partial<CompanionPrefs> = {};
       if (theme) patch.theme = theme;
       if (shortReplies !== undefined) patch.shortReplies = shortReplies;
+      if (onlineLookup !== undefined) patch.onlineLookup = onlineLookup;
       const prefs = Object.keys(patch).length ? await updatePrefs(patch, deps.dir) : readPrefs(deps.dir);
       return ok(
         {
           theme: prefs.theme,
           shortReplies: prefs.shortReplies,
-          message: `Panel look: ${prefs.theme === 'booth' ? 'booth (dark, big buttons)' : 'follows Claude'}. Short replies: ${prefs.shortReplies ? 'on' : 'off'}.`,
+          onlineLookup: prefs.onlineLookup,
+          message: `Panel look: ${prefs.theme === 'booth' ? 'booth (dark, big buttons)' : 'follows Claude'}. Short replies: ${prefs.shortReplies ? 'on' : 'off'}. Online tag lookup: ${prefs.onlineLookup ? 'on' : 'off'}.`,
         },
         { view: 'settings', prefs },
       );

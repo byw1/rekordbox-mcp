@@ -200,3 +200,40 @@ export function writeAnlzCues(buf: Buffer, cues: AnlzCue[]): Buffer | null {
   if (JSON.stringify(others(out)) !== JSON.stringify(others(buf))) return null;
   return out;
 }
+
+/** The audio path stored in an ANLZ file (its PPTH tag), or null. */
+export function readAnlzPath(buf: Buffer): string | null {
+  const t = anlzTags(buf).find((x) => x.type === 'PPTH');
+  if (!t || t.lenTag < 16) return null;
+  const len = buf.readUInt32BE(t.start + 12);
+  if (len < 2 || len % 2 || 16 + len > t.lenTag) return null;
+  return Buffer.from(buf.subarray(t.start + 16, t.start + 16 + len - 2)).swap16().toString('utf16le');
+}
+
+/**
+ * Returns a copy of the ANLZ file with its audio path changed from `from` to
+ * `to`. A file that names something else (an exported stick's own path, say)
+ * or that isn't fully understood gives null, and should be left alone.
+ */
+export function writeAnlzPath(buf: Buffer, from: string, to: string): Buffer | null {
+  if (readAnlzPath(buf) !== from) return null;
+  const tags = anlzTags(buf);
+  const lenHeader = buf.readUInt32BE(4);
+  const covered = tags.reduce((n, t) => n + t.lenTag, lenHeader);
+  if (covered !== buf.readUInt32BE(8) || covered !== buf.length) return null;
+  const text = Buffer.concat([Buffer.from(to, 'utf16le').swap16(), Buffer.alloc(2)]);
+  const parts: Buffer[] = [Buffer.from(buf.subarray(0, lenHeader))];
+  for (const t of tags) {
+    if (t.type !== 'PPTH') {
+      parts.push(buf.subarray(t.start, t.start + t.lenTag));
+      continue;
+    }
+    const head = Buffer.from(buf.subarray(t.start, t.start + 16));
+    head.writeUInt32BE(16 + text.length, 8);
+    head.writeUInt32BE(text.length, 12);
+    parts.push(head, text);
+  }
+  const out = Buffer.concat(parts);
+  out.writeUInt32BE(out.length, 8);
+  return readAnlzPath(out) === to ? out : null;
+}
