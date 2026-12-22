@@ -51,6 +51,12 @@
     <select id="playlist"><option value="" data-i18n="wholeLibrary">Whole library</option></select>
   </div>
 
+  <div class="row" id="pluginRow" hidden>
+    <label class="k" for="pluginKey" data-i18n="pluginKey">Which key</label>
+    <select id="pluginKey" aria-describedby="pluginNone"><option value="" data-i18n="pluginChoose">Choose a plugin key…</option></select>
+    <div class="muted" id="pluginNone" style="margin-top:3px" data-i18n="pluginNone" hidden>No plugin keys are on. Ask Claude “show my plugins” to see what you have and turn one on.</div>
+  </div>
+
   <div id="askRows" hidden>
     <div class="row">
       <label class="k" for="preset" data-i18n="promptK">Prompt</label>
@@ -114,7 +120,9 @@
       pathHelp: 'Leave empty to find it automatically. Otherwise paste the folder that contains', automatic: 'Automatic', locationLabel: 'Library location', save: 'Save', recheck: 'Check again',
       promptK: 'Prompt', ownPrompt: 'Or write your own', fillIns: 'Fill-ins:', keyLabel: 'Key label', openIn: 'Open in', claudeApp: 'Claude app', claudeWeb: 'Claude in my browser', promptPh: 'e.g. What should I play after {track}?',
       cues: 'Mix cues', cuesHelp: 'Track Clock, Last Played, Next Up and the Set Timeline warn you before a track ends.', amberAt: 'Amber at', redAt: 'Red at', secLeft: 's left', lag: 'History delay', lagHelp: 'Rekordbox adds a track to its history after it has played for its “Playback time” setting (30 s unless you changed it).', flash: 'Flash keys when a mix is due',
+      pluginKey: 'Which key', pluginChoose: 'Choose a plugin key…', pluginNone: 'No plugin keys are on. Ask Claude “show my plugins” to see what you have and turn one on.',
       help: {
+        plugin: 'A key added by a community plugin. Plugins run only after you turn them on in Claude.',
         now: 'Shows the last track in your Rekordbox history. <b>Tap</b> to refresh.',
         next: 'Shows the next track of your active set, or the best mix after your last track. <b>Tap</b> to move forward.',
         prev: '<b>Tap</b> to go back one track in your active set.',
@@ -142,7 +150,9 @@
       pathHelp: 'Déjalo vacío para encontrarla automáticamente. Si no, pega la carpeta que contiene', automatic: 'Automática', locationLabel: 'Ubicación de la biblioteca', save: 'Guardar', recheck: 'Comprobar de nuevo',
       promptK: 'Pregunta', ownPrompt: 'O escribe la tuya', fillIns: 'Comodines:', keyLabel: 'Texto de la tecla', openIn: 'Abrir en', claudeApp: 'App de Claude', claudeWeb: 'Claude en el navegador', promptPh: 'p. ej. ¿Qué pongo después de {track}?',
       cues: 'Avisos de mezcla', cuesHelp: 'Reloj, Último tema, Siguiente y la línea de tiempo te avisan antes de que acabe un tema.', amberAt: 'Ámbar a', redAt: 'Rojo a', secLeft: 's del final', lag: 'Retraso del historial', lagHelp: 'Rekordbox añade un tema al historial tras sonar el tiempo de su ajuste «Playback time» (30 s salvo que lo cambiaras).', flash: 'Parpadear cuando toca mezclar',
+      pluginKey: 'Qué tecla', pluginChoose: 'Elige una tecla de plugin…', pluginNone: 'No hay teclas de plugins activas. Pide a Claude «muéstrame mis plugins» para ver cuáles tienes y activar uno.',
       help: {
+        plugin: 'Una tecla añadida por un plugin de la comunidad. Los plugins solo funcionan cuando los activas en Claude.',
         now: 'Muestra el último tema de tu historial de Rekordbox. <b>Toca</b> para actualizar.',
         next: 'Muestra el siguiente tema de tu set activo, o la mejor mezcla tras el último tema. <b>Toca</b> para avanzar.',
         prev: '<b>Toca</b> para retroceder un tema en tu set activo.',
@@ -170,7 +180,9 @@
       pathHelp: 'Leer lassen, um sie automatisch zu finden. Sonst den Ordner einfügen, der Folgendes enthält:', automatic: 'Automatisch', locationLabel: 'Speicherort der Bibliothek', save: 'Speichern', recheck: 'Erneut prüfen',
       promptK: 'Prompt', ownPrompt: 'Oder eigenen schreiben', fillIns: 'Platzhalter:', keyLabel: 'Tastentext', openIn: 'Öffnen in', claudeApp: 'Claude-App', claudeWeb: 'Claude im Browser', promptPh: 'z. B. Was spiele ich nach {track}?',
       cues: 'Mix-Hinweise', cuesHelp: 'Track-Uhr, Zuletzt gespielt, Nächster Track und die Zeitleiste warnen dich, bevor ein Track endet.', amberAt: 'Gelb bei', redAt: 'Rot bei', secLeft: 's Rest', lag: 'Verlaufsverzögerung', lagHelp: 'Rekordbox nimmt einen Track erst nach seiner „Playback time“-Einstellung in den Verlauf auf (30 s, wenn du nichts geändert hast).', flash: 'Tasten blinken, wenn der Mix fällig ist',
+      pluginKey: 'Welche Taste', pluginChoose: 'Plugin-Taste wählen…', pluginNone: 'Keine Plugin-Tasten aktiv. Bitte Claude „Zeig meine Plugins“, um deine Plugins zu sehen und eins einzuschalten.',
       help: {
+        plugin: 'Eine Taste aus einem Community-Plugin. Plugins laufen erst, wenn du sie in Claude einschaltest.',
         now: 'Zeigt den letzten Track aus deinem Rekordbox-Verlauf. <b>Tippen</b> zum Aktualisieren.',
         next: 'Zeigt den nächsten Track deines aktiven Sets oder den besten Mix nach deinem letzten Track. <b>Tippen</b>, um weiterzugehen.',
         prev: '<b>Tippen</b>, um im aktiven Set einen Track zurückzugehen.',
@@ -198,7 +210,9 @@
       pathHelp: '空欄なら自動で探します。それ以外は次を含むフォルダを貼り付けてください：', automatic: '自動', locationLabel: 'ライブラリの場所', save: '保存', recheck: 'もう一度確認',
       promptK: 'プロンプト', ownPrompt: '自分で書く', fillIns: '差し込み:', keyLabel: 'キーの表示名', openIn: '開く場所', claudeApp: 'Claude アプリ', claudeWeb: 'ブラウザの Claude', promptPh: '例: {track} の次に何をかける？',
       cues: 'ミックスの合図', cuesHelp: '曲タイマー、直前の曲、次の曲、セットのタイムラインが曲の終わりを知らせます。', amberAt: '黄色: 残り', redAt: '赤: 残り', secLeft: '秒', lag: '履歴の遅れ', lagHelp: 'Rekordbox は「Playback time」設定の時間だけ再生した曲を履歴に追加します（変更していなければ 30 秒）。', flash: 'ミックスの時間になったら点滅',
+      pluginKey: '使うキー', pluginChoose: 'プラグインのキーを選択…', pluginNone: 'オンのプラグインキーはありません。Claude に「プラグインを見せて」と頼むと、確認してオンにできます。',
       help: {
+        plugin: 'コミュニティ製プラグインのキーです。プラグインは Claude でオンにするまで動きません。',
         now: 'Rekordbox の履歴の最後の曲を表示します。<b>タップ</b>で更新。',
         next: 'アクティブなセットの次の曲、または直前の曲に最も合う曲を表示します。<b>タップ</b>で次へ。',
         prev: '<b>タップ</b>でアクティブなセットを1曲戻ります。',
@@ -259,6 +273,10 @@
     if (s.update) $('updateText').textContent = tr('update', { latest: s.update.latest, current: s.update.current });
     if (s.mixModes) fillSelect($('mode'), s.mixModes.map((m) => ({ id: m.id, label: m.label })), settings.mode || 'best');
     if (s.playlists) fillSelect($('playlist'), s.playlists.map((p) => ({ id: p.id, label: `${p.name} (${p.trackCount})` })), settings.playlistId);
+    if (s.pluginKeys) {
+      fillSelect($('pluginKey'), s.pluginKeys.map((p) => ({ id: p.id, label: p.name })), settings.pluginKey);
+      $('pluginNone').hidden = s.pluginKeys.length > 0;
+    }
     if (s.presets) fillSelect($('preset'), s.presets.map((p) => ({ id: p.id, label: p.label })), settings.preset || s.presets[0].id);
     $('prompt').value = settings.prompt || '';
     $('prompt').placeholder = (s.presets && (s.presets.find((p) => p.id === settings.preset) || s.presets[0]).prompt) || tr('promptPh');
@@ -283,6 +301,7 @@
     $('help').innerHTML = (L.help && L.help[kind]) || I18N.en.help[kind] || '';
     $('modeRow').hidden = !['mix', 'dial-mix'].includes(kind);
     $('plRow').hidden = !['mix', 'dial-mix', 'dial-bpm'].includes(kind);
+    $('pluginRow').hidden = kind !== 'plugin';
     $('askRows').hidden = kind !== 'ask';
     $('cues').open = ['clock', 'dial-timeline'].includes(kind);
     ws = new WebSocket('ws://127.0.0.1:' + port);
@@ -301,6 +320,7 @@
 
   $('mode').onchange = () => { settings = { ...settings, mode: $('mode').value }; saveSettings(); };
   $('playlist').onchange = () => { settings = { ...settings, playlistId: $('playlist').value || undefined }; saveSettings(); };
+  $('pluginKey').onchange = () => { settings = { ...settings, pluginKey: $('pluginKey').value || undefined }; saveSettings(); };
   $('follow').onchange = () => send({ type: 'setGlobal', autoFollow: $('follow').checked });
   $('updates').onchange = () => send({ type: 'setGlobal', updateCheck: $('updates').checked });
   $('updateLink').onclick = (e) => { e.preventDefault(); if (lastStatus.update) sendRaw({ event: 'openUrl', payload: { url: lastStatus.update.url } }); };

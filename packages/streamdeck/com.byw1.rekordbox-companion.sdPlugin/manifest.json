@@ -205,6 +205,22 @@
       ]
     },
     {
+      "Name": "Plugin Key",
+      "UUID": "com.byw1.rekordbox-companion.plugin",
+      "Icon": "imgs/actions/plugin/icon",
+      "Tooltip": "A key added by a community plugin you turned on in Claude. Pick which one in the settings.",
+      "PropertyInspectorPath": "ui/settings.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/plugin/key",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
       "Name": "Mix Dial",
       "UUID": "com.byw1.rekordbox-companion.dial-mix",
       "Icon": "imgs/actions/dial-mix/icon",

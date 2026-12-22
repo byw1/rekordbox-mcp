@@ -1,0 +1,36 @@
+name: Share a recipe
+description: A prompt or Stream Deck layout that works for you, for the recipe gallery.
+title: "Recipe: "
+labels: ["recipe"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for sharing! We'll add it to the [recipe gallery](https://github.com/byw1/rekordbox-mcp/blob/main/docs/guide/gallery.md) with your name.
+  - type: textarea
+    id: prompt
+    attributes:
+      label: What do you ask?
+      description: Paste the prompt the way you type it. For a Stream Deck layout, say which keys go where.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What do you get, and when do you use it?
+      placeholder: I use this on Fridays to...
+    validations:
+      required: true
+  - type: input
+    id: credit
+    attributes:
+      label: How should we credit you?
+      description: A name, your GitHub handle, or "no credit".
+    validations:
+      required: true
+  - type: checkboxes
+    id: ok
+    attributes:
+      label: One check
+      options:
+        - label: It's fine to publish this in the project's docs (MIT licence).
+          required: true
