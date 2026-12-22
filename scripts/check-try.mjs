@@ -87,7 +87,12 @@ check('previews a new playlist', /Sunday Sunset/.test(await made.panel.innerText
 await shot(page, 'edit_library');
 await made.panel.locator('button.primary').first().click();
 // The preview already says "you can undo", so wait for the button that only shows once it is applied.
-await made.panel.getByRole('button', { name: 'Undo', exact: true }).waitFor({ timeout: 15_000 });
+await made.panel
+  .getByRole('button', { name: 'Undo', exact: true })
+  .waitFor({ timeout: 15_000 })
+  .catch(async (e) => {
+    throw new Error(`The change was not applied. The panel says:\n${await made.panel.innerText()}`, { cause: e });
+  });
 await shot(page, 'applied');
 const shown = await ask(page, 'Show me the Sunday Sunset playlist');
 check('the playlist is in the library', shown.used.includes('get_playlist') && /Sunday Sunset/.test(await shown.panel.innerText()), shown.used);
