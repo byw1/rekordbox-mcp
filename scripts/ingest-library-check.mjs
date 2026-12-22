@@ -7,7 +7,7 @@
  * The issue text is untrusted. Only parseLibraryCheck's output is ever used,
  * and that holds numbers and words from fixed lists, nothing free-form.
  */
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -64,7 +64,6 @@ if (values.write) {
   }
   const t = checkTotals(report);
   const file = join(dir, `issue-${number}.json`);
-  if (existsSync(file)) throw new Error('already added');
-  writeFileSync(file, `${JSON.stringify({ label: 'community', issue: number, ...report, passed: t.passed, failed: t.failed }, null, 2)}\n`);
+  writeFileSync(file, `${JSON.stringify({ label: 'community', issue: number, ...report, passed: t.passed, failed: t.failed }, null, 2)}\n`, { flag: 'wx' }); // never overwrites
   console.log(`wrote ${file}`);
 }
