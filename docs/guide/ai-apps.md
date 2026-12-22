@@ -118,7 +118,17 @@ On most computers Ollama gives models only 4,096 tokens of context. Raise it in 
 OLLAMA_CONTEXT_LENGTH=8192 ollama serve
 ```
 
-@@MODELS@@
+We asked local models six everyday questions, such as "What should I play after Fever by DJ Glass?" and "Plan a 45 minute techno set", with `--tools small` and an 8,192 context, on a computer with no graphics card:
+
+| Model | Picked the right tool, and it worked | Time per question |
+|---|---|---|
+| `llama3.2:3b` | 6 of 6 | 11 to 44 seconds |
+| `qwen2.5:3b` | 6 of 6 | 11 to 49 seconds |
+| `qwen3:4b` | Not finished | Over 5 minutes on the first question |
+
+Qwen 3 is a "thinking" model: it reasons at length before every answer. Without a graphics card, pick a model that doesn't.
+Six questions is a small test, and small models can still garble details in their reply, so check anything important in Rekordbox.
+The full tool set is about 13,000 tokens, so it doesn't fit in an 8,192 context at all.
 
 ## What we tested
 
