@@ -6,7 +6,11 @@ Add a line under **Unreleased** in every user-facing PR. `npm run version:bump` 
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-22
+
 ### Added
+- Install it your way: an npm package (`rekordbox-companion`), a Homebrew formula, a Windows package for winget, a Claude Code plugin and an MCP Registry entry, all built and published by the release workflow after every test passes ([docs/publishing.md](docs/publishing.md)).
+- A shorter README with one animation, and corrected safety wording on the website: editing is in beta, and every change is previewed, backed up and undoable.
 - Streaming imports, USB export and set history: `import_playlist` reads public Spotify, Beatport and SoundCloud playlists (or pasted lists and CSVs), matches them to the library and lists what's missing with store links; `export_to_usb` writes CDJ-ready sticks (audio, analysis and a new export.pdb writer), planned first and never overwriting a Rekordbox-made stick without a backup; `set_history` shows how sets evolved month by month. The USB reader now reads row counts the way Rekordbox packs them, fixing pages with more than 255 rows.
 - Library writes: genre changes and bulk retagging (`retag_tracks`, genre spelling fixes), playlist folder paths ("Gigs/2026/December") and A–Z folder sorting, drag-to-reorder playlists in the panel, and cue editing (`edit_cues`: hot cues A–H, memory cues and loops by bar, beat or phrase) written to both the library and the track's analysis files, backed up, verified and undoable ([#78](https://github.com/byw1/rekordbox-mcp/pull/78)).
 - Faster library engine: opening an unchanged library takes about a tenth of a second (startup cache); refreshes while Rekordbox runs read only its new changes and keep unchanged tracks; loading runs in a background thread so Claude and the Stream Deck never freeze; search forgives typos ("bicpe" finds Bicep) and says what it corrected; next-track picks, history, cues and XML export are much faster; tool replies are smaller so long chats stay fast.
@@ -33,5 +37,6 @@ Add a line under **Unreleased** in every user-facing PR. `npm run version:bump` 
 ### Added
 - First version: read-only core that decrypts Rekordbox 6/7 libraries in memory (pure JS SQLCipher + SQLite WebAssembly), the Claude desktop extension with an in-chat panel, and the Stream Deck plugin ([#1](https://github.com/byw1/rekordbox-mcp/pull/1)).
 
-[Unreleased]: https://github.com/byw1/rekordbox-mcp/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/byw1/rekordbox-mcp/commits/v0.1.0
+[Unreleased]: https://github.com/byw1/rekordbox-mcp/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/byw1/rekordbox-mcp/releases/tag/v0.4.0
+[0.1.0]: https://github.com/byw1/rekordbox-mcp/pull/1

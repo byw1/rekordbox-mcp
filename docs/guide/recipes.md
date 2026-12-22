@@ -55,3 +55,7 @@ Stuck mid-set? *"What should I play after this?"* (`suggest_next_tracks`), or tu
 ## Got a recipe?
 
 Share it in [Discussions](https://github.com/byw1/rekordbox-mcp/discussions) or add it here in a pull request.
+
+## How it picks tracks
+
+Every track gets an energy level from 1 to 10. If you tag energy yourself (a My Tag like "Peak time", or "Energy 7" in the comment, as Mixed In Key writes it), that wins; otherwise it's estimated from genre and BPM. Sets are planned with a beam search that follows an energy curve while keeping every mix harmonic and in tempo, and gives a bonus to transitions you've actually played before in your Rekordbox history.

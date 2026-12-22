@@ -10,6 +10,7 @@
  * "Unreleased" notes in CHANGELOG.md under the new version. It never tags or
  * publishes: see RELEASING.md.
  */
+import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +22,8 @@ const files = {
   sd: 'packages/streamdeck/com.byw1.rekordbox-companion.sdPlugin/manifest.json',
   server: 'packages/mcp/src/server.ts',
 };
+const REPO = 'https://github.com/byw1/rekordbox-mcp';
+const hasTag = (v) => spawnSync('git', ['rev-parse', '-q', '--verify', `refs/tags/v${v}`], { cwd: root }).status === 0;
 const current = JSON.parse(readFileSync(P('package.json'), 'utf8')).version;
 const arg = process.argv[2];
 
@@ -81,7 +84,8 @@ if (cl.includes('## [Unreleased]')) {
     P('CHANGELOG.md'),
     cl
       .replace('## [Unreleased]', `## [Unreleased]\n\n## [${next}] - ${today}`)
-      .replace(/\[Unreleased\]: (.*)\/compare\/v[^.]+\.[^.]+\.[^.]+\.\.\.HEAD/, `[Unreleased]: $1/compare/v${next}...HEAD\n[${next}]: $1/compare/v${current}...v${next}`),
+      // The first release has no earlier tag to compare with.
+      .replace(/\[Unreleased\]: .*/, `[Unreleased]: ${REPO}/compare/v${next}...HEAD\n[${next}]: ${hasTag(current) ? `${REPO}/compare/v${current}...v${next}` : `${REPO}/releases/tag/v${next}`}`),
   );
 }
 console.log(`${current} → ${next}. Review CHANGELOG.md, then open a release PR (see RELEASING.md).`);

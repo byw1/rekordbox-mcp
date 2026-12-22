@@ -4,7 +4,7 @@ Install `com.byw1.rekordbox-companion.streamDeckPlugin`, then drag keys from the
 
 | Key | Shows | Tap | Hold |
 |---|---|---|---|
-| **Last Played** | Last track in your Rekordbox history, BPM and key | Refresh | |
+| **Last Played** | Last track in your Rekordbox history, BPM and key. While it's playing it switches to **On Air** with a countdown | Refresh | |
 | **Next Up** | Next track of the set you saved in Claude, or the best mix after your last track | Move forward | |
 | **Step Back** | The track you're on in the set | Go back one | |
 | **Set Progress** | Set name, track 3/12, minutes left | Refresh | Restart the set |
@@ -13,12 +13,15 @@ Install `com.byw1.rekordbox-companion.streamDeckPlugin`, then drag keys from the
 | **Set Timer** | Stopwatch for your set, plus minutes of set left | Start / pause | Reset |
 | **Session Stats** | Tonight's tracks played, BPM journey and % of mixes in key | Flip view | |
 | **Set Picker** | Sets you saved from Claude | Next set | Load it |
+| **Track Clock** | Time left on the track on air; amber when a mix is coming up, flashing red when it's due | Refresh | Re-sync ("I just started this track") |
+| **Ask Claude** | One press opens Claude with your favourite prompt, filled in with what you're playing | Ask | |
 
 | Dial (Stream Deck +) | Turn | Push | Touch |
 |---|---|---|---|
 | **Mix Dial** | Scroll picks for the track you just played | Change mode | Back to top |
 | **Set Dial** | Step through your set | Sync to what you last played | Long-touch: restart |
 | **BPM Finder** | Change BPM, see matching tracks | Only tracks in key | Next result (long-touch: reset) |
+| **Set Timeline** | Your whole set as energy bars; move the cursor | Jump the set to the cursor | Back to now |
 
 **Auto-follow:** when you play the next track of your active set in Rekordbox, every key moves along by itself. Turn it off in any key's settings.
 

@@ -2,7 +2,7 @@
   "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
   "UUID": "com.byw1.rekordbox-companion",
   "Name": "Rekordbox Companion",
-  "Version": "0.3.0.0",
+  "Version": "0.4.0.0",
   "Author": "byw1",
   "URL": "https://github.com/byw1/rekordbox-mcp",
   "Description": "Your Rekordbox library on Stream Deck: what's playing and how long is left, what to mix next (by energy or key), a Camelot key wheel, set timer, session stats, one-press Ask Claude prompts and sets you planned with Claude. Stream Deck + dials scroll picks, show your whole set as a timeline and find tracks by BPM. Read-only: never changes your library. Unofficial.",

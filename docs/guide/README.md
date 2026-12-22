@@ -1,7 +1,7 @@
 # Rekordbox Companion docs
 
 **For DJs**
-- [Get started](../../README.md#set-up-about-a-minute): install in about a minute
+- [Get started](../../README.md#install): install in about a minute
 - [Recipes](recipes.md): things to ask Claude and keys to put on your deck, by situation
 - [Windows guide](../windows.md)
 - [Troubleshooting](../troubleshooting.md)

@@ -1,8 +1,8 @@
 {
   "name": "rekordbox-companion",
   "private": true,
-  "version": "0.1.0",
-  "description": "Fast, read-only Rekordbox library access for Claude (MCP) and Elgato Stream Deck.",
+  "version": "0.4.0",
+  "description": "MCP server and Stream Deck plugin for your Rekordbox library: search, plan sets and edit safely.",
   "license": "MIT",
   "type": "module",
   "workspaces": [
@@ -32,14 +32,17 @@
     "sd-profiles": "node scripts/make-sd-profile.mjs",
     "verify-library": "node scripts/verify-library.mjs",
     "bench:vs": "node scripts/bench-vs.mjs",
-    "trust-pages": "node scripts/trust-pages.mjs"
+    "trust-pages": "node scripts/trust-pages.mjs",
+    "demo:hero": "node scripts/demo/hero.mjs",
+    "package": "node scripts/package-channels.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
     "esbuild": "^0.28.2",
-    "marked": "^18.4.2",
     "fast-check": "^4.11.0",
     "fflate": "^0.8.4",
+    "marked": "^18.4.2",
+    "postject": "^1.0.0-alpha.6",
     "typescript": "^5.9.0",
     "vitest": "^5.1.2"
   }
