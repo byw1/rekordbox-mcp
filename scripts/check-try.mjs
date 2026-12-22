@@ -86,7 +86,8 @@ const made = await ask(page, 'Make a playlist called Sunday Sunset with four dee
 check('previews a new playlist', /Sunday Sunset/.test(await made.panel.innerText()), made.used);
 await shot(page, 'edit_library');
 await made.panel.locator('button.primary').first().click();
-await made.panel.getByText(/undo/i).first().waitFor({ timeout: 15_000 });
+// The preview already says "you can undo", so wait for the button that only shows once it is applied.
+await made.panel.getByRole('button', { name: 'Undo', exact: true }).waitFor({ timeout: 15_000 });
 await shot(page, 'applied');
 const shown = await ask(page, 'Show me the Sunday Sunset playlist');
 check('the playlist is in the library', shown.used.includes('get_playlist') && /Sunday Sunset/.test(await shown.panel.innerText()), shown.used);
