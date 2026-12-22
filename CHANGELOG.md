@@ -9,6 +9,11 @@ Add a line under **Unreleased** in every user-facing PR. `npm run version:bump` 
 ### Added
 - Live demo on the website: ask a made-up library questions, build sets and make or undo playlists right in the browser, with the real server and panel. Nothing to install and nothing uploaded ([try it](https://byw1.github.io/rekordbox-mcp/try/)).
 - Demo mode: try everything without Rekordbox on a made-up library with waveforms, phrases, cues, playlists and past gigs. Say "use the demo library", press **Try the demo library** when no library is found, or start the server with `RBC_DEMO=1`. Its sets, backups and undo history are kept apart from yours ([guide](docs/guide/demo.md)). `npm run sample-library -- --analysis` also writes analysis files.
+- Read-only mode: one switch in the extension settings (or `RBC_READ_ONLY=1`) turns off every change to your Rekordbox library and USB sticks. The core refuses the writes itself, and the editing tools disappear from Claude.
+- Share a library check: ask Claude to "check my library and share the result". It tests a temporary copy, shows an anonymous report and opens a filled-in GitHub form, so the compatibility list can grow with one click.
+- A real-gear checklist with open results (docs/hardware-tests.md), and an honest comparison with other Rekordbox tools (docs/comparison.md).
+- Security: CodeQL, dependency audits and the OpenSSF Scorecard run on the repository for free.
+- Beta labels: library editing, cue editing and USB export now say "beta" until several people confirm them in the real Rekordbox app and on real players.
 
 ## [0.4.0] - 2026-12-22
 

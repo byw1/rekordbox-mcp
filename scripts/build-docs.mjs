@@ -25,7 +25,7 @@ const TOP = ['README.md', 'CONTRIBUTING.md', 'ROADMAP.md', 'CHANGELOG.md', 'SECU
 const NAV = [
   ['For DJs', [['Get started', 'README.md'], ['Try the demo', 'docs/guide/demo.md'], ['Recipes', 'docs/guide/recipes.md'], ['Recipe gallery', 'docs/guide/gallery.md'], ['Plugins', 'docs/guide/plugins.md'], ['Stream Deck', 'docs/guide/streamdeck.md'], ['Windows', 'docs/windows.md'], ['Troubleshooting', 'docs/troubleshooting.md'], ['Getting help', 'SUPPORT.md'], ['Accessibility', 'docs/accessibility.md'], ['Privacy', 'docs/privacy.md']]],
   ['Reference', [['Claude tools', 'docs/reference/tools.md'], ['Changelog', 'CHANGELOG.md']]],
-  ['Trust', [['Compatibility', 'docs/compatibility.md'], ['Benchmarks', 'docs/benchmarks.md'], ['Signed installers', 'docs/signing.md']]],
+  ['Trust', [['Compatibility', 'docs/compatibility.md'], ['Real-gear tests', 'docs/hardware-tests.md'], ['How it compares', 'docs/comparison.md'], ['Benchmarks', 'docs/benchmarks.md'], ['Signed installers', 'docs/signing.md']]],
   ['Contribute', [['Contributing', 'CONTRIBUTING.md'], ['Contributors', 'CONTRIBUTORS.md'], ['Architecture', 'docs/guide/architecture.md'], ['Roadmap', 'ROADMAP.md'], ['Plugin API RFC', 'docs/rfcs/0001-plugin-api.md'], ['Translating', 'docs/translating.md'], ['Remote mode design', 'docs/remote-mode.md'], ['Community setup', 'docs/community-setup.md'], ['Releasing', 'RELEASING.md'], ['Publishing', 'docs/publishing.md'], ['Security', 'SECURITY.md'], ['Code of conduct', 'CODE_OF_CONDUCT.md']]],
 ];
 
