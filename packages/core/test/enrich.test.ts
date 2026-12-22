@@ -40,6 +40,8 @@ async function setup() {
   const editor = new LibraryEditor({ dbPath: join(dir, 'master.db'), dataDir: dir, source: 'override' }, { dir: join(dir, 'companion'), isRunning: async () => false });
   return { dir, editor, dat: join(anlz, 'ANLZ0000.DAT'), open: () => RekordboxLibrary.openFile(join(dir, 'master.db'), dir) };
 }
+/** Rekordbox stores forward slashes on Windows too. */
+const fwd = (p: string): string => p.replace(/\\/g, '/');
 const touch = (p: string): string => {
   mkdirSync(dirname(p), { recursive: true });
   writeFileSync(p, 'audio');
@@ -58,7 +60,7 @@ describe('missing-file rescue', () => {
     expect(r.matches.map((m) => m.track.id).sort()).toEqual(['1', '2', '3', '5']);
     expect(r.matches.filter((m) => m.confidence === 'sure').map((m) => m.track.id).sort()).toEqual(['1', '2', '3']);
     expect(r.matches.find((m) => m.track.id === '5')).toMatchObject({ confidence: 'maybe' });
-    expect(r.moves).toEqual([expect.objectContaining({ to: moved, tracks: 3 })]);
+    expect(r.moves).toEqual([expect.objectContaining({ to: fwd(moved), tracks: 3 })]);
     expect(r.notFound.map((t) => t.id)).toEqual(['4']);
     const before = readFileSync(join(dir, 'master.db'));
     const anlzBefore = readFileSync(dat);
@@ -66,9 +68,9 @@ describe('missing-file rescue', () => {
     expect(plan.changes).toHaveLength(4);
     await editor.apply(plan.id);
     const after = await open();
-    expect(after.track('1')!.path).toBe(join(moved, '00001.mp3'));
+    expect(after.track('1')!.path).toBe(fwd(join(moved, '00001.mp3')));
     expect(after.cues('1')).toEqual(lib.cues('1'));
-    expect(readAnlzPath(readFileSync(dat))).toBe(join(moved, '00001.mp3'));
+    expect(readAnlzPath(readFileSync(dat))).toBe(fwd(join(moved, '00001.mp3')));
     expect((await findMovedFiles(after, { trackIds: ['1', '2'], home: join(dir, 'home') })).missing).toBe(0);
     await editor.undo();
     expect(readFileSync(join(dir, 'master.db')).equals(before)).toBe(true);

@@ -36,6 +36,8 @@ import {
 const FIX = join(import.meta.dirname, 'fixtures');
 const cue = (pad: number | null, timeMs: number, name = '', loopEndMs: number | null = null): ForeignCue => ({ pad, timeMs, loopEndMs, name });
 const tmp = (): string => mkdtempSync(join(tmpdir(), 'rbc-convert-'));
+/** Paths as Rekordbox and the crates write them, on Windows too. */
+const fwd = (p: string): string => p.replace(/\\/g, '/');
 const put = (path: string, data: string | Uint8Array): string => {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, data);
@@ -130,19 +132,19 @@ describe('Serato', () => {
     const [a, b] = bare();
     const home = tmp();
     const dir = join(home, 'Music', '_Serato_');
-    const row = (t: { path: string; title: string; artist: string }): Buffer =>
-      chunk('otrk', Buffer.concat([chunk('pfil', wide(t.path.slice(1))), chunk('tsng', wide(t.title)), chunk('tart', wide(t.artist)), chunk('tlen', wide('05:30.25')), chunk('tbpm', wide('124.00')), chunk('uadd', Buffer.alloc(4))]));
-    put(join(dir, 'database V2'), Buffer.concat([chunk('vrsn', wide('2.0/Serato Scratch LIVE Database')), row(a!), row(b!), row({ path: '/Users/dj/Music/new.mp3', title: 'New One', artist: 'Someone' })]));
+    const row = (t: { path: string; title: string; artist: string; durationSec: number }): Buffer =>
+      chunk('otrk', Buffer.concat([chunk('pfil', wide(t.path.slice(1))), chunk('tsng', wide(t.title)), chunk('tart', wide(t.artist)), chunk('tlen', wide(`${Math.floor(t.durationSec / 60)}:${String(t.durationSec % 60).padStart(2, '0')}.25`)), chunk('tbpm', wide('124.00')), chunk('uadd', Buffer.alloc(4))]));
+    put(join(dir, 'database V2'), Buffer.concat([chunk('vrsn', wide('2.0/Serato Scratch LIVE Database')), row(a!), row(b!), row({ path: '/Users/dj/Music/new.mp3', title: 'New One', artist: 'Someone', durationSec: 200 })]));
     put(join(dir, 'Subcrates', 'House.crate'), buildCrate([a!.path.slice(1)]));
     put(join(dir, 'Subcrates', 'House%%Deep.crate'), buildCrate([b!.path.slice(1), 'Users/dj/Music/new.mp3']));
     expect(findDjLibraries({ home, volumeRoots: [join(home, 'none')] })).toMatchObject([{ app: 'serato', path: dir }]);
 
     const src = await openDjLibrary('serato', null, { home, volumeRoots: [join(home, 'none')] });
     expect(src.tracks).toHaveLength(3);
-    expect(src.tracks[0]).toMatchObject({ path: a!.path, title: a!.title, bpm: 124, durationSec: 330.25 });
+    expect(src.tracks[0]).toMatchObject({ path: seratoRoot(dir) + a!.path.slice(1), title: a!.title, bpm: 124, durationSec: a!.durationSec + 0.25 });
     expect(src.playlists).toMatchObject([{ name: 'House', children: [{ name: 'Deep' }] }]);
 
-    src.loadCues = async (t) => (t.path === a!.path ? [cue(0, 1000, 'Intro'), cue(1, 5000)] : []);
+    src.loadCues = async (t) => (t.title === a!.title && t.artist === a!.artist ? [cue(0, 1000, 'Intro'), cue(1, 5000)] : []);
     const plan = await planConvertImport(lib, src, { folderName: 'Serato' });
     expect(plan).toMatchObject({ matched: 2, playlists: 2, cueTracks: 1 });
     expect(plan.notInLibrary.map((t) => t.title)).toEqual(['New One']);
@@ -181,7 +183,7 @@ describe('Serato', () => {
     const got = parseMarkers((await readSeratoMarkers(ex.copies[0]!.to))!);
     expect(got.length).toBeGreaterThan(0);
     expect(got.map((c) => c.timeMs).sort((a, b) => a - b)[0]).toBe(Math.min(...mine.cues(t.id).map((c) => c.timeMs)));
-    expect(seratoRoot(dirname(ex.copies[0]!.to)) + parseCrate(readFileSync(r.files[0]!))[0]).toBe(ex.copies[0]!.to);
+    expect(seratoRoot(dirname(ex.copies[0]!.to)) + parseCrate(readFileSync(r.files[0]!))[0]).toBe(fwd(ex.copies[0]!.to));
   });
 });
 
