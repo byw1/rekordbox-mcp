@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read # the release jobs at the end ask for more, only on version tags
 
+# A new push to a pull request cancels its older run, so runners aren't tied up. Runs on main and tags always finish.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
