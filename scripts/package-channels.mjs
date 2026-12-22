@@ -144,6 +144,8 @@ async function windows() {
   const dir = fresh(join(out, 'windows'));
   cpSync(join(bundle, 'server'), join(dir, 'server'), { recursive: true });
   legal(dir);
+  // Code inside the .exe can't use import(), but an ordinary file next to it can.
+  writeFileSync(join(dir, 'server', 'start.cjs'), `import('./${entry()}');\n`);
   const work = mkdtempSync(join(tmpdir(), 'rbc-sea-'));
   writeFileSync(
     join(work, 'main.cjs'),
@@ -151,7 +153,7 @@ async function windows() {
 const { realpathSync } = require('node:fs');
 const { dirname, join } = require('node:path');
 const home = dirname(realpathSync(process.execPath)); // winget may start us through a link
-createRequire(join(home, 'server', 'x.cjs'))('./${entry()}');
+createRequire(join(home, 'server', 'start.cjs'))('./start.cjs');
 `,
   );
   json(join(work, 'sea.json'), { main: join(work, 'main.cjs'), output: join(work, 'sea.blob'), disableExperimentalSEAWarning: true });
@@ -205,9 +207,11 @@ async function answers(command, args, cwd) {
     console.log(`answers: ${text.split('\n')[0].slice(0, 100)}`);
   } finally {
     child.removeAllListeners('exit');
-    const gone = new Promise((r) => child.once('close', r));
-    child.kill();
-    await gone;
+    if (child.exitCode === null) {
+      const gone = new Promise((r) => child.once('close', r));
+      child.kill();
+      await gone;
+    }
   }
 }
 
