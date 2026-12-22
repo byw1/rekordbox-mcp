@@ -30,6 +30,20 @@ export function applyTheme(next: 'auto' | 'booth'): void {
   }
 }
 
+/** Problems where there is no library here at all, so the demo is worth offering. */
+const NO_LIBRARY = new Set(['not-installed', 'never-opened', 'not-found', 'unsupported-os']);
+
+/** "Try the demo library" button, when the problem is that there is no library. */
+export function demoButton(problem: Any | null | undefined, esc: EaseHost['esc']): string {
+  if (!NO_LIBRARY.has(problem?.code)) return '';
+  return `<button class="big-btn" data-fix-tool="switch_library" data-fix-args="${esc(JSON.stringify({ use: 'demo' }))}">${esc(te('demo.try'))}</button>`;
+}
+
+/** Reminder that what is on screen is made up. */
+export function demoNote(on: unknown, esc: EaseHost['esc']): string {
+  return on ? `<p class="hint">${esc(te('demo.note'))}</p>` : '';
+}
+
 /** Reads the saved look once the panel connects, and wires the corner toggle. */
 export async function initTheme(host: EaseHost): Promise<void> {
   const btn = document.getElementById('booth-toggle') as HTMLButtonElement | null;
@@ -65,7 +79,7 @@ function viewProblem(d: Any, esc: EaseHost['esc']): string {
   return `
     <header class="setup-head bad"><span class="big" aria-hidden="true">!</span><div><h1>${esc(p.title)}</h1></div></header>
     ${p.fix ? `<p class="hint" role="alert">${esc(p.fix)}</p>` : ''}
-    <div class="actions">${fixButton(p, esc)}${secondary}</div>`;
+    <div class="actions">${fixButton(p, esc)}${secondary}${demoButton(p, esc)}</div>`;
 }
 
 function steps(n: number): string {
@@ -85,7 +99,7 @@ function viewWelcome(d: Any, esc: EaseHost['esc']): string {
       <header><h1>${esc(te('welcome.title'))}</h1>${steps(1)}</header>
       <h2>${esc(te('welcome.find'))}</h2>
       <div class="card bad"><p><b>${esc(p.title)}</b></p>${p.fix ? `<p class="sub">${esc(p.fix)}</p>` : ''}</div>
-      <div class="actions">${fixButton(p, esc)}${others && p.action?.tool !== 'switch_library' ? `<button class="big-btn" data-fix-tool="switch_library" data-fix-args="{}">${esc(te('welcome.otherLibraries'))}</button>` : ''}</div>`;
+      <div class="actions">${fixButton(p, esc)}${others && p.action?.tool !== 'switch_library' ? `<button class="big-btn" data-fix-tool="switch_library" data-fix-args="{}">${esc(te('welcome.otherLibraries'))}</button>` : ''}${demoButton(p, esc)}</div>`;
   }
   const s = d.stats ?? {};
   const tour = (d.tour as Any[]) ?? [];
@@ -94,6 +108,7 @@ function viewWelcome(d: Any, esc: EaseHost['esc']): string {
     <header><h1>${esc(te('welcome.title'))}</h1>${steps(3)}</header>
     <div class="card good"><span class="big-check" aria-hidden="true">✓</span><div><b>${esc(te('welcome.found'))}</b>
       <p class="sub">${esc(te('welcome.stats', { tracks: s.tracks ?? 0, playlists: s.playlists ?? 0, hours: s.totalHours ?? 0 }))}</p></div></div>
+    ${demoNote(d.demo, esc)}
     <h2>${esc(te('welcome.look'))}</h2>
     <div class="looks" role="radiogroup" aria-label="${esc(te('welcome.look'))}">
       <button class="look" role="radio" aria-checked="${!isBooth}" data-look="auto"><b>${esc(te('welcome.lookStandard'))}</b><span class="sub">${esc(te('welcome.lookStandardSub'))}</span></button>
@@ -105,7 +120,7 @@ function viewWelcome(d: Any, esc: EaseHost['esc']): string {
     <div class="actions"><button class="primary big-btn" id="tour-done">${esc(te('welcome.finish'))}</button></div>`;
 }
 
-const KIND_ICON: Record<string, string> = { computer: '💻', drive: '💽', usb: '🔌' };
+const KIND_ICON: Record<string, string> = { computer: '💻', drive: '💽', usb: '🔌', demo: '🧪' };
 
 function viewLibraries(d: Any, esc: EaseHost['esc']): string {
   const libs = (d.libraries as Any[]) ?? [];

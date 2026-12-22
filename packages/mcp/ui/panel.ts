@@ -5,7 +5,8 @@
  */
 import { App, applyDocumentTheme, applyHostStyleVariables } from '@modelcontextprotocol/ext-apps';
 import { currentLang, fmtNum, pickLang, setLang, t, tn } from './i18n.js';
-import { applyTheme, bindEase, easeView, initTheme, type EaseHost } from './ease.js';
+import { bindShare, viewShare } from './share.js';
+import { applyTheme, bindEase, demoButton, demoNote, easeView, initTheme, type EaseHost } from './ease.js';
 
 type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -233,6 +234,7 @@ function viewOverview(d: Any): string {
   return `
     <header><h1>${esc(t('overview.title'))}</h1><p class="sub">${esc(t('overview.sub', { ms: s.loadMs }))}</p></header>
     ${updateNotice(d.update)}
+    ${demoNote(d.demo, esc)}
     <dl class="tiles">
       <div class="tile"><dd>${count(s.tracks)}</dd><dt>${esc(t('overview.tracks'))}</dt></div>
       <div class="tile"><dd>${count(s.totalHours)}</dd><dt>${esc(t('overview.hours'))}</dt></div>
@@ -263,7 +265,7 @@ function viewSetup(d: Any): string {
     <ul class="checks">${checks
       .map((c) => `<li class="${esc(c.status)}"><span class="mark" aria-hidden="true">${MARK[c.status] ?? ''}</span><span class="sr">${esc(t(`status.${c.status}` as 'status.ok'))}: </span><span><b>${esc(c.label)}</b><span class="sub"> ${esc(c.detail)}</span></span></li>`)
       .join('')}</ul>
-    ${d.ok ? '' : `<div class="actions">${d.problem?.action ? `<button class="primary big-btn" data-fix-tool="${esc(d.problem.action.tool)}" data-fix-args="${esc(JSON.stringify(d.problem.action.args ?? {}))}">${esc(d.problem.action.label)}</button>` : ''}<button id="recheck">${esc(t('setup.recheck'))}</button></div>`}
+    ${d.ok ? '' : `<div class="actions">${d.problem?.action ? `<button class="primary big-btn" data-fix-tool="${esc(d.problem.action.tool)}" data-fix-args="${esc(JSON.stringify(d.problem.action.args ?? {}))}">${esc(d.problem.action.label)}</button>` : ''}<button id="recheck">${esc(t('setup.recheck'))}</button>${demoButton(d.problem, esc)}</div>`}
     <p class="sub foot">${esc(t('setup.foot'))}</p>`;
 }
 
@@ -580,6 +582,7 @@ function render(d: Any, push: boolean): void {
     case 'prep': html = viewPrep(d); break;
     case 'usb': html = viewUsb(d); break;
     case 'setup': html = viewSetup(d); break;
+    case 'share': html = `${backButton()}${viewShare(d, esc)}`; break;
     case 'librarycheck': html = viewLibraryCheck(d); break;
     default: html = easeView(d, easeHost) ?? `<p class="sub">${esc(t('nothing'))}</p>`;
   }
@@ -620,6 +623,7 @@ function render(d: Any, push: boolean): void {
   bindSet(d);
   bindPlaylistOrder(d);
   bindEase(d, root, easeHost);
+  bindShare(d, root, app);
   root.querySelectorAll<HTMLElement>('[data-session]').forEach((el) => {
     const go = (): void => void callAndRender('gig_insights', { session: el.dataset.session! });
     el.addEventListener('click', go);

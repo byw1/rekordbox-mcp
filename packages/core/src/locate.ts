@@ -1,5 +1,5 @@
 /** Finds the Rekordbox library on this computer, without any user input. */
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { homedir, platform } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,7 +10,60 @@ export interface LibraryLocation {
   /** Rekordbox data folder (contains `share/PIONEER/USBANLZ`) */
   dataDir: string;
   /** How we found it */
-  source: 'override' | 'options.json' | 'default';
+  source: 'override' | 'options.json' | 'default' | 'scan';
+  /** Set when this is a USB stick or SD card exported for CDJs (dbPath is its export.pdb): read-only. */
+  device?: { root: string };
+}
+
+/** Folder the stored analysis paths (/PIONEER/USBANLZ/…) are relative to. */
+export function analysisRoot(loc: LibraryLocation): string {
+  return loc.device ? loc.device.root : join(loc.dataDir, 'share');
+}
+
+/** The CDJ export on a USB stick or SD card, given its root folder or the export.pdb itself. */
+export function locateDevice(path: string, source: LibraryLocation['source'] = 'override'): LibraryLocation | null {
+  const pdb = /export\.pdb$/i.test(path) ? path : join(path, 'PIONEER', 'rekordbox', 'export.pdb');
+  if (!existsSync(pdb)) return null;
+  const dataDir = dirname(pdb);
+  return { dbPath: pdb, dataDir, source, device: { root: dirname(dirname(dataDir)) } };
+}
+
+function subfolders(dir: string): string[] {
+  try {
+    return readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory() || e.isSymbolicLink()).map((e) => join(dir, e.name));
+  } catch {
+    return [];
+  }
+}
+
+/** Drives mounted on Linux: /media/<drive>, /media/<user>/<drive>, /run/media/<user>/<drive>, /mnt/<drive>. */
+export function linuxDrives(roots: string[] = ['/media', '/run/media', '/mnt']): string[] {
+  return roots.flatMap((r) => subfolders(r).flatMap((d) => [d, ...subfolders(d)]));
+}
+
+const WINDOWS_LIBRARY = ['AppData', 'Roaming', 'Pioneer', 'rekordbox'];
+const MAC_LIBRARY = ['Library', 'Pioneer', 'rekordbox'];
+
+/**
+ * Where a library can be on Linux, where Rekordbox itself doesn't run: a
+ * folder copied from another computer, Rekordbox under Wine, or a mounted
+ * Windows, Mac or external drive. Folders, most likely first; not checked.
+ */
+export function linuxLibraryFolders(home: string = homedir(), drives: string[] = linuxDrives()): string[] {
+  const out = [
+    join(home, 'rekordbox'),
+    join(home, 'Music', 'rekordbox'),
+    join(home, 'Documents', 'rekordbox'),
+    join(home, 'Pioneer', 'rekordbox'),
+  ];
+  const prefixes = [process.env.WINEPREFIX, join(home, '.wine')].filter((p): p is string => !!p);
+  prefixes.push(...subfolders(join(home, '.local', 'share', 'bottles', 'bottles')), ...subfolders(join(home, '.var', 'app', 'com.usebottles.bottles', 'data', 'bottles', 'bottles')));
+  for (const p of prefixes) for (const user of subfolders(join(p, 'drive_c', 'users'))) out.push(join(user, ...WINDOWS_LIBRARY));
+  for (const d of drives) {
+    out.push(join(d, 'rekordbox'), join(d, 'Pioneer', 'rekordbox'), d);
+    for (const user of subfolders(join(d, 'Users'))) out.push(join(user, ...WINDOWS_LIBRARY), join(user, ...MAC_LIBRARY));
+  }
+  return [...new Set(out)];
 }
 
 /** Folder where Pioneer keeps app data (options.json lives under it). */
@@ -53,6 +106,8 @@ export function locateLibrary(override?: string | null): LibraryLocation | null 
     const p = cleanUserPath(override);
     const dbPath = p.toLowerCase().endsWith('.db') ? p : join(p, 'master.db');
     if (existsSync(dbPath)) return { dbPath, dataDir: dirname(dbPath), source: 'override' };
+    const device = locateDevice(p);
+    if (device) return device;
   }
   const fromOptions = dbPathFromOptions();
   if (fromOptions && existsSync(fromOptions)) {
@@ -62,6 +117,20 @@ export function locateLibrary(override?: string | null): LibraryLocation | null 
   if (dir) {
     const dbPath = join(dir, 'master.db');
     if (existsSync(dbPath)) return { dbPath, dataDir: dir, source: 'default' };
+  }
+  if (platform() === 'linux' && !override?.trim()) return locateOnLinux();
+  return null;
+}
+
+/** Looks in the usual places on Linux: full libraries first, then USB sticks exported for CDJs. */
+export function locateOnLinux(home: string = homedir(), drives: string[] = linuxDrives()): LibraryLocation | null {
+  for (const dataDir of linuxLibraryFolders(home, drives)) {
+    const dbPath = join(dataDir, 'master.db');
+    if (existsSync(dbPath)) return { dbPath, dataDir, source: 'scan' };
+  }
+  for (const d of drives) {
+    const device = locateDevice(d, 'scan');
+    if (device) return device;
   }
   return null;
 }

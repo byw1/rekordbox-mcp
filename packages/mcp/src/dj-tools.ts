@@ -35,6 +35,7 @@ import {
   SnippetUnavailableError,
   toLocalPath,
   summariseGig,
+  isDemoLibrary,
   toPublic,
   toSetTrack,
   VENUES,
@@ -638,6 +639,7 @@ export function registerDjTools(server: McpServer, ctx: DjToolContext): void {
         let note: string | undefined;
         if (audio !== false) {
           if (t.source === 'streaming' || !t.path) note = 'Streaming tracks cannot be previewed here.';
+          else if (isDemoLibrary(lib.location.dbPath)) note = 'Demo tracks are made up, so there is no sound to play.';
           else {
             try {
               const sn = await audioSnippet(toLocalPath(t.path), { startSec: startMs / 1000, seconds: seconds ?? 15, durationSec: t.durationSec, bitrateKbps: t.bitrate });

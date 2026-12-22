@@ -21,5 +21,6 @@ export async function isRekordboxRunning(): Promise<boolean> {
 /** Looks for the Rekordbox app in `tasklist /FO CSV /NH` (Windows) or `ps -A -o comm=` output. */
 export function processListHasRekordbox(out: string, os: NodeJS.Platform): boolean {
   if (os === 'win32') return out.split(/\r?\n/).some((l) => /^"rekordbox\.exe"/i.test(l));
-  return out.split('\n').some((l) => /(^|\/)rekordbox$/i.test(l.trim()));
+  // On Linux, Rekordbox can only run under Wine, where it shows up as "rekordbox.exe".
+  return out.split('\n').some((l) => /(^|\/)rekordbox(\.exe)?$/i.test(l.trim()));
 }

@@ -4,9 +4,10 @@
  */
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { join } from 'node:path';
-import { checkForUpdate, companionDir, effectiveLibraryPath, ErrorLog, LibraryEditor, RekordboxLibrary, SharedStore, Telemetry } from '@rekordbox-companion/core';
+import { checkForUpdate, companionDir, demoRequested, demoStateDir, demoStateFor, effectiveLibraryPath, ensureDemoLibrary, ErrorLog, isDemoLibrary, LibraryEditor, RekordboxLibrary, SharedStore, Telemetry } from '@rekordbox-companion/core';
 import { PluginHost } from '@rekordbox-companion/plugin-api/host';
 import { createServer, defaultPanelLoader, VERSION } from './server.js';
+import { parseToolSet } from './tool-sets.js';
 
 const log = (msg: string): void => {
   process.stderr.write(`[rekordbox-companion] ${msg}\n`);
@@ -29,16 +30,25 @@ const rawOverride = process.env.RBC_LIBRARY_PATH?.trim() || null;
 // Claude leaves the placeholder in place when the optional setting is empty.
 const libraryPath = rawOverride && !rawOverride.startsWith('${') ? rawOverride : null;
 
-const store = new SharedStore();
+// RBC_DEMO=1: a made-up library to try things on. Its sets, preferences and
+// backups live in the demo's own folder, away from the real ones.
+const demo = demoRequested();
+const store = new SharedStore(demo ? demoStateDir() : undefined);
 
 /** The library to open: the one picked in the panel (if still there), else the setting, else automatic. */
-function libraryToOpen(): string | null {
-  return effectiveLibraryPath(libraryPath, store.dir).path;
+async function libraryToOpen(): Promise<string | null> {
+  const want = effectiveLibraryPath(libraryPath, store.dir);
+  if (want.chosen) return want.path;
+  return demo ? ensureDemoLibrary() : want.path;
+}
+
+async function openLibrary(): Promise<RekordboxLibrary> {
+  return RekordboxLibrary.open({ path: await libraryToOpen(), cacheDir: join(companionDir(), 'cache'), worker: true });
 }
 
 async function getLibrary(): Promise<RekordboxLibrary> {
   if (!libraryPromise) {
-    libraryPromise = RekordboxLibrary.open({ path: libraryToOpen(), cacheDir: join(companionDir(), 'cache'), worker: true }).then(
+    libraryPromise = openLibrary().then(
       (lib) => {
         const s = lib.stats();
         telemetry.setContext({ rekordboxDbVersion: s.rekordboxDbVersion, tracks: s.tracks });
@@ -61,7 +71,8 @@ let editor: LibraryEditor | null = null;
 async function getEditor(): Promise<LibraryEditor> {
   const lib = await getLibrary();
   if (!editor || editor.location.dbPath !== lib.location.dbPath) {
-    editor = new LibraryEditor(lib.location);
+    // The demo is never open in Rekordbox, so its changes can always be applied.
+    editor = new LibraryEditor(lib.location, isDemoLibrary(lib.location.dbPath) ? { dir: demoStateFor(lib.location.dbPath), isRunning: async () => false } : {});
     // Finish or undo a change that a crash interrupted last time.
     const r = await editor.recover().catch((e: Error) => ({ outcome: 'error', message: e.message }));
     if (r.outcome !== 'clean') {
@@ -97,6 +108,7 @@ serveStdio(
       getEditor,
       store,
       libraryPath,
+      exportDir: demo ? join(demoStateDir(), 'exports') : undefined,
       telemetry,
       errors,
       checkUpdate,
@@ -104,13 +116,16 @@ serveStdio(
       plugins,
       loadPanel: () => defaultPanelLoader(panelUrl),
       log,
+      tools: parseToolSet(process.env.RBC_TOOLS),
     }),
   { onerror: (e) => log(`transport error: ${e.message}`) },
 );
 
 // Warm up in the background so the first question is instant, and recover
 // any interrupted write before the user starts asking.
-getEditor().catch((e: Error) => log(`library not loaded yet: ${e.message}`));
+getLibrary()
+  .then((lib) => (lib.isDevice ? null : getEditor()))
+  .catch((e: Error) => log(`library not loaded yet: ${e.message}`));
 
 // Send finished days of opted-in statistics (no-op when off or with no endpoint).
 setTimeout(() => void telemetry.flush().catch(() => 0), 60_000).unref();

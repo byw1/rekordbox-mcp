@@ -11,6 +11,7 @@ import {
   findLibraries,
   friendlyError,
   readPrefs,
+  RekordboxLibrary,
   RekordboxRunningError,
   StalePlanError,
   updatePrefs,
@@ -80,11 +81,11 @@ describe('library choice and prefs', () => {
 
   it('reads defaults and keeps only known values', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'rbc-prefs-'));
-    expect(readPrefs(dir)).toEqual({ onboardedAt: null, theme: 'auto', shortReplies: false });
+    expect(readPrefs(dir)).toEqual({ onboardedAt: null, theme: 'auto', shortReplies: false, onlineLookup: false });
     const p = await updatePrefs({ theme: 'booth', shortReplies: true }, dir);
     expect(p).toMatchObject({ theme: 'booth', shortReplies: true });
     writeFileSync(join(dir, 'prefs.json'), JSON.stringify({ theme: 'neon', shortReplies: 'yes', extra: 1 }));
-    expect(readPrefs(dir)).toEqual({ onboardedAt: null, theme: 'auto', shortReplies: false });
+    expect(readPrefs(dir)).toEqual({ onboardedAt: null, theme: 'auto', shortReplies: false, onlineLookup: false });
     writeFileSync(join(dir, 'prefs.json'), '{broken');
     expect(readPrefs(dir).theme).toBe('auto');
   });
@@ -128,4 +129,11 @@ describe('one-click fixes', () => {
     expect(odd.title).toContain('nothing was changed');
     expect(odd.action?.tool).toBe('create_diagnostics_report');
   });
+});
+
+it('finds a track said as "title by artist"', async () => {
+  const lib = await RekordboxLibrary.openFile(join(import.meta.dirname, 'fixtures', 'small', 'master.db'));
+  expect(lib.findTrack('Fever Shine by Bicep')).toMatchObject({ title: 'Fever Shine', artist: 'Bicep' });
+  expect(lib.findTrack('“Fever  Shine”  BY Bicep')).toMatchObject({ title: 'Fever Shine', artist: 'Bicep' });
+  expect(lib.findTrack('by')?.id).toBe(lib.findTrack(' by ')?.id);
 });

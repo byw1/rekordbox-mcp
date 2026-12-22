@@ -130,9 +130,12 @@ function ogTitle(html: string): string {
 type Json = Record<string, unknown>;
 const isObj = (v: unknown): v is Json => !!v && typeof v === 'object' && !Array.isArray(v);
 
+/** No real name is this long; a damaged tag full of spaces would make the matching below crawl. */
+export const clipName = (s: string): string => s.slice(0, 1000);
+
 /** Splits a credit like "A, B & C feat. D" into names. */
 export function splitArtists(s: string): string[] {
-  return s
+  return clipName(s)
     .replace(/ /g, ' ')
     .split(/\s*[,;&/+]\s*|\s+(?:feat\.?|ft\.?|featuring|vs\.?|and)\s+|\s+[x×]\s+/i)
     .map((a) => a.trim())
@@ -423,7 +426,7 @@ const ORIGINAL = /^(original|extended|club|radio|main|album|single|12|12 inch|7 
 /** Splits a title into the song name, its version ("bicep remix", "" for original/extended) and featured artists. */
 export function splitTitle(title: string, mix?: string): { base: string; version: string; featuring: string[] } {
   const featuring: string[] = [];
-  let t = title.replace(/\s*[([]\s*(?:feat|ft|featuring)\.?\s+([^)\]]+)[)\]]/gi, (_m, who: string) => {
+  let t = clipName(title).replace(/\s*[([]\s*(?:feat|ft|featuring)\.?\s+([^)\]]+)[)\]]/gi, (_m, who: string) => {
     featuring.push(...splitArtists(who));
     return ' ';
   });
@@ -541,7 +544,7 @@ export class TrackMatcher {
     for (const t of tracks) {
       if (t.isSample) continue;
       // Files tagged only "Artist - Title" in the title field.
-      const dash = !t.artist ? /^(.+?)\s+[-–—]\s+(.+)$/.exec(t.title) : null;
+      const dash = !t.artist ? /^(.+?)\s+[-–—]\s+(.+)$/.exec(clipName(t.title)) : null;
       const p = dash ? prepare(dash[2]!, splitArtists(dash[1]!)) : prepare(t.title, splitArtists(t.artist), undefined, t.remixer ? splitArtists(t.remixer) : undefined);
       if (t.remixer && !p.version && /remix|edit|rework|dub/i.test(t.title)) p.version = normaliseText(`${t.remixer} remix`);
       this.prepared.set(t.id, p);

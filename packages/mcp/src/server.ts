@@ -11,19 +11,25 @@ import { registerDjTools } from './dj-tools.js';
 import { registerReliabilityTools } from './reliability-tools.js';
 import { registerGigTools } from './gig-tools.js';
 import { registerCrateTools } from './crate-tools.js';
+import { registerShareTools } from './share-tools.js';
 import { registerPowerTools } from './power-tools.js';
+import { registerLibraryTools } from './library-tools.js';
 import { registerEaseTools } from './ease-tools.js';
+import { SMALL_INSTRUCTIONS, SMALL_REPLY_BUDGET, textOnlyReplies, useSmallTools, type ToolSet } from './tool-sets.js';
 import { applySafety, READ_ONLY_INSTRUCTIONS } from './safety.js';
 import { registerPlugins } from './plugin-tools.js';
 import type { PluginHost } from '@rekordbox-companion/plugin-api/host';
 import { SHORT_REPLY_RULES, sayLine, trimModel } from './voice.js';
 import {
+  DEMO_NOTE,
   diagnoseSetup,
+  isDemoLibrary,
   friendlyError,
   readOnlyFromEnv,
   readPrefs,
   withFix,
   type LibraryEditor,
+  type LookupOptions,
   problemText,
   reportText,
   RekordboxLibrary,
@@ -68,6 +74,14 @@ export interface ServerDeps {
   plugins?: PluginHost;
   /** Where to look for external drives and USB sticks (tests). */
   volumeRoots?: string[];
+  /** 'small' offers ten simple tools, for local and weaker models. Default 'full'. */
+  tools?: ToolSet;
+  /** For the command line: whole replies, never shortened for a model or for the booth. */
+  wholeReplies?: boolean;
+  /** Home folder to look in for other DJ apps and moved files (tests). */
+  home?: string;
+  /** Replaces the network call of look_up_tags (tests). */
+  lookupFetch?: LookupOptions['fetchImpl'];
 }
 
 type ToolResult = {
@@ -99,9 +113,9 @@ function brief(t: PublicTrack) {
   };
 }
 
-function ok(model: unknown, ui?: Record<string, unknown>): ToolResult {
+function reply(model: unknown, ui?: Record<string, unknown>, budget?: number): ToolResult {
   return {
-    content: [{ type: 'text', text: typeof model === 'string' ? model : leanJson(model) }],
+    content: [{ type: 'text', text: typeof model === 'string' ? model : leanJson(model, budget) }],
     ...(ui ? { structuredContent: ui } : {}),
   };
 }
@@ -126,21 +140,24 @@ const trackRef = z.string().describe('Track id, or text like "Artist - Title" to
 
 export function createServer(deps: ServerDeps): McpServer {
   const readOnlyMode = deps.readOnly ?? readOnlyFromEnv();
+  const small = deps.tools === 'small';
+  const ok = (model: unknown, ui?: Record<string, unknown>): ToolResult => reply(model, ui, deps.wholeReplies ? Infinity : small ? SMALL_REPLY_BUDGET : undefined);
   const server = new McpServer(
     { name: 'rekordbox-companion', version: VERSION },
     {
-      capabilities: { tools: {}, resources: {}, prompts: {} },
-      instructions:
+      capabilities: small ? { tools: {} } : { tools: {}, resources: {}, prompts: {} },
+      instructions: small ? SMALL_INSTRUCTIONS :
         (readOnlyMode ? READ_ONLY_INSTRUCTIONS : '') +
         "Access to the user's Rekordbox DJ library (tracks, playlists, play history, cues, phrases). " +
         'The user is usually a DJ, not a technical person: use plain words, never file paths or error codes unless asked. ' +
-        'On first use, or when the user asks how to get started, call welcome. To use a different library, a library on an external drive, or a USB stick, call switch_library. ' +
+        'On first use, or when the user asks how to get started, call welcome. To use a different library, a library on an external drive, or a USB stick, call switch_library. To try things without Rekordbox, switch_library with use="demo" opens a made-up library; say so when results come from it. ' +
         'If the user says "booth mode", "I\'m mixing" or "keep it short", call companion_settings (shortReplies and/or theme "booth"). When a tool result starts with "Say:", reply with that line in your own words and nothing more. ' +
         'Reading tools never change the library. To change it (playlists, ratings, colours, comments, My Tags), call edit_library to preview, show the user the changes, ' +
         'and only after they agree call apply_library_edit; Rekordbox must be closed, every write is backed up, and undo_library_edit reverts it. ' +
         'Track ids returned by one tool can be passed to others. ' +
         'Keys are Camelot codes (8A = A minor). Energy is 1–10 (from the DJ\'s own Energy tags when present, otherwise estimated from genre and BPM). ' +
         'For sets use build_set (energy-curve planning), then plan_transitions for exact mix points. gig_insights learns from past gigs; smart_crates and library_health help dig and tidy. ' +
+        'For something to post, use dj_wrapped (a year in review), share_set (set page and tracklists) or health_score (library score, before and after). ' +
         'If a tool says the library could not be found or opened, or the user asks whether setup worked, call check_setup and relay its "what to do" in plain words. ' +
         'Prefer search_tracks filters over query_library; use query_library only for questions the other tools cannot answer.',
       logger: { debug: () => {}, info: () => {}, warn: (...a: unknown[]) => deps.log?.(a.join(' ')), error: (...a: unknown[]) => deps.log?.(a.join(' ')) },
@@ -149,7 +166,9 @@ export function createServer(deps: ServerDeps): McpServer {
 
   applySafety(server, { readOnly: readOnlyMode });
   instrument(server, deps);
-  shortReplies(server, deps);
+  if (!deps.wholeReplies) shortReplies(server, deps);
+  textOnlyReplies(server);
+  if (small) useSmallTools(server);
 
   async function withLibrary(fn: (lib: RekordboxLibrary) => Promise<ToolResult> | ToolResult): Promise<ToolResult> {
     try {
@@ -158,7 +177,8 @@ export function createServer(deps: ServerDeps): McpServer {
     } catch (e) {
       const problem = friendlyError(e);
       if (problem.code === 'unexpected') deps.log?.(`tool error: ${(e as Error).stack ?? e}`);
-      return { ...fail(`${problemText(problem)} (Call check_setup to show the user a setup checklist.)`), structuredContent: { view: 'problem', problem } };
+      const demoHint = deps.switchLibrary && NO_LIBRARY.has(problem.code) ? ' No Rekordbox here? Offer the made-up demo library: switch_library with use="demo".' : '';
+      return { ...fail(`${problemText(problem)} (Call check_setup to show the user a setup checklist.${demoHint})`), structuredContent: { view: 'problem', problem } };
     }
   }
 
@@ -199,13 +219,15 @@ export function createServer(deps: ServerDeps): McpServer {
         const recent = lib.histories().slice(0, 5);
         const playlists = lib.playlistList().filter((p) => p.kind !== 'folder').sort((a, b) => b.trackCount - a.trackCount).slice(0, 10);
         const update = await safeUpdate();
+        const demo = isDemoLibrary(lib.location.dbPath);
         const model = {
+          ...(demo ? { demo: DEMO_NOTE } : {}),
           ...stats,
           recentSessions: recent,
           biggestPlaylists: playlists.map((p) => ({ id: p.id, name: p.name, tracks: p.trackCount })),
           ...(update?.available ? { updateAvailable: `Rekordbox Companion ${update.latest} is available (you have ${update.current}). Download: ${update.url}` } : {}),
         };
-        return ok(model, { view: 'overview', stats, recent, playlists, update: update?.available ? update : null });
+        return ok(model, { view: 'overview', demo, stats, recent, playlists, update: update?.available ? update : null });
       }),
   );
 
@@ -279,8 +301,8 @@ export function createServer(deps: ServerDeps): McpServer {
       withLibrary(async (lib) => {
         const t = resolveTrack(lib, track);
         if (!t) return fail(`No track matches "${track}".`);
-        const cues = lib.cues(t.id);
         const analysis = await lib.analysis(t.id).catch(() => null);
+        const cues = lib.cues(t.id);
         const playlists = lib.playlistsContaining(t.id).map((p) => p.name);
         const bpmChanges = analysis ? new Set(analysis.beats.map((b) => b.bpm)).size : 0;
         const model = {
@@ -440,8 +462,10 @@ export function createServer(deps: ServerDeps): McpServer {
   registerDjTools(server, djCtx);
   registerGigTools(server, djCtx);
   registerCrateTools(server, djCtx);
+  registerShareTools(server, djCtx);
   registerPowerTools(server, djCtx, deps.getLibrary);
   if (deps.getEditor) registerEditTools(server, { getLibrary: deps.getLibrary, getEditor: deps.getEditor, exportDir: deps.exportDir, log: deps.log }, PANEL_URI);
+  if (deps.getEditor) registerLibraryTools(server, { ...djCtx, getEditor: deps.getEditor, dir: deps.store.dir, log: deps.log, volumeRoots: deps.volumeRoots, home: deps.home, lookupFetch: deps.lookupFetch }, PANEL_URI);
   if (deps.switchLibrary) {
     registerEaseTools(server, { getLibrary: deps.getLibrary, dir: deps.store.dir, libraryPath: deps.libraryPath ?? null, switchLibrary: deps.switchLibrary, volumeRoots: deps.volumeRoots }, PANEL_URI);
   }
@@ -483,6 +507,9 @@ function instrument(server: McpServer, deps: ServerDeps): void {
     return original(name, config, wrapped);
   };
 }
+
+/** Problems that mean there is no Rekordbox library on this computer, where trying the demo makes sense. */
+const NO_LIBRARY = new Set(['not-installed', 'never-opened', 'not-found', 'unsupported-os']);
 
 /** Problems a plain retry can fix: the panel button re-runs the same tool. */
 const RETRYABLE = new Set(['busy-saving', 'file-locked', 'out-of-memory']);

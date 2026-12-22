@@ -6,6 +6,8 @@
 import { promises as fsp } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { demoStateFor, isDemoLibrary } from './demo.js';
+import { chosenLibrary } from './libraries.js';
 import type { PublicTrack } from './library.js';
 import { companionDir } from './locate.js';
 
@@ -38,7 +40,8 @@ function slug(s: string): string {
   return s.toLowerCase().normalize('NFKD').replace(/[^\w]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'set';
 }
 
-async function writeAtomic(file: string, data: string): Promise<void> {
+/** Writes a file so readers never see half of it. */
+export async function writeAtomic(file: string, data: string): Promise<void> {
   await fsp.mkdir(join(file, '..'), { recursive: true });
   const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
   await fsp.writeFile(tmp, data, 'utf8');
@@ -52,8 +55,14 @@ export function toSetTrack(t: PublicTrack): SetTrack {
 export class SharedStore {
   constructor(readonly dir: string = companionDir()) {}
 
+  /** Sets made with the demo library stay with the demo, because their track ids mean nothing in a real library. */
+  private root(): string {
+    const chosen = chosenLibrary(this.dir);
+    return chosen && isDemoLibrary(chosen) ? demoStateFor(chosen) : this.dir;
+  }
+
   private setsDir(): string {
-    return join(this.dir, 'sets');
+    return join(this.root(), 'sets');
   }
 
   async saveSet(name: string, tracks: SetTrack[], notes?: string): Promise<SavedSet> {
@@ -89,13 +98,13 @@ export class SharedStore {
 
   async setActive(setId: string, position = 0): Promise<ActiveSet> {
     const a: ActiveSet = { setId, position, updatedAt: new Date().toISOString() };
-    await writeAtomic(join(this.dir, 'active-set.json'), JSON.stringify(a, null, 2));
+    await writeAtomic(join(this.root(), 'active-set.json'), JSON.stringify(a, null, 2));
     return a;
   }
 
   async getActive(): Promise<(ActiveSet & { set: SavedSet }) | null> {
     try {
-      const a = JSON.parse(await fsp.readFile(join(this.dir, 'active-set.json'), 'utf8')) as ActiveSet;
+      const a = JSON.parse(await fsp.readFile(join(this.root(), 'active-set.json'), 'utf8')) as ActiveSet;
       const set = await this.getSet(a.setId);
       if (!set) return null;
       return { ...a, position: Math.min(Math.max(0, a.position), Math.max(0, set.tracks.length - 1)), set };
@@ -114,7 +123,7 @@ export class SharedStore {
 
   /** Path of the file to watch for changes (Stream Deck). */
   activeFile(): string {
-    return join(this.dir, 'active-set.json');
+    return join(this.root(), 'active-set.json');
   }
 }
 

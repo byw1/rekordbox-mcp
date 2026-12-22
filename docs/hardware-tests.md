@@ -15,6 +15,11 @@ Three features stay **beta** until 3 different people confirm every test for the
 | Cue editing (hot cues, memory cues, loops) | A CDJ or XDJ shows the same cues after Rekordbox exports the track | ⬜ Untested |
 | USB export for CDJs | A CDJ or XDJ loads and plays a stick written by export_to_usb, with playlists, waveforms, beat grid and cues | ⬜ Untested |
 | USB export for CDJs | Rekordbox reads the same stick without errors | ⬜ Untested |
+| Missing-file rescue | Rekordbox plays relinked tracks and shows their cues, beat grid and waveform | ⬜ Untested |
+| Conversion to and from Serato, Traktor and Engine DJ | Playlists and cues from a real Serato, Traktor or Engine DJ library show up in Rekordbox in the right place | ⬜ Untested |
+| Conversion to and from Serato, Traktor and Engine DJ | Serato shows the new crates, and cues in the MP3 copies are in the right place | ⬜ Untested |
+| Conversion to and from Serato, Traktor and Engine DJ | Traktor imports the collection file with playlists, cues and beat grid | ⬜ Untested |
+| Conversion to and from Serato, Traktor and Engine DJ | Engine DJ Desktop imports the file with playlists, cues and beat grids | ⬜ Untested |
 <!-- results:end -->
 
 [**Report your result**](https://github.com/byw1/rekordbox-mcp/issues/new?template=hardware_test.yml). Failures are as useful as passes.

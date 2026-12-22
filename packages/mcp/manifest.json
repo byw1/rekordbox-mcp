@@ -26,7 +26,7 @@
   "tools": [
     { "name": "welcome", "description": "First-run welcome: finds your library, picks a panel look and shows a short tour" },
     { "name": "check_setup", "description": "Checks the library can be found and read, with a plain-language fix if not" },
-    { "name": "switch_library", "description": "Switch between libraries on this computer, external drives and USB sticks" },
+    { "name": "switch_library", "description": "Switch between libraries on this computer, external drives and USB sticks, or try a made-up demo library" },
     { "name": "companion_settings", "description": "Booth mode (dark, big buttons) and short replies while mixing" },
     { "name": "library_overview", "description": "Size and shape of your library" },
     { "name": "search_tracks", "description": "Search and filter tracks by text, BPM, key, genre, rating, tags and more" },
@@ -52,6 +52,11 @@
     { "name": "edit_library", "description": "Preview changes to playlists, folders, ratings, colours, comments, genres, My Tags and cues" },
     { "name": "retag_tracks", "description": "Bulk retag: set genre, My Tags, rating, colour or comment for every track a plain-English query matches" },
     { "name": "edit_cues", "description": "Set hot cues, memory cues and loops by bar, beat or phrase; synced to the analysis files" },
+    { "name": "rescue_missing_files", "description": "Find files that were moved or renamed and point Rekordbox at them again" },
+    { "name": "suggest_cues", "description": "Suggest cues at the intro, breakdown, drop and outro, previewed first" },
+    { "name": "look_up_tags", "description": "Fill missing years, labels and genres from MusicBrainz (off until you allow it)" },
+    { "name": "import_dj_library", "description": "Bring playlists, cues and ratings from Serato, Traktor or Engine DJ" },
+    { "name": "export_dj_library", "description": "Take playlists and cues to Serato, Traktor or Engine DJ" },
     { "name": "apply_library_edit", "description": "Write a previewed change (Rekordbox closed; backed up first)" },
     { "name": "undo_library_edit", "description": "Undo a change" },
     { "name": "edit_history", "description": "Your changes as an undo timeline, with one-tap rollback" },
@@ -65,7 +70,10 @@
     { "name": "set_plugin", "description": "Turn a community plugin on or off (asks you first)" },
     { "name": "import_playlist", "description": "Import a Spotify, Beatport or SoundCloud playlist (or pasted list): match to your library, list what's missing" },
     { "name": "export_to_usb", "description": "Put a set or playlists on a USB stick or SD card that CDJs can play (plan first)" },
-    { "name": "set_history", "description": "How your sets have changed over the months: tempo, energy, genres, new music" }
+    { "name": "set_history", "description": "How your sets have changed over the months: tempo, energy, genres, new music" },
+    { "name": "dj_wrapped", "description": "DJ Wrapped: your year behind the decks as images to post" },
+    { "name": "share_set", "description": "A web page for a set, plus tracklists for YouTube, Mixcloud and 1001Tracklists" },
+    { "name": "health_score", "description": "Score your library out of 100, see what to fix first, and get a before-and-after image" }
   ],
   "prompts": [
     { "name": "get-started", "description": "Show me around", "text": "I'm new to Rekordbox Companion. Call welcome and show me around." },
@@ -80,10 +88,11 @@
     { "name": "fix-analysis", "description": "Fix misanalysed tracks", "arguments": ["playlist"], "text": "Run check_analysis with deep=true (playlist: ${arguments.playlist}) and group the fixes by what to do in Rekordbox." },
     { "name": "sounds-like", "description": "More like this", "arguments": ["track"], "text": "Call similar_tracks for ${arguments.track} and list the 8 closest, saying how each sounds compared with mine." },
     { "name": "mashup-ideas", "description": "Mashup and stem ideas", "arguments": ["track"], "text": "Call stems_and_loops for ${arguments.track} and suggest 5 mashups or stem tricks I could play." },
+    { "name": "my-dj-wrapped", "description": "My year behind the decks, ready to post", "arguments": ["name"], "text": "Make my DJ Wrapped with dj_wrapped (DJ name: ${arguments.name}) and tell me the highlights." },
     { "name": "ask-library", "description": "Ask my library in plain English", "arguments": ["question"], "text": "Call find_tracks with query ${arguments.question} and list the best matches." }
   ],
   "compatibility": {
-    "platforms": ["darwin", "win32"],
+    "platforms": ["darwin", "win32", "linux"],
     "runtimes": { "node": ">=18.0.0" }
   },
   "user_config": {

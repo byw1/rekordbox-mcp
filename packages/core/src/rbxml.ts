@@ -26,9 +26,13 @@ const COLOURS: Record<string, string> = {
 const KINDS: Record<string, string> = { '0': 'MP3 File', '1': 'MP3 File', '4': 'M4A File', '5': 'FLAC File', '11': 'WAV File', '12': 'AIFF File' };
 const HOT = 'ABCDEFGH';
 
-function x(s: unknown): string {
-  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]!);
+/** Escapes a value for an XML attribute; characters XML 1.0 can't hold are dropped. */
+export function xmlEscape(s: unknown): string {
+  // eslint-disable-next-line no-control-regex
+  return String(s ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]!);
 }
+
+const x = xmlEscape;
 
 /** Replaces lone UTF-16 surrogates (which encodeURIComponent rejects) with U+FFFD. */
 function wellFormed(s: string): string {
@@ -66,7 +70,7 @@ function cueMarks(cues: Cue[]): string {
     .join('\n');
 }
 
-function trackXml(t: Track, cues: Cue[]): string {
+function trackXml(t: Track, cues: Cue[], grid: XmlTempo[] = []): string {
   const attrs: Array<[string, unknown]> = [
     ['TrackID', t.id],
     ['Name', t.title],
@@ -90,11 +94,27 @@ function trackXml(t: Track, cues: Cue[]): string {
   const colour = t.color ? COLOURS[t.color.toLowerCase()] : undefined;
   if (colour) attrs.push(['Colour', colour]);
   const head = `    <TRACK ${attrs.map(([k, v]) => `${k}="${x(v)}"`).join(' ')}`;
-  const marks = cueMarks(cues);
+  const tempo = grid.map((g) => `      <TEMPO Inizio="${(g.timeMs / 1000).toFixed(3)}" Bpm="${g.bpm.toFixed(2)}" Metro="4/4" Battito="${g.beat}"/>`).join('\n');
+  const marks = [tempo, cueMarks(cues)].filter(Boolean).join('\n');
   return marks ? `${head}>\n${marks}\n    </TRACK>` : `${head}/>`;
 }
 
+/** A point on the beat grid where the tempo starts or changes. */
+export interface XmlTempo {
+  timeMs: number;
+  bpm: number;
+  /** 1–4 position in the bar */
+  beat: number;
+}
+
+/** Shortens a beat grid to the points where its tempo changes. */
+export function gridToTempo(beats: Array<{ beat: number; bpm: number; timeMs: number }>): XmlTempo[] {
+  return beats.filter((b, i) => b.bpm > 0 && (i === 0 || b.bpm !== beats[i - 1]!.bpm)).map(({ timeMs, bpm, beat }) => ({ timeMs, bpm, beat }));
+}
+
 export interface XmlExportOptions {
+  /** Beat grids to include, by track id (other apps then don't have to analyse the tracks again) */
+  grids?: Map<string, XmlTempo[]>;
   /** Only these playlists/folders (ids). Default: every playlist. */
   playlistIds?: string[];
   /** Include hot/memory cues as POSITION_MARKs (default true). */
@@ -135,7 +155,7 @@ export function exportRekordboxXml(lib: RekordboxLibrary, opts: XmlExportOptions
     '<DJ_PLAYLISTS Version="1.0.0">',
     '  <PRODUCT Name="Rekordbox Companion" Version="0.2.0" Company=""/>',
     `  <COLLECTION Entries="${tracks.length}">`,
-    ...tracks.map((t) => trackXml(t, opts.cues === false ? [] : lib.cues(t.id))),
+    ...tracks.map((t) => trackXml(t, opts.cues === false ? [] : lib.cues(t.id), opts.grids?.get(t.id))),
     '  </COLLECTION>',
     '  <PLAYLISTS>',
     `    <NODE Type="0" Name="ROOT" Count="${top.length}">`,

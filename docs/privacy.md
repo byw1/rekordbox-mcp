@@ -9,7 +9,9 @@ Rekordbox Companion runs entirely on your computer.
   its analysis files or a USB stick. Saved sets and files you ask to export still work. A community plugin you already turned on is its own program, which this switch cannot fully control.
 - **Its own files.** Saved sets, the change history, backups and the diagnostics reports you ask for live in its app-data folder
   (`~/Library/Application Support/Rekordbox Companion` on a Mac, `%APPDATA%\Rekordbox Companion` on Windows).
-  Playlist files you ask for go in `Music/Rekordbox Companion`.
+  Playlist files you ask for go in `Music/Rekordbox Companion`, and so do the images, set pages and tracklists you ask for. They are never uploaded; you decide what to post.
+- **Health scores.** Each time you ask for a library score, the date, track count and scores are kept in `health-scores.json` in the app-data
+  folder so it can show a before and after. No track names are in it.
 - **Startup cache.** So it starts instantly, it keeps a copy of the library details it reads (titles, artists, BPM, keys,
   playlists, history, cues) in `cache/` in that same folder, readable only by your user account.
   It is rebuilt whenever Rekordbox changes the library. Deleting the folder is always safe; `RBC_CACHE=off` in the
@@ -19,11 +21,19 @@ Rekordbox Companion runs entirely on your computer.
   information about you or your library. Turn it off with **Check for updates** in the Claude extension settings or any
   Stream Deck key's settings. When you ask Claude to import a Spotify, Beatport or SoundCloud playlist link, it
   downloads that one public page (no account or key, nothing about your library is sent); matching happens on your computer. It never downloads or installs anything by itself.
+- **Tag lookup (off until you allow it).** `look_up_tags` finds missing years, labels and genres on
+  [MusicBrainz](https://musicbrainz.org), a free non-profit music database. When you turn it on, the **artist and title** of each
+  track it looks up are sent to `musicbrainz.org`, one request a second, with a generic program name. Nothing else is sent:
+  no file names, paths, playlists, play history, account or name. As with any website, MusicBrainz sees your IP address
+  ([its privacy policy](https://metabrainz.org/privacy)). Answers are kept for 60 days in `cache/musicbrainz.json` so nothing is asked twice.
+  Tell Claude *"turn off online tag lookup"* to stop; `RBC_ONLINE_LOOKUP=off` in the environment blocks it for good.
 - **Plugins.** [Community plugins](guide/plugins.md) are off until you turn one on. A plugin is someone else's code and could
   use the network or your files, so only turn on ones you trust.
 - **No tracking by default.** There are no accounts, and anonymous usage statistics are **off** unless you turn them on (see below).
 - **Claude.** The answers to your questions (track names, BPM, keys and so on) are shared with Claude as part of your
   conversation, under Anthropic's privacy policy. Nothing else from your library is sent.
+- **Other AI apps.** The same goes for [any other AI app](guide/ai-apps.md) you add it to, under that company's privacy policy.
+  With a local model, or on the [command line](guide/command-line.md), your library details stay on your computer.
 
 ## Usage statistics (opt-in)
 

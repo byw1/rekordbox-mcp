@@ -38,6 +38,7 @@ There are [many more recipes](docs/guide/recipes.md), grouped by the moment you'
 | **Look back** | What you played, how your sets have changed, and favourites you've forgotten |
 | **Import** | Matches Spotify, Beatport and SoundCloud playlists to your library and lists what's missing |
 | **Tidy up** *(beta)* | Playlists, folders, ratings, genres, My Tags, cues and duplicates, with preview and undo |
+| **Convert and repair** *(beta)* | [Moves playlists and cues](docs/guide/convert-and-repair.md) to and from Serato, Traktor and Engine DJ, relinks missing files, suggests cues, fills empty tags |
 | **USB export** *(beta)* | Writes a stick in the format CDJs read |
 | **Stream Deck** | 11 keys and 4 dials: next track, time left, key wheel, mix picks. They follow along as you play |
 | **Plugins** *(beta)* | [Add your own](docs/guide/plugins.md) tools, crates, set shapes and Stream Deck keys |
@@ -88,6 +89,8 @@ In most apps' settings that looks like this:
   }
 }
 ```
+
+Guides: [each AI app, step by step, and local models](docs/guide/ai-apps.md), the [command line, no AI needed](docs/guide/command-line.md) and [Linux](docs/guide/linux.md). They say which apps we've tested.
 
 With Homebrew, the server command is then `rekordbox-companion`:
 
