@@ -13,7 +13,7 @@ export interface Launch {
 /** The command an AI app should run: the Windows .exe or Homebrew command if that's what is running, npx for an npm package, this very file for a copy built from source. */
 export function launchCommand(cliUrl: string, flags: string[], os: string = process.platform, execPath: string = process.execPath): Launch {
   if (/^rekordbox-companion(\.exe)?$/i.test(basename(execPath.replace(/\\/g, '/')))) return { command: execPath, args: flags };
-  const file = fileURLToPath(cliUrl);
+  const file = fileURLToPath(cliUrl, { windows: os === 'win32' });
   // Homebrew's bin link survives upgrades; the versioned Cellar folder doesn't.
   const brew = /^(.*)\/Cellar\/rekordbox-companion\//.exec(file);
   if (brew) return { command: `${brew[1]}/bin/rekordbox-companion`, args: flags };

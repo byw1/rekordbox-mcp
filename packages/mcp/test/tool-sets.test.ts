@@ -1,5 +1,3 @@
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { describe, expect, it } from 'vitest';
 import { launchCommand, PACKAGE } from '../src/app-setup.js';
@@ -30,10 +28,11 @@ describe('tool sets', () => {
 });
 
 it('tells apps to start the installed package with npx, through cmd on Windows', () => {
-  const url = pathToFileURL(join(process.cwd(), 'node_modules/rekordbox-companion/server/cli.mjs')).href;
+  const url = 'file:///usr/lib/node_modules/rekordbox-companion/server/cli.mjs';
+  const winUrl = 'file:///C:/npm/node_modules/rekordbox-companion/server/cli.mjs';
   expect(launchCommand(url, ['--demo'], 'linux')).toEqual({ command: 'npx', args: ['-y', PACKAGE, '--demo'] });
-  expect(launchCommand(url, [], 'win32')).toEqual({ command: 'cmd', args: ['/c', 'npx', '-y', PACKAGE] });
+  expect(launchCommand(winUrl, [], 'win32')).toEqual({ command: 'cmd', args: ['/c', 'npx', '-y', PACKAGE] });
   const brew = 'file:///opt/homebrew/Cellar/rekordbox-companion/0.4.0/libexec/lib/node_modules/rekordbox-companion/server/cli.mjs';
   expect(launchCommand(brew, ['--read-only'], 'darwin')).toEqual({ command: '/opt/homebrew/bin/rekordbox-companion', args: ['--read-only'] });
-  expect(launchCommand(url, [], 'win32', 'C:\\Tools\\rekordbox-companion.exe')).toEqual({ command: 'C:\\Tools\\rekordbox-companion.exe', args: [] });
+  expect(launchCommand(winUrl, [], 'win32', 'C:\\Tools\\rekordbox-companion.exe')).toEqual({ command: 'C:\\Tools\\rekordbox-companion.exe', args: [] });
 });
