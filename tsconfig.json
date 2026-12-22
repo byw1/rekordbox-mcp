@@ -3,6 +3,7 @@
   "references": [
     { "path": "packages/core" },
     { "path": "packages/mcp" },
-    { "path": "packages/streamdeck" }
+    { "path": "packages/streamdeck" },
+    { "path": "web/try" }
   ]
 }

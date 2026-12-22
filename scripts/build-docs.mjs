@@ -3,7 +3,8 @@
  * Builds the website into _site/: the landing page (docs/index.html) plus
  * every Markdown guide in docs/ and the project's top-level docs, rendered to
  * HTML with a shared sidebar. Links between Markdown files keep working on
- * GitHub and on the site; links to code go to GitHub.
+ * GitHub and on the site; links to code go to GitHub. The live demo (web/try)
+ * is bundled into _site/try/.
  *
  *   npm run docs:build && npx serve _site
  */
@@ -12,6 +13,7 @@ import { dirname, join, posix, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Marked } from 'marked';
 import { execFileSync } from 'node:child_process';
+import { buildTry } from '../web/try/build.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // Compatibility and benchmark pages are generated from test data first.
@@ -117,4 +119,6 @@ for (const page of pages) {
   mkdirSync(join(out, dirname(sp)), { recursive: true });
   writeFileSync(join(out, sp), html);
 }
-console.log(`_site/: ${pages.length} pages`);
+// The live demo: the real server and panel, bundled for the browser.
+await buildTry(join(out, 'try'));
+console.log(`_site/: ${pages.length} pages and the live demo (try/)`);

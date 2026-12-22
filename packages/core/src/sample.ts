@@ -286,6 +286,8 @@ export async function buildSampleLibrary(template: Buffer, opts: SampleLibraryOp
     playlist('Warm up', crates, gens.filter((t) => t.energy <= 4).slice(0, 60).map((t) => t.id));
     playlist('Peak time', crates, gens.filter((t) => t.energy >= 8).slice(0, 60).map((t) => t.id));
     playlist('New this month', crates, gens.slice(-40).map((t) => t.id));
+    // The duplicate sits in a playlist, so merging it has something to move.
+    playlist('To sort', crates, [nTracks + 1, ...gens.slice(-9).map((t) => t.id)]);
     if (tables.has('djmdPlaylist') && cols('djmdPlaylist').has('SmartList')) {
       const smart = `<NODE Id="${pid + 1}" LogicalOperator="1" AutomaticUpdate="1"><CONDITION PropertyName="rating" Operator="3" ValueUnit="" ValueLeft="4" ValueRight=""/></NODE>`;
       insert('djmdPlaylist', { ID: String(++pid), Seq: ++seq, Name: 'Top rated (smart)', Attribute: 4, ParentID: 'root', SmartList: smart });

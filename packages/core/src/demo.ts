@@ -15,7 +15,7 @@ import { companionDir } from './locate.js';
 import { buildSampleLibrary, type SampleLibraryResult } from './sample.js';
 
 /** Bump when the demo library's contents change, so existing copies are rebuilt. */
-const DEMO_VERSION = 1;
+const DEMO_VERSION = 2;
 const DEMO_TRACKS = 400;
 const DEMO_GIGS = 12;
 const MARKER = 'demo.json';

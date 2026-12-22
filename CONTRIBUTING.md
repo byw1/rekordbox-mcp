@@ -66,6 +66,7 @@ packages/core        Library reader and DJ brain (no UI, no MCP). Everything els
 packages/mcp         Claude desktop extension (.mcpb): tools, prompts, in-chat panel (ui/)
 packages/streamdeck  Stream Deck plugin: keys, dials, settings panel
 docs/                Website, guides and reference (published to GitHub Pages)
+web/try              The website's live demo: the real server and panel in a browser tab (npm run check:try)
 scripts/             Fixtures, sample library, icons, docs generation, versioning
 ```
 

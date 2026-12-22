@@ -1,5 +1,7 @@
 # Try it without Rekordbox
 
+**Quickest way:** open the [live demo](https://byw1.github.io/rekordbox-mcp/try/). It runs the real server and panel in your browser on a made-up library, with nothing to install and nothing uploaded. There is no AI on that page, so simple word rules pick the tool; the rest of this guide is about trying it in Claude or another AI app.
+
 Demo mode gives you a made-up library to play with: 400 invented tracks with waveforms, beat grids, phrases, cues, playlists and a dozen past gigs, plus a few problems (a duplicate, some missing files) for the clean-up tools to find. You don't need Rekordbox, and nothing is downloaded: the library is built on your computer the first time, in about a second.
 
 ## Turn it on

@@ -68,6 +68,20 @@ jobs:
           body_path: .github/release-body.md
           generate_release_notes: true
 
+  live-demo:
+    # Uses the website's live demo in a real browser: asks questions, makes a
+    # playlist, undoes it (scripts/check-try.mjs).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save --no-package-lock playwright && npx playwright install --with-deps chromium
+      - run: npm run check:try
+
   bench:
     # Fails the PR when a hot path gets more than 50% slower than
     # bench/baseline.json (timings are normalised by a CPU calibration run).
