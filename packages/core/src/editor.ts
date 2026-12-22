@@ -28,6 +28,7 @@ import { problemText } from './problems.js';
 import { applyPlaylistXml, EditError, EditRunner, type Change, type EditOp } from './edits.js';
 import { companionDir, type LibraryLocation } from './locate.js';
 import { isRekordboxRunning } from './process.js';
+import { ReadOnlyError, readOnlyFromEnv } from './readonly.js';
 import { decryptDatabase, encryptDatabase } from './sqlcipher.js';
 import { MemoryDatabase } from './sqlite.js';
 
@@ -129,6 +130,8 @@ export interface EditorOptions {
   isRunning?: () => Promise<boolean>;
   /** How many backups to keep (default 30). */
   keepBackups?: number;
+  /** Refuse every write (default: the RBC_READ_ONLY environment switch). */
+  readOnly?: boolean;
   /** Tests only: called at each step of a write; throw SimulatedCrash to simulate a crash there. */
   crashAt?: (step: string) => void;
 }
@@ -207,6 +210,7 @@ export class LibraryEditor {
   private readonly plans = new Map<string, { plan: EditPlan; baseHash: string; anlzHash: string; at: number }>();
   private readonly isRunning: () => Promise<boolean>;
   private readonly keep: number;
+  readonly readOnly: boolean;
   private readonly crashAt: (step: string) => void;
   private lock: Promise<unknown> = Promise.resolve();
 
@@ -225,6 +229,7 @@ export class LibraryEditor {
     this.dir = opts.dir ?? companionDir();
     this.isRunning = opts.isRunning ?? isRekordboxRunning;
     this.keep = opts.keepBackups ?? 30;
+    this.readOnly = opts.readOnly ?? readOnlyFromEnv();
     this.crashAt = opts.crashAt ?? (() => {});
   }
 
@@ -263,6 +268,10 @@ export class LibraryEditor {
   private get paths() {
     const db = this.location.dbPath;
     return { db, wal: `${db}-wal`, shm: `${db}-shm`, xml: join(this.location.dataDir, 'masterPlaylists6.xml') };
+  }
+
+  private assertWritable(): void {
+    if (this.readOnly) throw new ReadOnlyError();
   }
 
   /** Serialises disk-changing operations. */
@@ -342,6 +351,7 @@ export class LibraryEditor {
 
   /** Works out what the ops would change, without touching any file. */
   async preview(ops: EditOp[]): Promise<EditPlan> {
+    this.assertWritable(); // a preview that can never be applied would only mislead
     // Never preview on top of a half-finished write.
     if (await this.pendingJournal()) await this.recover();
     const state = await this.readState();
@@ -368,6 +378,7 @@ export class LibraryEditor {
   /** Writes a previewed plan to the library. */
   apply(planId: string): Promise<EditRecord> {
     return this.exclusive(async () => {
+      this.assertWritable();
       await this.recoverLocked();
       const entry = this.plans.get(planId);
       if (!entry) throw new EditError(`No pending preview "${planId}". Preview the changes again.`);
@@ -573,6 +584,7 @@ export class LibraryEditor {
    */
   undo(opts: { id?: string; force?: boolean } = {}): Promise<{ undone: EditRecord[]; safetyBackup: string }> {
     return this.exclusive(async () => {
+      this.assertWritable();
       await this.recoverLocked();
       const history = await this.history();
       const live = history.filter((h) => !h.undoneAt);
@@ -640,6 +652,13 @@ export class LibraryEditor {
   }
 
   private async recoverLocked(): Promise<RecoveryReport> {
+    if (this.readOnly) {
+      // Look, but leave everything where it is.
+      const pending = await this.pendingJournal();
+      return pending
+        ? { outcome: 'needs-attention', journal: pending, message: `A ${pending.kind} started ${pending.startedAt} was interrupted. Read-only mode is on, so nothing was touched; turn it off to finish or undo that change.`, removedTempFiles: [] }
+        : { outcome: 'clean', journal: null, message: 'No interrupted writes.', removedTempFiles: [] };
+    }
     const removedTempFiles = await this.removeTempFiles();
     const j = await this.pendingJournal();
     if (!j) return { outcome: 'clean', journal: null, message: 'No interrupted writes.', removedTempFiles };
@@ -761,6 +780,7 @@ export class LibraryEditor {
    */
   restoreBackup(name: string): Promise<{ restored: BackupInfo; safetyBackup: string }> {
     return this.exclusive(async () => {
+      this.assertWritable();
       await this.recoverLocked();
       const b = (await this.listBackups()).find((x) => x.name === name);
       if (!b) throw new EditError(`No backup called "${name}".`);
@@ -801,6 +821,6 @@ export class LibraryEditor {
     const running = await this.isRunning();
     const history = await this.history();
     const live = history.filter((h) => !h.undoneAt);
-    return { rekordboxRunning: running, canWrite: !running, backupsDir: this.backupsDir, edits: live.length, lastEdit: live[live.length - 1] ?? null };
+    return { rekordboxRunning: running, canWrite: !running && !this.readOnly, backupsDir: this.backupsDir, edits: live.length, lastEdit: live[live.length - 1] ?? null };
   }
 }

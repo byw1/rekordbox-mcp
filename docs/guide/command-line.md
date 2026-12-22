@@ -48,7 +48,6 @@ $ rekordbox-companion search deep house 120-124 8A --limit 3
 | `--library <path>` | Use this `rekordbox` folder, `master.db` or USB stick instead of the one found automatically |
 | `--limit <n>` | How many results (for `set`, how many tracks) |
 | `--json` | Machine-readable output |
-| `--demo` | A made-up library, no Rekordbox needed |
 
 ## In scripts
 

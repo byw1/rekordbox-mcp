@@ -1,0 +1,36 @@
+{
+  "$comment": "Evidence from people using Rekordbox Companion with the real Rekordbox app and real players. Source for docs/hardware-tests.md. A feature is beta until `needed` different people confirm every one of its tests; then remove it from BETA_TOOLS in packages/mcp/src/safety.ts too. Add a result only when a person reported it, with a link.",
+  "needed": 3,
+  "features": [
+    {
+      "id": "library-edits",
+      "name": "Library editing (playlists, ratings, colours, comments, genres, My Tags)",
+      "status": "beta",
+      "tools": ["edit_library", "retag_tracks", "apply_library_edit"],
+      "tests": ["playlist-and-tags", "undo"]
+    },
+    {
+      "id": "cue-edits",
+      "name": "Cue editing (hot cues, memory cues, loops)",
+      "status": "beta",
+      "tools": ["edit_cues"],
+      "tests": ["cues-in-rekordbox", "cues-on-player"]
+    },
+    {
+      "id": "usb-export",
+      "name": "USB export for CDJs",
+      "status": "beta",
+      "tools": ["export_to_usb"],
+      "tests": ["usb-on-player", "usb-in-rekordbox"]
+    }
+  ],
+  "tests": {
+    "playlist-and-tags": "Rekordbox opens the edited library and shows the new playlist, ratings and tags",
+    "undo": "After undo, Rekordbox opens the library as it was before",
+    "cues-in-rekordbox": "Rekordbox shows new hot cues, memory cues and loops in the right place",
+    "cues-on-player": "A CDJ or XDJ shows the same cues after Rekordbox exports the track",
+    "usb-on-player": "A CDJ or XDJ loads and plays a stick written by export_to_usb, with playlists, waveforms, beat grid and cues",
+    "usb-in-rekordbox": "Rekordbox reads the same stick without errors"
+  },
+  "results": []
+}

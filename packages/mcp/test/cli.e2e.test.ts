@@ -98,4 +98,13 @@ describe.skipIf(!existsSync(CLI))('the rekordbox-companion command', () => {
     expect((await other.callTool(args)).structuredContent).toBeDefined();
     await Promise.all([codex.close(), other.close()]);
   });
+
+  it('hides every editing tool with --read-only', async () => {
+    const client = await connect('some-app', ['--read-only']);
+    const names = (await client.listTools()).tools.map((t) => t.name);
+    expect(names).toContain('search_tracks');
+    expect(names).not.toContain('retag_tracks');
+    expect(names).not.toContain('export_to_usb');
+    await client.close();
+  });
 });

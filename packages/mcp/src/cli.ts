@@ -47,7 +47,6 @@ Options
   --json                machine-readable output
   --tools small         mcp/setup: ten simple tools, for local and smaller models
   --read-only           mcp/setup: never offer changes to the library
-  --demo                use a made-up library, no Rekordbox needed
   --version, --help
 `;
 
@@ -57,7 +56,6 @@ const OPTIONS = {
   json: { type: 'boolean' },
   tools: { type: 'string' },
   'read-only': { type: 'boolean' },
-  demo: { type: 'boolean' },
   minutes: { type: 'string' },
   genre: { type: 'string' },
   playlist: { type: 'string' },
@@ -271,7 +269,7 @@ async function connect(flags: Flags): Promise<{ client: Client; close: () => Pro
 
 /** Flags the MCP server itself understands, to repeat in an app's settings. */
 function serverFlags(f: Flags): string[] {
-  return [...(f.tools ? ['--tools', f.tools] : []), ...(f.library ? ['--library', resolve(cleanUserPath(f.library))] : []), ...(f['read-only'] ? ['--read-only'] : []), ...(f.demo ? ['--demo'] : [])];
+  return [...(f.tools ? ['--tools', f.tools] : []), ...(f.library ? ['--library', resolve(cleanUserPath(f.library))] : []), ...(f['read-only'] ? ['--read-only'] : [])];
 }
 
 async function main(argv: string[]): Promise<void> {
@@ -281,7 +279,6 @@ async function main(argv: string[]): Promise<void> {
   if (flags.help || command === 'help' || (!command && process.stdin.isTTY)) return void process.stdout.write(HELP);
   if (flags.tools !== undefined && !['small', 'full'].includes(flags.tools)) throw new UsageError('--tools is "small" or "full".');
 
-  if (flags.demo) process.env.RBC_DEMO = '1';
   if (flags['read-only']) process.env.RBC_READ_ONLY = '1';
 
   if (!command || command === 'mcp') {

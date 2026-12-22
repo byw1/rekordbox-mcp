@@ -12,6 +12,11 @@ Add a line under **Unreleased** in every user-facing PR. `npm run version:bump` 
 - Small tool set for local models (`--tools small`): ten simple, read-only tools that take about a tenth of the context, and forgive common mistakes in arguments.
 - Linux: finds copied libraries, mounted Windows and Mac drives and Wine, and opens a CDJ USB stick as a read-only library. Writes are blocked while Rekordbox runs under Wine.
 - Tracks can be named "Glue by Bicep" anywhere a track is asked for.
+- Read-only mode: one switch in the extension settings (or `RBC_READ_ONLY=1`) turns off every change to your Rekordbox library and USB sticks. The core refuses the writes itself, and the editing tools disappear from Claude.
+- Share a library check: ask Claude to "check my library and share the result". It tests a temporary copy, shows an anonymous report and opens a filled-in GitHub form, so the compatibility list can grow with one click.
+- A real-gear checklist with open results (docs/hardware-tests.md), and an honest comparison with other Rekordbox tools (docs/comparison.md).
+- Security: CodeQL, dependency audits and the OpenSSF Scorecard run on the repository for free.
+- Beta labels: library editing, cue editing and USB export now say "beta" until several people confirm them in the real Rekordbox app and on real players.
 
 ## [0.4.0] - 2026-12-22
 

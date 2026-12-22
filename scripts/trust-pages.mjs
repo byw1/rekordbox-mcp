@@ -7,6 +7,8 @@
  *   bench/vs-results.json            head-to-head numbers from scripts/bench-vs.mjs
  *   bench/competitors.json           which servers and tools were compared
  *
+ *   docs/data/field-tests.json       results from real Rekordbox and players (table in docs/hardware-tests.md)
+ *
  * Runs as part of `npm run docs:build`, so the website is always current.
  *   node scripts/trust-pages.mjs           write the pages
  *   node scripts/trust-pages.mjs --check   fail if they are out of date (CI)
@@ -27,9 +29,11 @@ function compatibility() {
     ? readdirSync(vdir).filter((f) => f.endsWith('.json')).sort().map((f) => ({ file: f, ...JSON.parse(readFileSync(join(vdir, f), 'utf8')) }))
     : [];
   const icon = { verified: '✅ Verified', tested: '🧪 Tested', expected: '🟡 Expected', unsupported: '⛔ Not supported' };
-  const major = (v) => String(v ?? '').replace(/[^\d.].*$/, '').split('.').slice(0, 2).join('.');
+  // "7.0.x" covers 7.0; "6.0 – 6.4" covers 6.0 to 6.4
+  const minor = (v) => { const [a, b = '0'] = String(v ?? '').trim().split('.'); return Number(a) * 1000 + (Number(b) || 0); };
+  const covers = (row, v) => { const ends = row.split(/[–-]/).map(minor); return minor(v) >= ends[0] && minor(v) <= ends.at(-1); };
   const rows = data.rekordbox.map((row) => {
-    const real = reports.filter((r) => r.failed === 0 && r.rekordbox && row.version.replace(/\s/g, '').split(/[–-]/).some((v) => major(v.replace('.x', '')) === major(r.rekordbox)));
+    const real = reports.filter((r) => r.failed === 0 && r.rekordbox && covers(row.version, r.rekordbox));
     const level = real.length ? 'verified' : row.level;
     const evidence = [
       real.length ? `real library: ${real.map((r) => `${r.rekordbox} on ${r.os} (${r.library?.tracks ?? '?'} tracks, ${r.at})`).join('; ')}` : '',
@@ -62,11 +66,12 @@ function compatibility() {
     '## Real-library reports',
     '',
   ];
+  lines.push('**Add yours:** ask Claude to *"check my library and share the result"*. It tests a temporary copy, shows you an anonymous report (rounded counts, no names) and opens a GitHub form with it filled in. Nothing is sent until you press Submit.', '');
   if (!reports.length) {
     lines.push('None yet. Every row above is tested on synthetic libraries that copy each version\'s database layout. Help close the gap: run the check on a copy of your own library (it never changes the original and the report holds no track names or paths), then open a pull request adding `report.json` to `docs/data/verified/`:', '', '```bash', 'npm ci && npm run build', 'node scripts/verify-library.mjs ~/Library/Pioneer/rekordbox --rekordbox 7.3.0 --os "macOS 15"', '```', '');
   } else {
-    lines.push('| Rekordbox | Computer | Library | Result | Open time | Date |', '|---|---|---|---|---|---|');
-    for (const r of reports) lines.push(`| ${r.rekordbox} | ${r.os} | ${r.library?.tracks ?? '?'} tracks, ${r.library?.playlists ?? '?'} playlists | ${r.failed ? `❌ ${r.failed} failed` : `✅ ${r.passed} checks`} | ${r.timings?.open ?? '?'} ms | ${r.at} |`);
+    lines.push('| Rekordbox | Computer | Library | Result | Open time | Date | From |', '|---|---|---|---|---|---|---|');
+    for (const r of reports) lines.push(`| ${r.rekordbox} | ${r.os} | ${r.library?.tracks ?? '?'} tracks, ${r.library?.playlists ?? '?'} playlists | ${r.failed ? `❌ ${r.failed} failed` : `✅ ${r.passed} checks`} | ${r.timings?.open ?? '?'} ms | ${r.at} | ${r.issue ? `[#${r.issue}](https://github.com/byw1/rekordbox-mcp/issues/${r.issue})` : 'maintainer'} |`);
     lines.push('');
     const newCols = [...new Set(reports.flatMap((r) => r.schema?.newColumns ?? []))];
     const newTables = [...new Set(reports.flatMap((r) => r.schema?.newTables ?? []))];
@@ -121,29 +126,7 @@ function benchmarks() {
   if (missing.length) lines.push(`Not measured yet: ${missing.map(([, s]) => `[${s.label}](${s.url})`).join(', ')}. Run the **Benchmark vs other MCPs** workflow (Actions tab) to fill in their columns.`, '');
 
   lines.push(
-    '## Features',
-    '',
-    'From each project\'s source and README (December 2026).',
-    '',
-    '| | Rekordbox Companion | davehenke/rekordbox-mcp |',
-    '|---|---|---|',
-    '| Install | Double-click a `.mcpb` in Claude Desktop | Python 3.12, uv, a terminal and a JSON config edit |',
-    '| Encryption key | Built in | Must be downloaded with pyrekordbox first |',
-    '| Rekordbox open while reading | Yes, including unsaved changes in the WAL | Yes (pyrekordbox) |',
-    '| Search | Indexed in memory; text, BPM (with half/double time), key and compatible keys, rating, colour, My Tags, dates, play counts | Filters the whole library in Python on each call; text, BPM, key, genre, rating |',
-    '| Hot cues, beat grid, phrases | Yes (database and ANLZ files) | No |',
-    '| Set building and mixing advice | Energy-curve sets, phrase-aware transitions, next-track suggestions, gig insights | No |',
-    '| Smart playlists | Contents evaluated | Listed |',
-    '| USB / CDJ exports | Reads export.pdb, compares with the laptop | No |',
-    '| Changes to your library | Preview first, only while Rekordbox is closed, verified backup, undo, crash-safe journal | Direct writes; backup at most once per 5 minutes and a failed backup only warns |',
-    '| Rekordbox XML import/export | Yes | No |',
-    '| Add new audio files to the collection | No (use Rekordbox) | Yes |',
-    '| In-chat panels (MCP Apps) | Yes | No |',
-    '| Stream Deck plugin | Yes | No |',
-    '| Errors | Plain-language with a fix | Returned as normal-looking results |',
-    '| Tested on macOS and Windows in CI | Yes, from the packed installers | No CI |',
-    '',
-    'Also listed in MCP directories: [Rekordbox Smart MCP](https://glama.ai/mcp/servers/interfluve-wav/rekordbox-smart-mcp) (works from rekordbox.xml exports). Not benchmarked yet; add it to `bench/competitors.json`.',
+    'For features, strengths and weaknesses, see [how Rekordbox Companion compares](comparison.md).',
     '',
     '## Run it yourself',
     '',
@@ -159,7 +142,24 @@ function benchmarks() {
   return lines.join('\n');
 }
 
-const pages = { 'docs/compatibility.md': compatibility(), 'docs/benchmarks.md': benchmarks() };
+// ------------------------------------------------------------ real-gear tests
+/** docs/hardware-tests.md is written by hand; only its results table is generated. */
+function hardwareTests() {
+  const { needed, features, tests, results } = read('docs/data/field-tests.json');
+  const rows = features.flatMap((f) =>
+    f.tests.map((id) => {
+      const mine = results.filter((r) => r.test === id);
+      const people = new Set(mine.filter((r) => r.ok).map((r) => r.by)).size;
+      const fails = mine.filter((r) => !r.ok);
+      const status = [people ? `✅ ${people} of ${needed} people` : fails.length ? '' : '⬜ Untested', ...fails.map((r) => `❌ [failed](${r.link})`)].filter(Boolean).join(', ');
+      return `| ${f.name} | ${tests[id]} | ${status} |`;
+    }),
+  );
+  const table = ['| Feature | What has to work | Confirmed by |', '|---|---|---|', ...rows].join('\n');
+  return readFileSync(join(ROOT, 'docs/hardware-tests.md'), 'utf8').replace(/(<!-- results:start -->)[\s\S]*?(<!-- results:end -->)/, (_, a, b) => `${a}\n${table}\n${b}`);
+}
+
+const pages = { 'docs/compatibility.md': compatibility(), 'docs/benchmarks.md': benchmarks(), 'docs/hardware-tests.md': hardwareTests() };
 let stale = 0;
 for (const [p, text] of Object.entries(pages)) {
   const file = join(ROOT, p);
