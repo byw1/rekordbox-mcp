@@ -22,6 +22,8 @@ When something goes wrong, the panel says what happened in plain words and offer
 
 Ask Claude *"switch library"*. The panel lists every library this computer can see: the one on this computer, libraries on external drives, and USB sticks exported for CDJs. Tap **Use this** to switch (Claude and the Stream Deck both remember it), **Browse stick** to look at a USB export, or **Find it automatically** to go back.
 
+No Rekordbox on this computer? Say *"use the demo library"* to [try everything on made-up tracks](guide/demo.md).
+
 ## Setting the library location by hand
 
 Only needed if your library is somewhere unusual. Point it at the folder that contains `master.db`:

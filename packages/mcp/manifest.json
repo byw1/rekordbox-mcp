@@ -25,7 +25,7 @@
   "tools": [
     { "name": "welcome", "description": "First-run welcome: finds your library, picks a panel look and shows a short tour" },
     { "name": "check_setup", "description": "Checks the library can be found and read, with a plain-language fix if not" },
-    { "name": "switch_library", "description": "Switch between libraries on this computer, external drives and USB sticks" },
+    { "name": "switch_library", "description": "Switch between libraries on this computer, external drives and USB sticks, or try a made-up demo library" },
     { "name": "companion_settings", "description": "Booth mode (dark, big buttons) and short replies while mixing" },
     { "name": "library_overview", "description": "Size and shape of your library" },
     { "name": "search_tracks", "description": "Search and filter tracks by text, BPM, key, genre, rating, tags and more" },

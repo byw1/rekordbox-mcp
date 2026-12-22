@@ -6,10 +6,11 @@
  */
 import { promises as fsp, existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { DEMO_NAME, demoDbPath } from './demo.js';
 import { companionDir, defaultDataDir, cleanUserPath } from './locate.js';
 import { hostEnv, optionsDbPath, type HostEnv } from './problems.js';
 
-export type LibraryKind = 'computer' | 'drive' | 'usb';
+export type LibraryKind = 'computer' | 'drive' | 'usb' | 'demo';
 
 export interface LibraryChoice {
   /** Stable id: the path of master.db, or the drive root for USB exports */
@@ -114,6 +115,12 @@ export function findLibraries(opts: LibraryScanOptions = {}): LibraryChoice[] {
     if (env.exists(pdb)) add({ id: root, name: `USB: ${name}`, kind: 'usb', path: root, browseOnly: true, modified: modified(pdb), found: 'scan' });
   }
   return [...seen.values()];
+}
+
+/** The made-up demo library, offered next to the real ones. Choosing it builds it if needed. */
+export function demoChoice(): LibraryChoice {
+  const db = demoDbPath();
+  return { id: db, name: DEMO_NAME, kind: 'demo', path: db, browseOnly: false, modified: null, found: 'scan' };
 }
 
 /** The library the DJ picked in the panel (master.db path), or null for "find it automatically". */
