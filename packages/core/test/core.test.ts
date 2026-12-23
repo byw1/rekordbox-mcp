@@ -8,6 +8,7 @@ import {
   parseAnlz,
   parseKey,
   camelotCode,
+  keyName,
   RekordboxLibrary,
   rekordboxPassphrase,
   SharedStore,
@@ -46,6 +47,25 @@ describe('keys', () => {
     expect(camelotCode(parseKey('1m'))).toBe('8A');
     expect(parseKey('')).toBeNull();
     expect(parseKey('H#')).toBeNull();
+  });
+
+  it('wraps Open Key 12m and treats sharp and flat minor aliases alike', () => {
+    expect(camelotCode(parseKey('12m'))).toBe('7A');
+    expect(camelotCode(parseKey('A# minor'))).toBe('3A');
+    expect(camelotCode(parseKey('Bb min'))).toBe('3A');
+  });
+
+  it('round-trips every Camelot position through its musical name', () => {
+    for (const letter of ['a', 'b']) {
+      for (let number = 1; number <= 12; number++) {
+        const key = parseKey(`${number}${letter}`);
+        expect(camelotCode(parseKey(keyName(key)))).toBe(`${number}${letter.toUpperCase()}`);
+      }
+    }
+  });
+
+  it.each(['0A', '13d', '12m extra', 'C##', '   '])('rejects invalid key %j', (raw) => {
+    expect(parseKey(raw)).toBeNull();
   });
 
   it('classifies harmonic moves', () => {
