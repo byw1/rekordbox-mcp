@@ -7,7 +7,7 @@
     "build": "node build.mjs"
   },
   "dependencies": {
-    "@elgato/streamdeck": "^3.0.8",
+    "@elgato/streamdeck": "^3.0.9",
     "@rekordbox-companion/core": "0.4.0",
     "@rekordbox-companion/plugin-api": "0.4.0"
   },
