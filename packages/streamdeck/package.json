@@ -12,6 +12,6 @@
     "@rekordbox-companion/plugin-api": "0.4.0"
   },
   "devDependencies": {
-    "@elgato/cli": "^1.10.7"
+    "@elgato/cli": "^1.10.8"
   }
 }
