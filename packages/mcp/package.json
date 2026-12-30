@@ -7,8 +7,8 @@
     "build": "node build.mjs"
   },
   "dependencies": {
-    "@modelcontextprotocol/ext-apps": "2.0.4",
-    "@modelcontextprotocol/server": "2.5.0",
+    "@modelcontextprotocol/ext-apps": "2.2.0",
+    "@modelcontextprotocol/server": "2.6.0",
     "@rekordbox-companion/core": "0.4.0",
     "@rekordbox-companion/plugin-api": "0.4.0",
     "zod": "^4.6.7"
